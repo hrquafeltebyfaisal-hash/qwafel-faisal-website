@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://hrquafeltebyfaisal-hash.github.io/qwafel-faisal-website/sitemap.xml
