@@ -767,6 +767,12 @@ async function eventRows(env, volunteerId=null){
   (SELECT status FROM applications a WHERE a.event_id=e.id AND a.volunteer_id=?) myStatus,
   (SELECT attendance FROM applications a WHERE a.event_id=e.id AND a.volunteer_id=?) myAttendance
   FROM events e ORDER BY e.date ASC,e.id DESC`).bind(volunteerId||0,volunteerId||0).all();
+ for (const e of results) {
+   if (e.kind === 'interview' && e.date === '2027-01-22') {
+     e.time = '1:00–5:00 مساءً';
+     e.description = INTERVIEW_EXCEPTION_DESCRIPTION;
+   }
+ }
  return results;
 }
 
