@@ -19,8 +19,8 @@ self.addEventListener("push", (event) => {
     await self.registration.showNotification(title, {
       body,
       tag,
-      icon: "./icon.svg",
-      badge: "./icon.svg",
+      icon: "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/icon-192.png",
+      badge: "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/icon-192.png",
       dir: "rtl",
       lang: "ar",
       data: { url: "./" },
