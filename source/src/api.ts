@@ -9,6 +9,9 @@ export type VolunteerProfile = {
   goals?: string; emergencyName?: string; emergencyRelation?: string;
   emergencyPhone?: string; createdAt?: string;
   status: "pending" | "approved" | "rejected" | "suspended"; statusLabel: string;
+  isReturningVolunteer?: boolean;
+  interviewStatus?: "required" | "skip_pending" | "skip_approved" | "attended" | "exempt";
+  interviewRequired?: boolean; nextInterviewDate?: string;
   absenceCount?: number; banEventsRemaining?: number; bannedEvents?: {id:number;title:string;date:string;end_date?:string|null}[]; penaltyLabel?: string;
 };
 export type AdminVolunteer = Record<string, any> & { id:number; name:string; phone:string; email:string; committee:string; status:string; created_at:string };
@@ -54,6 +57,8 @@ export const saveCadre=(token:string,data:Record<string,unknown>)=>call('/api/ad
 export const deleteCadre=(token:string,id:number)=>call('/api/admin/cadre',{method:'DELETE',headers:auth(token),body:JSON.stringify({id})});
 export const setVolunteerStatus = (token: string, id: number, status: string) =>
   call("/api/admin/volunteers/status", { method: "PATCH", headers: auth(token), body: JSON.stringify({ id, status }) });
+export const setVolunteerInterview = (token: string, id: number, action: "skip_approve" | "attended" | "required") =>
+  call("/api/admin/volunteers/interview", { method: "PATCH", headers: auth(token), body: JSON.stringify({ id, action }) });
 
 export type PortalEvent={id:number;title:string;kind:string;date:string;end_date?:string|null;time:string|null;location:string|null;description:string|null;capacity:number|null;pendingCount:number;approvedCount:number;myStatus?:string|null;myAttendance?:string|null};
 export type Announcement={id:number;title:string;body:string;audience:string;created_at:string;isRead?:number};

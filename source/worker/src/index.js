@@ -39,6 +39,7 @@ export default {
       else if (route === 'GET /api/admin/volunteers') data = await adminVolunteers(request, env, url);
       else if (route === 'GET /api/admin/volunteers/photos') data = await adminVolunteerPhotos(request, env, url);
       else if (route === 'PATCH /api/admin/volunteers/status') data = await adminSetStatus(request, env);
+      else if (route === 'PATCH /api/admin/volunteers/interview') data = await adminSetInterview(request, env);
       else if (route === 'PATCH /api/admin/volunteers/rating') data = await adminSetRating(request, env);
       else if (route === 'PATCH /api/admin/volunteers/note') data = await adminSetNote(request, env);
 
@@ -119,12 +120,16 @@ async function register(request, env) {
   if (!COMMITTEES.includes(committee)) throw httpError('اختار لجنة صحيحة.');
   if (!clean(b.emergencyName, 120) || !/^01\d{9}$/.test(emergencyPhone)) throw httpError('اكتب اسم ورقم قريب للطوارئ.');
   const idPhoto=validPhoto(b.idPhoto,'صورة البطاقة'), personalPhoto=validPhoto(b.personalPhoto,'الصورة الشخصية');
+  const isReturning = b.isReturningVolunteer===true || b.isReturningVolunteer==='yes' || b.isReturningVolunteer==='true' || b.isReturningVolunteer===1;
+  // الجديد لازم يحضر انترفيو آخر سبت من الشهر قبل أي تقديم.
+  // القديم اللي حضر قبل كده بيطلب تخطي، والتخطي ما بيتمش غير باعتماد الأدمن.
+  const interviewStatus = isReturning ? 'skip_pending' : 'required';
   const hash = await hashPassword(password);
   try {
     const result = await env.DB.prepare(`INSERT INTO volunteers
-      (name,birth_date,phone,email,password_hash,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,id_photo,personal_photo)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(name, clean(b.birthDate,20), phone, email, hash, clean(b.nationality,80)||'مصرية', clean(b.governorate,80), clean(b.address), clean(b.college,160), committee, clean(b.experience,500), clean(b.tshirt,20), clean(b.wantsToLearn,500), clean(b.heardFrom), clean(b.emergencyName,120), clean(b.emergencyRelation,80), emergencyPhone, clean(b.availability,300), b.hasHealthIssue?1:0, clean(b.healthIssueDetails,500), clean(b.travelIssue,30)||'none', clean(b.travelIssueDetails,500), clean(b.goals,1000), idPhoto, personalPhoto).run();
+      (name,birth_date,phone,email,password_hash,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,id_photo,personal_photo,is_returning_volunteer,interview_status)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(name, clean(b.birthDate,20), phone, email, hash, clean(b.nationality,80)||'مصرية', clean(b.governorate,80), clean(b.address), clean(b.college,160), committee, clean(b.experience,500), clean(b.tshirt,20), clean(b.wantsToLearn,500), clean(b.heardFrom), clean(b.emergencyName,120), clean(b.emergencyRelation,80), emergencyPhone, clean(b.availability,300), b.hasHealthIssue?1:0, clean(b.healthIssueDetails,500), clean(b.travelIssue,30)||'none', clean(b.travelIssueDetails,500), clean(b.goals,1000), idPhoto, personalPhoto, isReturning?1:0, interviewStatus).run();
     const row = await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(result.meta.last_row_id).first();
     const token = await createSession(env, 'volunteer', row.id);
     return { token, profile: profile(row) };
@@ -191,7 +196,7 @@ async function adminVolunteers(request, env, url) {
   const status = url.searchParams.get('status') || '';
   const committee = url.searchParams.get('committee') || '';
   const q = `%${clean(url.searchParams.get('q'), 80)}%`;
-  let sql = `SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,rating,admin_note,absence_count,ban_events_remaining,ban_after_date,ban_after_event_id,suspended_reason,created_at,(SELECT COUNT(*) FROM applications a WHERE a.volunteer_id=volunteers.id AND a.status='approved' AND COALESCE(a.attendance,'')<>'absent') participation_count
+  let sql = `SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,rating,admin_note,absence_count,ban_events_remaining,ban_after_date,ban_after_event_id,suspended_reason,is_returning_volunteer,interview_status,created_at,(SELECT COUNT(*) FROM applications a WHERE a.volunteer_id=volunteers.id AND a.status='approved' AND COALESCE(a.attendance,'')<>'absent') participation_count
              FROM volunteers WHERE (name LIKE ? OR phone LIKE ? OR email LIKE ? OR committee LIKE ?)`;
   const binds = [q,q,q,q];
   if (['pending','approved','rejected','suspended'].includes(status)) { sql += ' AND status=?'; binds.push(status); }
@@ -207,10 +212,67 @@ async function adminSetStatus(request, env) {
   await requireAdmin(request, env);
   const b = await body(request);
   if (!['pending','approved','rejected','suspended'].includes(b.status)) throw httpError('حالة غير صحيحة.');
-  const result = await env.DB.prepare("UPDATE volunteers SET status=?,updated_at=datetime('now') WHERE id=?")
-    .bind(b.status, Number(b.id)).run();
-  if (!result.meta.changes) throw httpError('المتطوع مش موجود.', 404);
-  return { updated: true };
+  const v = await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(Number(b.id)).first();
+  if (!v) throw httpError('المتطوع مش موجود.', 404);
+  if (b.status==='approved' && v.interview_status==='required')
+    throw httpError(`المتطوع الجديد لازم يسجل في انترفيو آخر سبت من الشهر ويحضره قبل الاعتماد. الانترفيو الجاي ${nextInterviewDate()}. لو حضر فعلًا سجّل حضوره من فعالية الانترفيو أو من زرار «حضر الانترفيو» في ملفه.`);
+  // اعتماد الأدمن لمتطوع قديم طلب التخطي = اعتماد تخطي الانترفيو.
+  const interviewStatus = (b.status==='approved' && v.interview_status==='skip_pending') ? 'skip_approved' : v.interview_status;
+  await env.DB.prepare("UPDATE volunteers SET status=?,interview_status=?,updated_at=datetime('now') WHERE id=?")
+    .bind(b.status, interviewStatus, Number(b.id)).run();
+  return { updated: true, interviewStatus };
+}
+
+async function adminSetInterview(request, env) {
+  await requireAdmin(request, env);
+  const b = await body(request);
+  const v = await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(Number(b.id)).first();
+  if (!v) throw httpError('المتطوع مش موجود.', 404);
+  if (b.action==='skip_approve') {
+    await env.DB.prepare("UPDATE volunteers SET interview_status='skip_approved',status='approved',updated_at=datetime('now') WHERE id=?").bind(v.id).run();
+    return { updated:true, interviewStatus:'skip_approved', status:'approved' };
+  }
+  if (b.action==='attended') {
+    await env.DB.prepare("UPDATE volunteers SET interview_status='attended',status=CASE WHEN status='suspended' THEN status ELSE 'approved' END,updated_at=datetime('now') WHERE id=?").bind(v.id).run();
+    return { updated:true, interviewStatus:'attended' };
+  }
+  if (b.action==='required') {
+    await env.DB.prepare("UPDATE volunteers SET interview_status='required',status=CASE WHEN status='approved' THEN 'pending' ELSE status END,updated_at=datetime('now') WHERE id=?").bind(v.id).run();
+    return { updated:true, interviewStatus:'required' };
+  }
+  throw httpError('إجراء انترفيو غير صحيح.');
+}
+
+// آخر سبت من الشهر (بتوقيت القاهرة) — ميعاد انترفيو المتطوعين الجدد الثابت.
+function lastSaturdayOfMonth(year, monthIndex) {
+  const d = new Date(Date.UTC(year, monthIndex + 1, 0));
+  while (d.getUTCDay() !== 6) d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+function nextInterviewDate(from = cairoToday()) {
+  const [y, m] = from.split('-').map(Number);
+  for (let i = 0; i < 3; i++) {
+    const d = lastSaturdayOfMonth(y, m - 1 + i);
+    if (d >= from) return d;
+  }
+  return lastSaturdayOfMonth(y, m + 2);
+}
+function interviewCleared(v) {
+  return ['attended','skip_approved','exempt'].includes(v?.interview_status || 'exempt');
+}
+async function ensureInterviewEvents(env) {
+  const today = cairoToday();
+  const [y, m] = today.split('-').map(Number);
+  for (let i = 0; i < 3; i++) {
+    const date = lastSaturdayOfMonth(y, m - 1 + i);
+    if (date < today) continue;
+    const exists = await env.DB.prepare("SELECT id FROM events WHERE kind='interview' AND date=?").bind(date).first();
+    if (!exists) {
+      await env.DB.prepare('INSERT INTO events(title,kind,date,end_date,time,location,description,capacity) VALUES(?,?,?,?,?,?,?,?)')
+        .bind('انترفيو المتطوعين الجدد', 'interview', date, date, null, 'فرع فيصل — شارع فيصل، الطوابق، قدام بنزينة غازتك',
+          'انترفيو المتطوعين الجدد بيكون آخر سبت من كل شهر. المتطوع الجديد لازم يسجل في الانترفيو ويحضره قبل ما يقدر يقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابه بيتعتمد.', null).run();
+    }
+  }
 }
 
 async function adminSetRating(request, env) {
@@ -313,6 +375,10 @@ function profile(row) {
     banEventsRemaining: row.ban_events_remaining || 0,
     bannedEvents: row.bannedEvents || [],
     penaltyLabel: penaltyLabel(row),
+    isReturningVolunteer: !!row.is_returning_volunteer,
+    interviewStatus: row.interview_status || 'exempt',
+    interviewRequired: !interviewCleared(row),
+    nextInterviewDate: nextInterviewDate(),
     status: row.status,
     statusLabel: row.status === 'approved' ? 'مقبول' : row.status === 'suspended' ? 'موقوف' : row.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'
   };
@@ -356,7 +422,7 @@ async function refreshBan(env,row){
 async function recomputePenalty(env,volunteerId){
  const v=await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(volunteerId).first();
  if(!v) return null;
- const absences=(await env.DB.prepare(`SELECT a.id,a.event_id,e.title,e.date,e.end_date FROM applications a JOIN events e ON e.id=a.event_id WHERE a.volunteer_id=? AND a.status='approved' AND a.attendance='absent' AND a.penalty_applied=1 ORDER BY e.date ASC,e.id ASC,a.id ASC`).bind(volunteerId).all()).results;
+ const absences=(await env.DB.prepare(`SELECT a.id,a.event_id,e.title,e.date,e.end_date FROM applications a JOIN events e ON e.id=a.event_id WHERE a.volunteer_id=? AND a.status='approved' AND a.attendance='absent' AND a.penalty_applied=1 AND e.kind<>'interview' ORDER BY e.date ASC,e.id ASC,a.id ASC`).bind(volunteerId).all()).results;
  let status=v.status,reason=v.suspended_reason||null,ban=0,afterDate=null,afterEvent=null;
  if(absences.length>=2){
    status='suspended';reason='absence';
@@ -453,8 +519,13 @@ async function ensureSchema(env){
  ];
  for(const q of stmts) await env.DB.prepare(q).run();
  const cols=(await env.DB.prepare(`PRAGMA table_info(volunteers)`).all()).results.map(r=>r.name);
- for(const [n,t] of [['availability','TEXT'],['has_health_issue','INTEGER DEFAULT 0'],['health_issue_details','TEXT'],['travel_issue','TEXT'],['travel_issue_details','TEXT'],['goals','TEXT'],['id_photo','TEXT'],['personal_photo','TEXT'],['rating','REAL'],['admin_note','TEXT'],['absence_count','INTEGER NOT NULL DEFAULT 0'],['ban_events_remaining','INTEGER NOT NULL DEFAULT 0'],['ban_after_date','TEXT'],['ban_after_event_id','INTEGER'],['suspended_reason','TEXT']])
+ for(const [n,t] of [['availability','TEXT'],['has_health_issue','INTEGER DEFAULT 0'],['health_issue_details','TEXT'],['travel_issue','TEXT'],['travel_issue_details','TEXT'],['goals','TEXT'],['id_photo','TEXT'],['personal_photo','TEXT'],['rating','REAL'],['admin_note','TEXT'],['absence_count','INTEGER NOT NULL DEFAULT 0'],['ban_events_remaining','INTEGER NOT NULL DEFAULT 0'],['ban_after_date','TEXT'],['ban_after_event_id','INTEGER'],['suspended_reason','TEXT'],['is_returning_volunteer','INTEGER NOT NULL DEFAULT 0'],['interview_status',"TEXT NOT NULL DEFAULT 'exempt'"]])
    if(!cols.includes(n)) await env.DB.prepare(`ALTER TABLE volunteers ADD COLUMN ${n} ${t}`).run();
+ if(!cols.includes('interview_status')){
+   // اللي كانوا معتمدين قبل النظام ده متطوعين قدام ومش هيتطلب منهم انترفيو،
+   // واللي لسه قيد المراجعة جدد ولازم يحضروا انترفيو آخر سبت.
+   await env.DB.prepare(`UPDATE volunteers SET interview_status='required' WHERE status='pending'`).run();
+ }
  const acols=(await env.DB.prepare(`PRAGMA table_info(admins)`).all()).results.map(r=>r.name);
  if(!acols.includes('role')) await env.DB.prepare(`ALTER TABLE admins ADD COLUMN role TEXT NOT NULL DEFAULT 'board'`).run();
  if(!acols.includes('committee')) await env.DB.prepare(`ALTER TABLE admins ADD COLUMN committee TEXT`).run();
@@ -465,6 +536,7 @@ async function ensureSchema(env){
  const ecols=(await env.DB.prepare(`PRAGMA table_info(events)`).all()).results.map(r=>r.name);
  if(!ecols.includes('end_date')) await env.DB.prepare(`ALTER TABLE events ADD COLUMN end_date TEXT`).run();
  await env.DB.prepare(`UPDATE events SET end_date=date WHERE end_date IS NULL OR end_date=''`).run();
+ await ensureInterviewEvents(env);
  schemaReady=true;
 }
 async function eventRows(env, volunteerId=null){
@@ -564,8 +636,8 @@ const FAQ = [
   [['طوارئ', 'اسعاف', 'حاله خطيره', 'حالة خطيرة'], 'لو دي حالة طارئة كلّم الإسعاف 123 فورًا. أنا سميع، بساعد في أسئلة القوافل والتطوع واللجان والفرع بس، ومش بجاوب على أسئلة طبية.'],
   [['انت مين', 'إنت مين', 'مين سميع', 'مين انت', 'عرف نفسك'], 'أنا سميع القوافل 👂🧠 بسمع الخير اللي بيدور في دماغ المتطوعين. اسألني عن القوافل والتطوع واللجان والفرع والتسجيل والتبرع.'],
   [['عدد اللجان', 'كام لجنه', 'كام لجنة', 'ايه اللجان', 'إيه اللجان', 'اللجان ايه', 'اسماء اللجان', 'أسماء اللجان'], () => `عندنا 14 لجنة: ${FAQ_COMMITTEES.map(c => c[0]).join('، ')}. كل متطوع بينضم للجنة، وكل لجنة لها قائد يتابع فريقها. اسألني عن أي لجنة وأقولك شغلها.`],
-  [['ازاي اسجل', 'إزاي أسجل', 'ازاي اتطوع', 'إزاي أتطوع', 'عايز اتطوع', 'عايز أتطوع', 'انضم ازاي', 'التسجيل ازاي', 'تسجيل متطوع', 'باب التطوع'], 'من الموقع نفسه: دوس «تطوع» أو انزل لقسم بوابة المتطوعين واختار «تسجيل جديد». التسجيل 3 خطوات: البيانات الشخصية، اللجنة والتفاصيل، الطوارئ والتأكيد. بعدها الإدارة تراجع الطلب وتعتمده، وبعد الاعتماد تقدر تقدم في القوافل والفعاليات من البوابة. مقابلات المتطوعين الجدد في فبراير 2027 زي ما معلن في الموقع.'],
-  [['بعد التسجيل', 'بعد ما اسجل', 'الاعتماد', 'امتي اتقبل', 'إمتى أتقبل', 'قيد المراجعه', 'قيد المراجعة', 'المقابله', 'المقابلة', 'مقابلات'], 'بعد التسجيل طلبك بيبقى قيد المراجعة عند الإدارة، وهي اللي تعتمد الحساب قبل أول قافلة. مقابلات المتطوعين الجدد معلنة في فبراير 2027. الموقع مش معلن ميعاد محدد للرد على كل طلب، فلو عايز تتابع كلّم HR: hr.quafeltebyfaisal@gmail.com أو واتساب الفرع 01125437834.'],
+  [['ازاي اسجل', 'إزاي أسجل', 'ازاي اتطوع', 'إزاي أتطوع', 'عايز اتطوع', 'عايز أتطوع', 'انضم ازاي', 'التسجيل ازاي', 'تسجيل متطوع', 'باب التطوع'], 'من الموقع نفسه: دوس «تطوع» أو انزل لقسم بوابة المتطوعين واختار «تسجيل جديد». التسجيل 3 خطوات: البيانات الشخصية، اللجنة والتفاصيل، الطوارئ والتأكيد. بعدها الإدارة تراجع الطلب وتعتمده، وبعد الاعتماد تقدر تقدم في القوافل والفعاليات من البوابة. المتطوع الجديد لازم يسجل في انترفيو آخر سبت من كل شهر ويحضره، وقبل الحضور مش هيقدر يقدم على أي قافلة أو كامب أو إيفنت. اللي كان متطوع قديم وحضر معانا قبل كده بيعلّم على كده في التسجيل وبيطلب تخطي الانترفيو، والتخطي بيتم باعتماد الأدمن بس.'],
+  [['بعد التسجيل', 'بعد ما اسجل', 'الاعتماد', 'امتي اتقبل', 'إمتى أتقبل', 'قيد المراجعه', 'قيد المراجعة', 'المقابله', 'المقابلة', 'مقابلات'], 'بعد التسجيل طلبك بيبقى قيد المراجعة عند الإدارة، وهي اللي تعتمد الحساب قبل أول قافلة. الانترفيو ثابت آخر سبت من كل شهر: سجّل فيه من بوابة المتطوعين واحضره، وبعد الحضور حسابك بيتعتمد وتقدر تقدم. قبل الانترفيو مش هتقدر تقدم على قافلة أو كامب أو إيفنت. المتطوع القديم اللي حضر قبل كده يقدر يطلب تخطي الانترفيو في التسجيل، والتخطي باعتماد الأدمن بس. الموقع مش معلن ميعاد محدد للرد على كل طلب، فلو عايز تتابع كلّم HR: hr.quafeltebyfaisal@gmail.com أو واتساب الفرع 01125437834.'],
   [['محافظه', 'محافظة', 'المحافظات', 'من بره القاهره', 'من بره الجيزه', 'ساكن في', 'انا من'], 'التسجيل كمتطوع من الموقع لسكان القاهرة والجيزة، وخانة المحافظة في التسجيل فيها الاختيارين دول بس. لو إنت من محافظة تانية، الموقع مش معلن تسجيل ليها دلوقتي؛ كلّم الفرع واتساب 01125437834 واسألهم.'],
   [['الخانات الاجباريه', 'الخانات الإجبارية', 'خانات اجباريه', 'ايه المطلوب', 'إيه المطلوب', 'المطلوب للتسجيل', 'اوراق', 'أوراق', 'صوره البطاقه', 'صورة البطاقة', 'الصوره الشخصيه', 'الصورة الشخصية', 'كارنيه'], 'الخانات اللي عليها * إجبارية والباقي اختياري. الإجباري: الاسم بالكامل، تاريخ الميلاد، رقم الموبايل، الإيميل، المحافظة (القاهرة أو الجيزة)، اللجنة، إنت متاح إمتى، عندك مشكلة صحية الإدارة لازم تعرفها ولا لأ، عندك مشكلة في السفر للقوافل أو الكامبات ولا لأ، اسم ورقم قريب للطوارئ، صورة البطاقة، الصورة الشخصية، والباسورد وتأكيده (6 حروف أو أرقام على الأقل). مفيش خانة ولا رفع لكارنيه الكلية.'],
   [['نسيت الباسورد', 'نسيت كلمه السر', 'نسيت كلمة السر', 'مش عارف ادخل', 'الدخول ازاي', 'ادخل ازاي', 'تسجيل الدخول'], 'الدخول من بوابة المتطوعين برقم تليفونك أو اسمك بالكامل أو إيميلك، ومعاهم الباسورد اللي عملته وقت التسجيل. لو نسيت الباسورد كلّمنا واتساب على 01125437834. ما تبعتش باسوردك ليا ولا لحد.'],
@@ -579,7 +651,7 @@ const FAQ = [
   [['بتعملوا ايه', 'بتعملوا إيه', 'القافله بتعمل', 'القافلة بتعمل', 'الخدمات', 'الكشف بكام', 'بفلوس', 'مجاني', 'مجانا', 'مجانًا'], 'القافلة الطبية مستشفى متنقلة متكاملة بتتنقل للقرية ليوم واحد: كشف في عيادات تخصصات مختلفة منها الأسنان والأطفال والباطنة، ومعمل تحاليل في نفس اليوم، وصيدلية بتصرف العلاج بعد الكشف، وفرق توعية وتنظيم بتستقبل الأهالي. الكشف والتحاليل والعلاج مجانًا.'],
   [['الفرق بين الكامب والقافله', 'الفرق بين الكامب والقافلة', 'كامب ولا قافله', 'كامب ولا قافلة', 'يعني ايه كامب', 'يعني إيه كامب'], 'قافلة اليوم الواحد للمحافظات القريبة، والكامب تلات أيام للأماكن البعيدة. الاتنين بيطلعوا من فرع فيصل والتقديم فيهم من بوابة المتطوعين بعد اعتماد الحساب.'],
   [['الغياب', 'غبت', 'الحظر', 'محظور', 'الحساب اتوقف', 'اتوقفت'], 'قاعدة الغياب: اللي يتقبل في فعالية وما يجيش يتحظر فعاليتين، ولو الغياب اتكرر الحساب يتوقف تلقائيًا. لو عندك ظرف كلّم الإدارة قبل الفعالية على واتساب الفرع 01125437834.'],
-  [['اقدم في فعاليه', 'أقدم في فعالية', 'التقديم في القافله', 'التقديم في القافلة', 'اسجل في القافله', 'أسجل في القافلة'], 'بعد اعتماد حسابك، ادخل بوابة المتطوعين واختار القافلة أو الفعالية القادمة وسجّل نفسك بضغطة واحدة. لازم حسابك يتعتمد الأول قبل التقديم.'],
+  [['اقدم في فعاليه', 'أقدم في فعالية', 'التقديم في القافله', 'التقديم في القافلة', 'اسجل في القافله', 'أسجل في القافلة'], 'لازم حسابك يتعتمد الأول، والمتطوع الجديد اعتماده بعد ما يسجل في انترفيو آخر سبت من الشهر ويحضره. بعد الاعتماد ادخل بوابة المتطوعين واختار القافلة أو الفعالية القادمة وسجّل نفسك بضغطة واحدة.'],
   [['الخصوصيه', 'الخصوصية', 'بياناتي', 'احذف بياناتي', 'امسح بياناتي', 'مين بيشوف'], 'بياناتك بتستخدم لتشغيل بوابة المتطوعين وتنظيم القوافل بس، وبيشوفها إدارة الفرع والكادر المسؤول بس. صورة البطاقة والصورة الشخصية مش بتظهر للمتطوعين التانيين ولا على الصفحة العامة، والباسورد بيتحفظ مشفر ومش بيظهر للإدارة. لطلب تصحيح أو حذف بياناتك كلّم HR على hr.quafeltebyfaisal@gmail.com.'],
   [['المسوده', 'المسودة', 'قفلت الصفحه', 'قفلت الصفحة'], 'مسودة التسجيل بتتحفظ تلقائيًا على جهازك بس، من غير الباسورد أو الصور، وبتتمسح بعد التسجيل أو بعد 7 أيام. لو رجعت تكمل هتلاقيها مستنياك، وتقدر تمسحها وتبدأ من جديد.'],
   [['الاشعارات', 'الإشعارات', 'تنبيهات'], 'إشعارات الموبايل اختيارية وتقدر تقفلها في أي وقت، وبتوصلك تنبيهات القوافل الجديدة واعتماد الحساب. على آيفون ضيف الموقع للشاشة الرئيسية الأول.'],
@@ -640,7 +712,7 @@ async function aiChat(request,env){
 - قاعدة الغياب: اللي يتقبل في فعالية وما يجيش يتحظر فعاليتين، ولو اتكرر الغياب حسابه يتوقف تلقائيًا.
 - ذاكرة أسماء القوافل والإيفنتات والكامبات (أمثلة مؤكدة من صفحة الفرع وذاكرة الإدارة، مش قائمة حصرية): قوافل «محطة أمل 12»، «نسيج»، «كالغيث»، «أبطال الحكاية / قصة صمود» في بني سويف، قافلة منيل هاني (إهناسيا، بني سويف)، وقافلة كفر الزيات «السطر الأخير» في منشأة سليمان بالغربية، وهي آخر قافلة في السنة الميلادية وفي سنة تارجت «كالبنيان». كامبات: «ميني كامب القادة 100 ميل» في بني سويف، «كامب العيلة»، «كامب الوادي الجديد» المؤجل لـ28-30 يناير 2027، وكامب مرسى مطروح «المرسى» اللي بدأ منه تارجت البنيان. إيفنتات وحملات: «أكتوبر الوردي» للتوعية بسرطان الثدي، حملة «أثر نرى» للعيون، تارجت «كالبنيان»، وشخصية «سمّيع القوافل». لو اتسألت عن اسم مش في القائمة دي قول إنه مش في ذاكرتك المؤكدة وما تخترعش تفاصيل.
 - شغل اللجان: استكشاف وتغذية: استكشاف القرى قبل القافلة وتحديد الاحتياج ومتابعة تغذية الحالات والأطفال. الدعاية: دعاية القافلة في القرية قبل النزول. العيادات: تجهيز أماكن الكشف ومساعدة الدكاترة. مكافحة العدوى (الانفكشن): مكافحة العدوى وسلامة الشغل. دكاترة: الكشف ومتابعة الحالات. تنظيم: استقبال الحالات وتنظيم التذاكر وحركة اليوم. المعمل: التحاليل ونتايجها. الصيدلية: تجهيز العلاج وصرفه بعد الكشف. التوعية والفحص المبدئي: رسائل صحية وقياسات وفحص مبدئي. الميديا: تصوير وتوثيق ونشر أخبار الفرع. حفلة الأطفال (كيدزينيا): أنشطة ولعب وتوعية للأطفال. الورشة: تجهيزات ومعدات القافلة. الأسنان: عيادة الأسنان. HR: متابعة المتطوعين الجدد والمقابلات والتنظيم الداخلي.
-- التسجيل 3 خطوات من بوابة المتطوعين (البيانات الشخصية، اللجنة والتفاصيل، الطوارئ والتأكيد)، الخانات اللي عليها * إجبارية، ومفيش كارنيه كلية. الإجباري: الاسم، تاريخ الميلاد، الموبايل، الإيميل، المحافظة (القاهرة أو الجيزة بس)، اللجنة، الإتاحة، مشكلة صحية، مشكلة سفر، قريب للطوارئ ورقمه، صورة البطاقة، الصورة الشخصية، الباسورد وتأكيده 6 على الأقل. بعد التسجيل الطلب قيد المراجعة والإدارة تعتمد الحساب، ومقابلات المتطوعين الجدد في فبراير 2027. الدخول برقم التليفون أو الاسم بالكامل أو الإيميل + الباسورد، ونسيان الباسورد على واتساب الفرع.
+- التسجيل 3 خطوات من بوابة المتطوعين (البيانات الشخصية، اللجنة والتفاصيل، الطوارئ والتأكيد)، الخانات اللي عليها * إجبارية، ومفيش كارنيه كلية. الإجباري: الاسم، تاريخ الميلاد، الموبايل، الإيميل، المحافظة (القاهرة أو الجيزة بس)، اللجنة، الإتاحة، مشكلة صحية، مشكلة سفر، قريب للطوارئ ورقمه، صورة البطاقة، الصورة الشخصية، الباسورد وتأكيده 6 على الأقل. بعد التسجيل الطلب قيد المراجعة والإدارة تعتمد الحساب، والانترفيو ثابت آخر سبت من كل شهر ولازم الجديد يسجل فيه ويحضره قبل ما يقدم على أي قافلة أو كامب أو إيفنت؛ القديم اللي حضر قبل كده بيطلب تخطي في التسجيل والتخطي باعتماد الأدمن بس. الدخول برقم التليفون أو الاسم بالكامل أو الإيميل + الباسورد، ونسيان الباسورد على واتساب الفرع.
 - يوم القافلة: التجمع 7:30 صباحًا في الفرع، التحرك 9:00، العودة 9:00 بالليل. قافلة اليوم الواحد للمحافظات القريبة والكامب تلات أيام للأماكن البعيدة. الكشف والتحاليل والعلاج مجانًا.
 - التواصل والتبرع: واتساب الفرع 01125437834 (التبرع ورعاية قافلة من زر تبرع في الموقع أو واتساب الفرع، ومفيش أرقام تحويل معلنة في الموقع)، تليفون الفرع +20 2 3789 1400، الخط الساخن 19450، إيميل HR hr.quafeltebyfaisal@gmail.com، فيسبوك facebook.com/QwafTbytRsaltFysl.
 - الفعاليات الجاية المعلنة:
@@ -703,9 +775,21 @@ async function applyEvent(request,env){
  let v=await approvedVolunteer(request,env); const b=await body(request);
  v=await withPenaltyInfo(env,v);
  if(v.status==='suspended') throw httpError('حسابك موقوف بسبب تكرار الغياب، ومش هتقدر تقدم في فعاليات. كلّم الإدارة.');
- if(v.status!=='approved') throw httpError('لازم حسابك يتعتمد الأول قبل التقديم.');
+ if(v.status==='rejected') throw httpError('حسابك مرفوض، كلّم الإدارة.');
  const e=await env.DB.prepare('SELECT * FROM events WHERE id=?').bind(Number(b.eventId)).first();
  if(!e) throw httpError('الفعالية مش موجودة.',404);
+ if(e.kind==='interview'){
+   // التسجيل في الانترفيو نفسه متاح للجديد قبل الاعتماد، وبيتأكد على طول.
+   await env.DB.prepare(`INSERT INTO applications(event_id,volunteer_id,status) VALUES(?,?,'approved')
+     ON CONFLICT(event_id,volunteer_id) DO UPDATE SET status='approved'`).bind(e.id,v.id).run();
+   return {status:'approved',interview:true};
+ }
+ if(!interviewCleared(v)){
+   if(v.interview_status==='skip_pending')
+     throw httpError('إنت طلبت تخطي الانترفيو كمتطوع قديم، والتخطي لسه مستني اعتماد الأدمن. لحد ما يتعتمد مش هتقدر تقدم على قافلة أو كامب أو إيفنت.');
+   throw httpError(`لازم تسجل في انترفيو المتطوعين الجدد وتحضره الأول. الانترفيو آخر سبت من كل شهر، والجاي ${nextInterviewDate()}. قبل حضور الانترفيو مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت.`);
+ }
+ if(v.status!=='approved') throw httpError('لازم حسابك يتعتمد الأول قبل التقديم.');
  if((v.ban_events_remaining||0)>0 && v.ban_after_date){
    const next=(await env.DB.prepare(`SELECT id FROM events WHERE id<>? AND (date>? OR date=?) ORDER BY date ASC,id ASC LIMIT 2`).bind(v.ban_after_event_id||0,v.ban_after_date,v.ban_after_date).all()).results;
    if(next.some(x=>x.id===e.id)) throw httpError(`إنت محظور من التقديم في الفعالية دي بسبب الغياب. الحظر بيغطي فعاليتين بعد الفعالية اللي غبت عنها، ولو الغياب اتكرر الحساب هيتوقف.`);
@@ -885,15 +969,21 @@ async function adminApplicationAttendance(request,env,ctx){
  await requireAdmin(request,env); const b=await body(request);
  const attendance=b.attendance===null||b.attendance==='' ? null : b.attendance;
  if(![null,'present','absent'].includes(attendance)) throw httpError('حالة الحضور غير صحيحة.');
- const app=await env.DB.prepare(`SELECT a.*,e.title event_title,e.date event_date,e.end_date event_end_date FROM applications a JOIN events e ON e.id=a.event_id WHERE a.id=?`).bind(Number(b.id)).first();
+ const app=await env.DB.prepare(`SELECT a.*,e.title event_title,e.kind event_kind,e.date event_date,e.end_date event_end_date FROM applications a JOIN events e ON e.id=a.event_id WHERE a.id=?`).bind(Number(b.id)).first();
  if(!app) throw httpError('طلب التقديم مش موجود.',404);
  if(app.status!=='approved') throw httpError('الحضور بيتسجل للمقبولين بس.');
  if(cairoToday()<app.event_date) throw httpError('الحضور بيتسجل من يوم الفعالية.');
  await env.DB.prepare(`UPDATE applications SET attendance=?,attendance_at=?,penalty_applied=? WHERE id=?`)
-  .bind(attendance,attendance?new Date().toISOString():null,attendance==='absent'?1:0,app.id).run();
+  .bind(attendance,attendance?new Date().toISOString():null,(attendance==='absent'&&app.event_kind!=='interview')?1:0,app.id).run();
+ if(app.event_kind==='interview'){
+   if(attendance==='present')
+     await env.DB.prepare("UPDATE volunteers SET interview_status='attended',status=CASE WHEN status='suspended' THEN status ELSE 'approved' END,updated_at=datetime('now') WHERE id=?").bind(app.volunteer_id).run();
+   else
+     await env.DB.prepare("UPDATE volunteers SET interview_status=CASE WHEN interview_status='attended' THEN 'required' ELSE interview_status END,status=CASE WHEN interview_status='attended' AND status='approved' THEN 'pending' ELSE status END,updated_at=datetime('now') WHERE id=?").bind(app.volunteer_id).run();
+ }
  const volunteer=await recomputePenalty(env,app.volunteer_id);
  let certificateQueued=false;
- if(attendance==='present'&&(app.event_end_date||app.event_date)<cairoToday()){
+ if(attendance==='present'&&app.event_kind!=='interview'&&(app.event_end_date||app.event_date)<cairoToday()){
    const v=await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(app.volunteer_id).first();
    const e=await env.DB.prepare('SELECT * FROM events WHERE id=?').bind(app.event_id).first();
    if(v?.email&&e){await queueEmail(env,'certificate',app,v,e);certificateQueued=true;const p=processEmailOutbox(env).catch(()=>null);if(ctx?.waitUntil)ctx.waitUntil(p);else await p;}
@@ -921,7 +1011,7 @@ async function adminFeedback(request,env){
 }
 async function adminExport(request,env){
  await requireAdmin(request,env);
- const volunteers=(await env.DB.prepare(`SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,rating,admin_note,absence_count,ban_events_remaining,ban_after_date,ban_after_event_id,suspended_reason,created_at,(SELECT COUNT(*) FROM applications a WHERE a.volunteer_id=volunteers.id AND a.status='approved' AND COALESCE(a.attendance,'')<>'absent') participation_count FROM volunteers ORDER BY id`).all()).results;
+ const volunteers=(await env.DB.prepare(`SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,rating,admin_note,absence_count,ban_events_remaining,ban_after_date,ban_after_event_id,suspended_reason,is_returning_volunteer,interview_status,created_at,(SELECT COUNT(*) FROM applications a WHERE a.volunteer_id=volunteers.id AND a.status='approved' AND COALESCE(a.attendance,'')<>'absent') participation_count FROM volunteers ORDER BY id`).all()).results;
  return {exportedAt:new Date().toISOString(),volunteers,events:await eventRows(env),
  announcements:(await env.DB.prepare('SELECT * FROM announcements').all()).results,
  polls:(await env.DB.prepare('SELECT * FROM polls').all()).results,note:'بدون باسوردات أو هاشات أو صور مستندات'};

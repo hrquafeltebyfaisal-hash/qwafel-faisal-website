@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { SafeAreaTopScrim } from "./static-ui";
-import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, askAi, processEmailOutbox, loginAdmin, loginVolunteer, logoutApi, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
+import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, askAi, processEmailOutbox, loginAdmin, loginVolunteer, logoutApi, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 import sliderDeparture from "./assets/slider-departure.jpg";
 import sliderOrganization from "./assets/slider-organization.jpg";
 import sliderLab from "./assets/slider-lab.jpg";
@@ -40,6 +40,7 @@ import {
   chipCls,
   formatDateAr,
   formatDateRangeAr,
+  todayCairo,
   inputCls,
   labelCls,
   type PublicEvent,
@@ -421,8 +422,8 @@ function SectionHeading({
 const FEATURES = [
   {
     icon: "M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9",
-    title: "تسجيل واعتماد",
-    text: "سجل بياناتك مرة واحدة، والإدارة تعتمد حسابك قبل أول قافلة.",
+    title: "تسجيل وانترفيو واعتماد",
+    text: "سجل بياناتك مرة واحدة، واحضر انترفيو آخر سبت من الشهر، وبعده حسابك بيتعتمد قبل أول قافلة.",
   },
   {
     icon: ICONS.calendar,
@@ -459,8 +460,8 @@ const STEPS = [
   },
   {
     n: "2",
-    title: "انتظر الاعتماد",
-    text: "الإدارة تراجع الطلب وتوافق عليه، وبعدها تقدر تدخل حسابك.",
+    title: "احضر الانترفيو",
+    text: "الانترفيو آخر سبت من كل شهر. سجّل فيه من بوابة المتطوعين واحضره، وقبل الحضور مش هتقدر تقدم على قافلة أو كامب أو إيفنت. المتطوع القديم اللي حضر قبل كده يقدر يطلب تخطي الانترفيو، والتخطي باعتماد الإدارة.",
   },
   {
     n: "3",
@@ -652,9 +653,9 @@ function PublicSite() {
       img: committeeHr,
       alt: "متطوعون بيراجعوا كشوف التسجيل في القافلة",
       chip: "تطوع",
-      date: "فبراير 2027",
+      date: "آخر سبت من كل شهر",
       title: "باب التطوع مفتوح للمتطوعين الجدد",
-      text: "سجّل بياناتك دلوقتي، ومقابلات المتطوعين الجدد في فبراير. اختار لجنتك وابدأ معانا.",
+      text: "سجّل بياناتك دلوقتي، وانترفيو المتطوعين الجدد آخر سبت من كل شهر. اختار لجنتك واحضر الانترفيو وابدأ معانا.",
       href: "#portal",
       linkLabel: "سجّل كمتطوع",
       external: true,
@@ -1501,11 +1502,11 @@ function PortalAccess() {
         emergencyName: get("emergencyName"), emergencyRelation: get("emergencyRelation"),
         emergencyPhone: get("emergencyPhone"), availability: get("availability"),
         hasHealthIssue: String(get("hasHealthIssue")==="yes"), healthIssueDetails: get("healthIssueDetails"),
-        travelIssue: get("travelIssue"), travelIssueDetails: get("travelIssueDetails"), goals: get("goals"), idPhoto, personalPhoto,
+        travelIssue: get("travelIssue"), travelIssueDetails: get("travelIssueDetails"), goals: get("goals"), isReturningVolunteer: get("isReturningVolunteer"), idPhoto, personalPhoto,
       });
       localStorage.removeItem(REG_DRAFT_KEY); setDraft(null);
       if ((r as any).token) localStorage.setItem("qwafel-session-token", (r as any).token);
-      setNotice("تم التسجيل، وطلبك قيد المراجعة عند الإدارة.");
+      setNotice(r.profile.interviewStatus==="skip_pending" ? "تم التسجيل. طلبت تخطي الانترفيو كمتطوع قديم، والتخطي مستني اعتماد الأدمن، ولحد ما يتعتمد مش هتقدر تقدم على قافلة أو كامب أو إيفنت." : `تم التسجيل. لازم تسجل في انترفيو المتطوعين الجدد وتحضره، وهو آخر سبت من كل شهر${r.profile.nextInterviewDate?` والجاي ${formatDateAr(r.profile.nextInterviewDate)}`:""}. قبل حضور الانترفيو مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت.`);
       setProfile(r.profile);
     } catch (err) {
       setError(err instanceof Error ? err.message : "حصلت مشكلة، جرّب تاني.");
@@ -1576,6 +1577,7 @@ function PortalAccess() {
         <form key={formKey} className="pt-6" onSubmit={submitRegister} onChange={(e) => saveDraft(e.currentTarget)}>
           <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">تسجيل متطوع جديد</h3>
           <p className="mt-1 text-sm text-[var(--dim)]">بياناتك بتروح للإدارة للمراجعة قبل الاعتماد، ومسودتك بتتحفظ تلقائيًا على جهازك لو قفلت الصفحة.</p>
+          <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">المتطوع الجديد لازم يسجل في انترفيو آخر سبت من كل شهر ويحضره قبل ما يقدر يقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابه بيتعتمد.</p>
           <p className="mt-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold">الخانات اللي عليها * إجبارية والباقي اختياري. <a href="#privacy" className="text-[var(--accent)] underline">سياسة الخصوصية</a></p>
           {draftRestored && (
             <p className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-semibold text-[var(--accent)]">
@@ -1613,6 +1615,14 @@ function PortalAccess() {
               </select>
             </div>
             {field("متاح إمتى؟ *", "availability", { required: regStep===2, placeholder: "مثال: الجمعة والسبت / بعد الجامعة" })}
+            <div>
+              <label htmlFor="reg-returning" className={labelCls}>إنت متطوع قديم وحضرت معانا قبل كده؟ *</label>
+              <select id="reg-returning" name="isReturningVolunteer" className={inputCls} defaultValue={draft?.fields?.isReturningVolunteer || "no"}>
+                <option value="no">لأ، أنا متطوع جديد</option>
+                <option value="yes">أيوه، حضرت قبل كده وبطلب تخطي الانترفيو</option>
+              </select>
+              <p className="mt-1 text-xs font-semibold text-[var(--dim)]">الجديد بيحضر انترفيو آخر سبت من الشهر قبل أي تقديم. تخطي الانترفيو للقديم بيتم باعتماد الأدمن بس، مش تلقائي.</p>
+            </div>
             {field("خبرة سابقة", "experience", { placeholder: "شاركت معانا أو في عمل تطوعي قبل كده؟" })}
             <div>
               <label htmlFor="reg-tshirt" className={labelCls}>معاك تي شيرت النشاط؟</label>
@@ -1684,7 +1694,8 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
    <p className="mt-1 text-sm text-[var(--dim)]">{(home?.profile||profile).committee} · حالة الحساب: <strong>{(home?.profile||profile).statusLabel}</strong>{home?.unreadCount?` · ${home.unreadCount} إشعار جديد`:""}</p></div>
    <button className={btnGhost} onClick={onLogout}>تسجيل خروج</button>
   </div>
-  {profile.status==="pending"&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">طلبك قيد المراجعة عند الإدارة. أول ما يتعتمد هتقدر تقدم في القوافل والفعاليات.</p>}
+  {(()=>{const me=home?.profile||profile;const iv=(home?.events||[]).find(e=>e.kind==="interview"&&(e.end_date||e.date)>=todayCairo());if(me.interviewStatus==="skip_pending")return <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">طلبت تخطي الانترفيو كمتطوع قديم، والتخطي مستني اعتماد الأدمن. لحد ما يتعتمد مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت.</p>;if(me.interviewRequired)return <div className="mt-3 rounded-xl bg-amber-50 p-4 text-sm font-bold text-amber-900"><p>لازم تسجل في انترفيو المتطوعين الجدد وتحضره الأول. الانترفيو آخر سبت من كل شهر{me.nextInterviewDate?`، والجاي ${formatDateAr(me.nextInterviewDate)}`:""} في فرع فيصل. قبل حضور الانترفيو مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابك هيتعتمد.</p>{iv?(iv.myStatus?<p className="mt-2">إنت مسجل في الانترفيو الجاي ✓ متنساش تحضر.</p>:<button className={`${btnPrimary} mt-3`} onClick={()=>void act(()=>applyEvent(token,iv.id),"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.")}>سجّل في الانترفيو الجاي</button>):null}</div>;return null;})()}
+  {profile.status==="pending"&&!(home?.profile||profile).interviewRequired&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">طلبك قيد المراجعة عند الإدارة. أول ما يتعتمد هتقدر تقدم في القوافل والفعاليات.</p>}
   {(home?.profile||profile).status==="suspended"&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-800">حسابك موقوف بسبب تكرار الغياب بعد القبول في فعالية. مش هتقدر تقدم في فعاليات، كلّم الإدارة.</p>}
   {(home?.profile||profile).status!=="suspended"&&((home?.profile||profile).banEventsRemaining||0)>0&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">إنت محظور من التقديم في {(home?.profile||profile).banEventsRemaining===1?"فعالية واحدة جاية":"فعاليتين جايين"} بسبب الغياب{((home?.profile||profile).bannedEvents||[]).length?`: ${((home?.profile||profile).bannedEvents||[]).map((e:any)=>`${e.title} (${formatDateRangeAr(e.date,e.end_date)})`).join("، ")}`:""}. لو الغياب اتكرر حسابك هيتوقف تلقائيًا.</p>}
   <PushButton token={token}/>
@@ -1706,7 +1717,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{a.body}</p>
      {!a.isRead&&<button className={`${btnGhost} mt-2`} onClick={()=>void act(()=>readAnnouncement(token,a.id),"اتعلم كمقروء.")}>علّم كمقروء</button>}
     </article>))}
-   {(tab==="home"||tab==="events")&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span><button className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.")}>إلغاء التقديم</button>{e.myAttendance==="present"&&<button className={btnPrimary} onClick={()=>downloadCertificate(e,home?.profile||profile)}>شهادة الحضور</button>}</>:<button className={btnPrimary} disabled={profile.status!=="approved"} onClick={()=>void act(()=>applyEvent(token,e.id),"تم التقديم، وطلبك قيد المراجعة.")}>قدّم</button>}/>:null;})()}
+   {(tab==="home"||tab==="events")&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span><button className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.")}>إلغاء التقديم</button>{e.myAttendance==="present"&&<button className={btnPrimary} onClick={()=>downloadCertificate(e,home?.profile||profile)}>شهادة الحضور</button>}</>:<button className={btnPrimary} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={()=>void act(()=>applyEvent(token,e.id),e.kind==="interview"?"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.":"تم التقديم، وطلبك قيد المراجعة.")}>{e.kind==="interview"?"سجّل في الانترفيو":"قدّم"}</button>}/>:null;})()}
    {(tab==="home"||tab==="events")&&selectedEventId===null&&home.events.map(e=>(
     <article key={e.id} role="button" tabIndex={0} onClick={()=>{setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}} onKeyDown={ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();setSelectedEventId(e.id);}}} className="cursor-pointer rounded-2xl border border-[var(--border)] p-4 transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
      <div className="flex flex-wrap justify-between gap-2"><strong>{e.title}</strong><span className="text-sm font-bold">{KIND_LABELS[e.kind]??e.kind}</span></div>
@@ -1715,7 +1726,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <p className="mt-1 text-sm font-semibold">{e.approvedCount} مقبول{e.capacity?` من ${e.capacity}`:""} · {e.pendingCount} قيد المراجعة</p>
      {e.myStatus?<div className="mt-2 flex items-center gap-2"><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span>
        <button className={btnGhost} onClick={ev=>{ev.stopPropagation();void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.");}}>إلغاء التقديم</button></div>
-      :<button className={`${btnPrimary} mt-2`} disabled={profile.status!=="approved"} onClick={ev=>{ev.stopPropagation();void act(()=>applyEvent(token,e.id),"تم التقديم، وطلبك قيد المراجعة.");}}>قدّم</button>}
+      :<button className={`${btnPrimary} mt-2`} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={ev=>{ev.stopPropagation();void act(()=>applyEvent(token,e.id),e.kind==="interview"?"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.":"تم التقديم، وطلبك قيد المراجعة.");}}>{e.kind==="interview"?"سجّل في الانترفيو":"قدّم"}</button>}
     </article>))}
    {tab==="polls"&&home.polls.map(p=>{const total=p.options.reduce((a,o)=>a+o.votes,0);return(
     <article key={p.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{p.question}</strong>
@@ -1734,7 +1745,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
    {tab==="profile"&&<div className="grid gap-3">
      {[
       ["البيانات الشخصية",[["الاسم",profile.name],["تاريخ الميلاد",profile.birthDate],["الجنسية",profile.nationality],["المحافظة",profile.governorate],["العنوان",profile.address],["الكلية والفرقة",profile.college]]],
-      ["التواصل والحساب",[["الموبايل",profile.phone],["الإيميل",profile.email],["اللجنة",profile.committee],["حالة الحساب",(home?.profile||profile).statusLabel],["عدد مرات الغياب",(home?.profile||profile).absenceCount??0],["الحظر/الإيقاف",(home?.profile||profile).penaltyLabel||"لا يوجد"],["تاريخ التسجيل",profile.createdAt?formatDateAr(profile.createdAt.slice(0,10)):""]]],
+      ["التواصل والحساب",[["الموبايل",profile.phone],["الإيميل",profile.email],["اللجنة",profile.committee],["حالة الحساب",(home?.profile||profile).statusLabel],["الانترفيو",(home?.profile||profile).interviewStatus==="attended"?"حضر الانترفيو ✓":(home?.profile||profile).interviewStatus==="skip_approved"?"اتخطى باعتماد الأدمن ✓":(home?.profile||profile).interviewStatus==="skip_pending"?"طلب تخطي مستني اعتماد الأدمن":(home?.profile||profile).interviewRequired?`لازم يحضر انترفيو آخر سبت من الشهر${(home?.profile||profile).nextInterviewDate?` — الجاي ${formatDateAr((home?.profile||profile).nextInterviewDate!)}`:""}`:"مش مطلوب"],["عدد مرات الغياب",(home?.profile||profile).absenceCount??0],["الحظر/الإيقاف",(home?.profile||profile).penaltyLabel||"لا يوجد"],["تاريخ التسجيل",profile.createdAt?formatDateAr(profile.createdAt.slice(0,10)):""]]],
       ["التطوع",[["الإتاحة",profile.availability],["الخبرة السابقة",profile.experience],["مقاس التيشيرت",profile.tshirt],["عايز يتعلم",profile.wantsToLearn],["الأهداف",profile.goals],["عرف عننا منين",profile.heardFrom]]],
       ["الصحة والسفر",[["مشكلة صحية",profile.hasHealthIssue?"أيوه":"لا"],["تفاصيل المشكلة الصحية",profile.healthIssueDetails],["مشكلة سفر للقوافل/الكامبات",profile.travelIssue==="none"?"مفيش":profile.travelIssue],["تفاصيل مشكلة السفر",profile.travelIssueDetails]]],
       ["الطوارئ",[["اسم قريب الطوارئ",profile.emergencyName],["صلة القرابة",profile.emergencyRelation],["رقم الطوارئ",profile.emergencyPhone]]],
@@ -1805,6 +1816,15 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
        {src?<img src={src} alt={label} className="max-h-80 w-full rounded-xl object-contain bg-[var(--surface-alt)]"/>:<p className="text-sm text-[var(--dim)]">{selectedPhotos?"مفيش صورة مرفوعة.":"بنحمّل الصور…"}</p>}
       </div>))}
     </div>
+    <div className="mt-4 rounded-2xl bg-amber-50 p-4 text-sm font-bold text-amber-900">
+     الانترفيو: {selected.interview_status==="attended"?"حضر الانترفيو ✓":selected.interview_status==="skip_approved"?"اتخطى باعتماد الأدمن ✓":selected.interview_status==="skip_pending"?"متطوع قديم طالب تخطي — مستني اعتمادك":selected.interview_status==="required"?"متطوع جديد — لازم يسجل في انترفيو آخر سبت من الشهر ويحضره قبل أي تقديم":"مش مطلوب (متطوع من قبل النظام)"}
+     {selected.is_returning_volunteer?" · علّم في التسجيل إنه متطوع قديم وحضر قبل كده":""}
+     <div className="mt-3 flex flex-wrap gap-2">
+      {selected.interview_status==="skip_pending"&&<button className={btnPrimary} onClick={()=>void act(()=>setVolunteerInterview(token,selected.id,"skip_approve"),"اتعتمد تخطي الانترفيو والحساب اتعتمد.")}>اعتماد تخطي الانترفيو</button>}
+      {selected.interview_status!=="attended"&&<button className={btnGhost} onClick={()=>void act(()=>setVolunteerInterview(token,selected.id,"attended"),"اتسجل حضور الانترفيو والحساب اتعتمد.")}>حضر الانترفيو</button>}
+      {selected.interview_status!=="required"&&<button className={btnGhost} onClick={()=>void act(()=>setVolunteerInterview(token,selected.id,"required"),"بقى مطلوب منه يحضر الانترفيو.")}>طلب الانترفيو</button>}
+     </div>
+    </div>
     <div className="mt-4 flex flex-wrap gap-2">
      <button className={btnPrimary} onClick={()=>void act(()=>setVolunteerStatus(token,selected.id,"approved"),"اتعتمد.")}>اعتماد</button>
      <button className={btnGhost} onClick={()=>void act(()=>setVolunteerStatus(token,selected.id,"rejected"),"اترفض.")}>رفض</button>
@@ -1822,7 +1842,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
    <div className="flex gap-2 overflow-x-auto pb-1"><button className={!committee?btnPrimary:btnGhost} onClick={()=>setCommittee("")}>كل اللجان</button>{COMMITTEES.filter(c=>c!=="أخرى").map(c=><button key={c} className={`${committee===c?btnPrimary:btnGhost} shrink-0 whitespace-nowrap`} onClick={()=>setCommittee(c)}>{c} ({committeeCounts[c]||0})</button>)}</div>
    {volunteers.map((v:any)=><button key={v.id} type="button" onClick={async()=>{setSelectedVolunteerId(v.id);setSelectedPhotos(null);try{setSelectedPhotos(await fetchAdminVolunteerPhotos(token,v.id));}catch{setSelectedPhotos({});}}} className="w-full rounded-2xl border border-[var(--border)] p-4 text-right transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
     <strong className="block">{v.name}</strong>
-    <span className="mt-1 block text-sm text-[var(--dim)]">{v.committee} · <span dir="ltr">{v.phone}</span></span>
+    <span className="mt-1 block text-sm text-[var(--dim)]">{v.committee} · <span dir="ltr">{v.phone}</span>{v.interview_status==="required"?" · ⏳ مستني الانترفيو":v.interview_status==="skip_pending"?" · ⏳ طلب تخطي انترفيو":""}</span>
    </button>)}
   </>;})()}
   {tab==="events"&&selectedEventId!==null&&(()=>{const e=content.events.find((x:any)=>x.id===selectedEventId);return e?<EventDetails event={e} applicants={apps[e.id]||[]} onBack={()=>setSelectedEventId(null)}
