@@ -3,6 +3,7 @@ export type PublicEvent = {
   title: string;
   kind: string;
   date: string;
+  end_date?: string | null;
   time: string | null;
   location: string | null;
   description: string | null;
@@ -103,6 +104,23 @@ export function formatDateAr(isoDate: string): string {
     month: "long",
     year: "numeric",
   }).format(d);
+}
+
+/** Event date range: one day, or "من ... إلى ..." for multi-day events. */
+export function formatDateRangeAr(start: string, end?: string | null): string {
+  if (!end || end === start) return formatDateAr(start);
+  const a = new Date(`${start}T00:00:00`);
+  const b = new Date(`${end}T00:00:00`);
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return `${start} – ${end}`;
+  const day = new Intl.DateTimeFormat("ar-EG-u-ca-gregory", { day: "numeric" });
+  const dayMonth = new Intl.DateTimeFormat("ar-EG-u-ca-gregory", { day: "numeric", month: "long" });
+  if (a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()) {
+    return `${day.format(a)} – ${formatDateAr(end)}`;
+  }
+  if (a.getFullYear() === b.getFullYear()) {
+    return `${dayMonth.format(a)} – ${formatDateAr(end)}`;
+  }
+  return `${formatDateAr(start)} – ${formatDateAr(end)}`;
 }
 
 /** ISO instant → "11 ديسمبر 2026" for announcement timestamps. */

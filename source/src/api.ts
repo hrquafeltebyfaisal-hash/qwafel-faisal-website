@@ -42,7 +42,7 @@ export const deleteCadre=(token:string,id:number)=>call('/api/admin/cadre',{meth
 export const setVolunteerStatus = (token: string, id: number, status: string) =>
   call("/api/admin/volunteers/status", { method: "PATCH", headers: auth(token), body: JSON.stringify({ id, status }) });
 
-export type PortalEvent={id:number;title:string;kind:string;date:string;time:string|null;location:string|null;description:string|null;capacity:number|null;pendingCount:number;approvedCount:number;myStatus?:string|null};
+export type PortalEvent={id:number;title:string;kind:string;date:string;end_date?:string|null;time:string|null;location:string|null;description:string|null;capacity:number|null;pendingCount:number;approvedCount:number;myStatus?:string|null};
 export type Announcement={id:number;title:string;body:string;audience:string;created_at:string;isRead?:number};
 export type Poll={id:number;question:string;status:string;myOptionId?:number|null;options:{id:number;label:string;votes:number}[]};
 export type VolunteerHome={profile:VolunteerProfile;events:PortalEvent[];announcements:Announcement[];unreadCount:number;polls:Poll[]};

@@ -37,6 +37,7 @@ import {
   cardCls,
   chipCls,
   formatDateAr,
+  formatDateRangeAr,
   inputCls,
   labelCls,
   type PublicEvent,
@@ -657,7 +658,7 @@ function PublicSite() {
                 href="#events"
                 className="rounded-full bg-white px-3.5 py-1.5 text-[#013a75] transition hover:bg-white/90"
               >
-                القافلة الجاية: {nextEvent.title} · {formatDateAr(nextEvent.date)}
+                القافلة الجاية: {nextEvent.title} · {formatDateRangeAr(nextEvent.date,nextEvent.end_date)}
               </a>
             )}
             {data && data.volunteerCount > 0 && (
@@ -1089,7 +1090,7 @@ function PublicEventCard({ event }: { event: PublicEvent }) {
           <span className="text-[var(--brand-700)]">
             <Icon d={ICONS.calendar} />
           </span>
-          {formatDateAr(event.date)}
+          {formatDateRangeAr(event.date,event.end_date)}
           {event.time && (
             <span className="flex items-center gap-1.5">
               <ClockIcon /> {event.time}
@@ -1352,7 +1353,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
    {(tab==="home"||tab==="events")&&home.events.map(e=>(
     <article key={e.id} className="rounded-2xl border border-[var(--border)] p-4">
      <div className="flex flex-wrap justify-between gap-2"><strong>{e.title}</strong><span className="text-sm font-bold">{KIND_LABELS[e.kind]??e.kind}</span></div>
-     <p className="mt-1 text-sm text-[var(--dim)]">{formatDateAr(e.date)}{e.time?` · ${e.time}`:""}{e.location?` · ${e.location}`:""}</p>
+     <p className="mt-1 text-sm text-[var(--dim)]">{formatDateRangeAr(e.date,e.end_date)}{e.time?` · ${e.time}`:""}{e.location?` · ${e.location}`:""}</p>
      {e.description&&<p className="mt-1 text-sm text-[var(--dim)]">{e.description}</p>}
      <p className="mt-1 text-sm font-semibold">{e.approvedCount} مقبول{e.capacity?` من ${e.capacity}`:""} · {e.pendingCount} قيد المراجعة</p>
      {e.myStatus?<div className="mt-2 flex items-center gap-2"><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span>
@@ -1451,7 +1452,8 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <strong className="sm:col-span-2">{editEvent?"تعديل فعالية":"فعالية أو قافلة جديدة"}</strong>
     <input name="title" required defaultValue={editEvent?.title||""} className={inputCls} placeholder="العنوان"/>
     <select name="kind" defaultValue={editEvent?.kind||"convoy"} className={inputCls}>{Object.entries(KIND_LABELS).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select>
-    <input name="date" type="date" required defaultValue={editEvent?.date||""} className={inputCls}/>
+    <label className="grid gap-1 text-sm font-semibold">تاريخ البداية<input name="date" type="date" required defaultValue={editEvent?.date||""} className={inputCls}/></label>
+    <label className="grid gap-1 text-sm font-semibold">تاريخ النهاية (لو أكتر من يوم)<input name="end_date" type="date" defaultValue={editEvent?.end_date||editEvent?.date||""} className={inputCls}/></label>
     <input name="time" defaultValue={editEvent?.time||""} className={inputCls} placeholder="الوقت"/>
     <input name="location" defaultValue={editEvent?.location||""} className={inputCls} placeholder="المكان"/>
     <input name="capacity" type="number" min="1" defaultValue={editEvent?.capacity||""} className={inputCls} placeholder="العدد المطلوب"/>
@@ -1459,7 +1461,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <button className={btnPrimary}>حفظ</button>{editEvent&&<button type="button" className={btnGhost} onClick={()=>setEditEvent(null)}>إلغاء التعديل</button>}
    </form>
    {content.events.map((e:any)=><article key={e.id} className="rounded-2xl border border-[var(--border)] p-4">
-    <strong>{e.title}</strong><p className="text-sm text-[var(--dim)]">{KIND_LABELS[e.kind]??e.kind} · {formatDateAr(e.date)} · {e.approvedCount} مقبول · {e.pendingCount} قيد المراجعة</p>
+    <strong>{e.title}</strong><p className="text-sm text-[var(--dim)]">{KIND_LABELS[e.kind]??e.kind} · {formatDateRangeAr(e.date,e.end_date)} · {e.approvedCount} مقبول · {e.pendingCount} قيد المراجعة</p>
     <div className="mt-2 flex flex-wrap gap-2">
      <button className={btnGhost} onClick={()=>setEditEvent(e)}>تعديل</button>
      <button className={btnGhost} onClick={async()=>{const r=await fetchApplications(token,e.id);setApps({...apps,[e.id]:r.applications});}}>المتقدمين</button>

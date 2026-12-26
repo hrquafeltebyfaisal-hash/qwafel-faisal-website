@@ -313,7 +313,7 @@ let schemaReady=false;
 async function ensureSchema(env){
  if(schemaReady) return;
  const stmts=[
- `CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,kind TEXT NOT NULL,date TEXT NOT NULL,time TEXT,location TEXT,description TEXT,capacity INTEGER,created_at TEXT NOT NULL DEFAULT(datetime('now')))`,
+ `CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,kind TEXT NOT NULL,date TEXT NOT NULL,end_date TEXT,time TEXT,location TEXT,description TEXT,capacity INTEGER,created_at TEXT NOT NULL DEFAULT(datetime('now')))`,
  `CREATE TABLE IF NOT EXISTS applications(id INTEGER PRIMARY KEY AUTOINCREMENT,event_id INTEGER NOT NULL,volunteer_id INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT(datetime('now')),UNIQUE(event_id,volunteer_id))`,
  `CREATE TABLE IF NOT EXISTS announcements(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,body TEXT NOT NULL,audience TEXT NOT NULL DEFAULT 'all',created_at TEXT NOT NULL DEFAULT(datetime('now')))`,
  `CREATE TABLE IF NOT EXISTS announcement_reads(announcement_id INTEGER NOT NULL,volunteer_id INTEGER NOT NULL,PRIMARY KEY(announcement_id,volunteer_id))`,
@@ -330,6 +330,9 @@ async function ensureSchema(env){
  if(!acols.includes('role')) await env.DB.prepare(`ALTER TABLE admins ADD COLUMN role TEXT NOT NULL DEFAULT 'board'`).run();
  if(!acols.includes('committee')) await env.DB.prepare(`ALTER TABLE admins ADD COLUMN committee TEXT`).run();
  await env.DB.prepare(`UPDATE admins SET role='board' WHERE role IS NULL OR role=''`).run();
+ const ecols=(await env.DB.prepare(`PRAGMA table_info(events)`).all()).results.map(r=>r.name);
+ if(!ecols.includes('end_date')) await env.DB.prepare(`ALTER TABLE events ADD COLUMN end_date TEXT`).run();
+ await env.DB.prepare(`UPDATE events SET end_date=date WHERE end_date IS NULL OR end_date=''`).run();
  schemaReady=true;
 }
 async function eventRows(env, volunteerId=null){
@@ -343,7 +346,7 @@ async function eventRows(env, volunteerId=null){
 async function publicHome(env){
  const c=await env.DB.prepare(`SELECT COUNT(*) c,COUNT(DISTINCT committee) committees FROM volunteers WHERE status='approved'`).first();
  const today=new Date().toISOString().slice(0,10);
- return {volunteerCount:c.c,committeeCount:c.committees,upcomingEvents:(await eventRows(env)).filter(e=>e.date>=today)};
+ return {volunteerCount:c.c,committeeCount:c.committees,upcomingEvents:(await eventRows(env)).filter(e=>(e.end_date||e.date)>=today)};
 }
 async function volunteerHome(request,env){
  const s=await requireSession(request,env,'volunteer');
@@ -405,11 +408,12 @@ async function adminContent(request,env){
 }
 async function adminSaveEvent(request,env){
  await requireAdmin(request,env); const b=await body(request);
- const title=clean(b.title,160),kind=clean(b.kind,30),date=clean(b.date,10);
- if(title.length<2||!['convoy','camp','training','activity','meeting','interview'].includes(kind)||!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw httpError('بيانات الفعالية ناقصة.');
- const vals=[title,kind,date,clean(b.time,40)||null,clean(b.location,200)||null,clean(b.description,2000)||null,b.capacity?Number(b.capacity):null];
- if(b.id) await env.DB.prepare('UPDATE events SET title=?,kind=?,date=?,time=?,location=?,description=?,capacity=? WHERE id=?').bind(...vals,Number(b.id)).run();
- else await env.DB.prepare('INSERT INTO events(title,kind,date,time,location,description,capacity) VALUES(?,?,?,?,?,?,?)').bind(...vals).run();
+ const title=clean(b.title,160),kind=clean(b.kind,30),date=clean(b.date,10),endDate=clean(b.end_date,10)||date;
+ if(title.length<2||!['convoy','camp','training','activity','meeting','interview'].includes(kind)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{4}-\d{2}-\d{2}$/.test(endDate)) throw httpError('بيانات الفعالية ناقصة.');
+ if(endDate<date) throw httpError('تاريخ النهاية لازم يكون بعد تاريخ البداية أو في نفس اليوم.');
+ const vals=[title,kind,date,endDate,clean(b.time,40)||null,clean(b.location,200)||null,clean(b.description,2000)||null,b.capacity?Number(b.capacity):null];
+ if(b.id) await env.DB.prepare('UPDATE events SET title=?,kind=?,date=?,end_date=?,time=?,location=?,description=?,capacity=? WHERE id=?').bind(...vals,Number(b.id)).run();
+ else await env.DB.prepare('INSERT INTO events(title,kind,date,end_date,time,location,description,capacity) VALUES(?,?,?,?,?,?,?,?)').bind(...vals).run();
  return {saved:true};
 }
 async function adminSaveAnnouncement(request,env){
