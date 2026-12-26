@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://qwafeltebyfaisal.dpdns.org/sitemap.xml
