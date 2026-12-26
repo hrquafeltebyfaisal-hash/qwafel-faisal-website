@@ -2,6 +2,12 @@ import { API_BASE_URL } from "./config";
 
 export type VolunteerProfile = {
   name: string; phone: string; email: string; committee: string;
+  birthDate?: string; nationality?: string; governorate?: string; address?: string;
+  college?: string; experience?: string; tshirt?: string; wantsToLearn?: string;
+  heardFrom?: string; availability?: string; hasHealthIssue?: boolean;
+  healthIssueDetails?: string; travelIssue?: string; travelIssueDetails?: string;
+  goals?: string; emergencyName?: string; emergencyRelation?: string;
+  emergencyPhone?: string; createdAt?: string;
   status: "pending" | "approved" | "rejected"; statusLabel: string;
 };
 export type AdminVolunteer = {

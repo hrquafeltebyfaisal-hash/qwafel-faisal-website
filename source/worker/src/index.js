@@ -173,6 +173,13 @@ async function logout(request, env) {
 function profile(row) {
   return {
     name: row.name, phone: row.phone, email: row.email, committee: row.committee,
+    birthDate: row.birth_date, nationality: row.nationality, governorate: row.governorate,
+    address: row.address, college: row.college, experience: row.experience, tshirt: row.tshirt,
+    wantsToLearn: row.wants_to_learn, heardFrom: row.heard_from, availability: row.availability,
+    hasHealthIssue: !!row.has_health_issue, healthIssueDetails: row.health_issue_details,
+    travelIssue: row.travel_issue, travelIssueDetails: row.travel_issue_details, goals: row.goals,
+    emergencyName: row.emergency_name, emergencyRelation: row.emergency_relation,
+    emergencyPhone: row.emergency_phone, createdAt: row.created_at,
     status: row.status,
     statusLabel: row.status === 'approved' ? 'مقبول' : row.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'
   };

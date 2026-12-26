@@ -1330,9 +1330,9 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
   {profile.status==="pending"&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">طلبك قيد المراجعة عند الإدارة. أول ما يتعتمد هتقدر تقدم في القوافل والفعاليات.</p>}
   {msg&&<p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
   {error&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
-  <div className="mt-4 flex flex-wrap gap-2">
+  <div className="mt-4 flex flex-nowrap gap-2 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
    {[["home","الرئيسية"],["events","القوافل والفعاليات"],["announcements","الإعلانات"],["polls","الاستطلاعات"],["feedback","اقتراح أو شكوى"],["profile","ملفي"]].map(([k,t]:any)=>(
-    <button key={k} onClick={()=>setTab(k)} className={tab===k?btnPrimary:btnGhost}>{t}{k==="announcements"&&home?.unreadCount?` (${home.unreadCount})`:""}</button>))}
+    <button key={k} onClick={()=>setTab(k)} className={`${tab===k?btnPrimary:btnGhost} shrink-0 whitespace-nowrap`}>{t}{k==="announcements"&&home?.unreadCount?` (${home.unreadCount})`:""}</button>))}
   </div>
   {!home?<Loading/>:<>
   {tab==="home"&&<div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -1373,11 +1373,19 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <select name="kind" className={inputCls}><option value="suggestion">اقتراح</option><option value="complaint">شكوى</option></select>
      <textarea name="message" required minLength={3} rows={5} className={inputCls} placeholder="اكتب اقتراحك أو شكواك"/>
      <button className={btnPrimary}>ابعت للإدارة</button></form>}
-   {tab==="profile"&&<div className="rounded-2xl border border-[var(--border)] p-4 text-sm leading-loose">
-     <p>الاسم: <strong>{profile.name}</strong></p><p>اللجنة: <strong>{profile.committee}</strong></p>
-     <p>الموبايل: <span dir="ltr">{profile.phone}</span></p><p>الإيميل: {profile.email}</p>
-     <p>حالة الحساب: <strong>{profile.statusLabel}</strong></p>
-     <p className="text-[var(--dim)]">سجل تقديمك بيظهر في تبويب القوافل والفعاليات جنب كل فعالية قدمت فيها.</p></div>}
+   {tab==="profile"&&<div className="grid gap-3">
+     {[
+      ["البيانات الشخصية",[["الاسم",profile.name],["تاريخ الميلاد",profile.birthDate],["الجنسية",profile.nationality],["المحافظة",profile.governorate],["العنوان",profile.address],["الكلية والفرقة",profile.college]]],
+      ["التواصل والحساب",[["الموبايل",profile.phone],["الإيميل",profile.email],["اللجنة",profile.committee],["حالة الحساب",profile.statusLabel],["تاريخ التسجيل",profile.createdAt?formatDateAr(profile.createdAt.slice(0,10)):""]]],
+      ["التطوع",[["الإتاحة",profile.availability],["الخبرة السابقة",profile.experience],["مقاس التيشيرت",profile.tshirt],["عايز يتعلم",profile.wantsToLearn],["الأهداف",profile.goals],["عرف عننا منين",profile.heardFrom]]],
+      ["الصحة والسفر",[["مشكلة صحية",profile.hasHealthIssue?"أيوه":"لا"],["تفاصيل المشكلة الصحية",profile.healthIssueDetails],["مشكلة سفر للقوافل/الكامبات",profile.travelIssue==="none"?"مفيش":profile.travelIssue],["تفاصيل مشكلة السفر",profile.travelIssueDetails]]],
+      ["الطوارئ",[["اسم قريب الطوارئ",profile.emergencyName],["صلة القرابة",profile.emergencyRelation],["رقم الطوارئ",profile.emergencyPhone]]],
+     ].map(([title,rows]:any)=>(
+      <div key={title} className="rounded-2xl border border-[var(--border)] p-4 text-sm leading-loose">
+       <h3 className="mb-2 font-bold text-[var(--accent)]">{title}</h3>
+       {rows.filter(([,v]:any)=>v).map(([k,v]:any)=><p key={k}>{k}: <strong>{v}</strong></p>)}
+      </div>))}
+     <p className="text-sm text-[var(--dim)]">سجل تقديمك بيظهر في تبويب القوافل والفعاليات جنب كل فعالية قدمت فيها.</p></div>}
    {tab==="home"&&home.announcements.length===0&&home.events.length===0&&<p className="text-sm text-[var(--dim)]">مفيش إعلانات أو فعاليات معلنة دلوقتي.</p>}
   </div></>}
  </section>;
@@ -1411,7 +1419,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
   {error&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
   <div className="mt-4 flex flex-wrap gap-2">
    {[["volunteers",`المتطوعين (${volunteers.length})`],["events","الفعاليات"],["announcements","الإعلانات"],["polls","الاستطلاعات"],["feedback",`الاقتراحات (${feedback.length})`],["export","تصدير"]].map(([k,t]:any)=>(
-    <button key={k} onClick={()=>setTab(k)} className={tab===k?btnPrimary:btnGhost}>{t}</button>))}
+    <button key={k} onClick={()=>setTab(k)} className={`${tab===k?btnPrimary:btnGhost} shrink-0 whitespace-nowrap`}>{t}</button>))}
   </div>
   <div className="mt-5 grid gap-3">
   {tab==="volunteers"&&<>
