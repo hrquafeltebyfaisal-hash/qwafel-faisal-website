@@ -98,7 +98,7 @@ export const chipCls =
 export function formatDateAr(isoDate: string): string {
   const d = new Date(`${isoDate}T00:00:00`);
   if (Number.isNaN(d.getTime())) return isoDate;
-  return new Intl.DateTimeFormat("ar-EG-u-ca-gregory", {
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn-ca-gregory", {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -112,8 +112,8 @@ export function formatDateRangeAr(start: string, end?: string | null): string {
   const a = new Date(`${start}T00:00:00`);
   const b = new Date(`${end}T00:00:00`);
   if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return `${start} – ${end}`;
-  const day = new Intl.DateTimeFormat("ar-EG-u-ca-gregory", { day: "numeric" });
-  const dayMonth = new Intl.DateTimeFormat("ar-EG-u-ca-gregory", { day: "numeric", month: "long" });
+  const day = new Intl.DateTimeFormat("ar-EG-u-nu-latn-ca-gregory", { day: "numeric" });
+  const dayMonth = new Intl.DateTimeFormat("ar-EG-u-nu-latn-ca-gregory", { day: "numeric", month: "long" });
   if (a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()) {
     return `${day.format(a)} – ${formatDateAr(end)}`;
   }
@@ -127,7 +127,7 @@ export function formatDateRangeAr(start: string, end?: string | null): string {
 export function formatInstantAr(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return new Intl.DateTimeFormat("ar-EG-u-ca-gregory", {
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn-ca-gregory", {
     day: "numeric",
     month: "long",
     year: "numeric",

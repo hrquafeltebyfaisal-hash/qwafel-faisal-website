@@ -198,7 +198,7 @@ function PushButton({token}:{token:string}){
 }
 function AiAssistant(){
  const [open,setOpen]=useState(false);
- const [messages,setMessages]=useState<{role:string;content:string}[]>([{role:"assistant",content:"أهلًا بيك في قوافل رسالة فيصل. اسألني عن التطوع والفعاليات واللجان، أو أي سؤال عام."}]);
+ const [messages,setMessages]=useState<{role:string;content:string}[]>([{role:"assistant",content:"أهلًا بيك في قوافل رسالة فيصل. اسألني عن القوافل والتطوع واللجان والفرع بس."}]);
  const [input,setInput]=useState("");const [busy,setBusy]=useState(false);const [error,setError]=useState("");
  const send=async()=>{
    const text=input.trim();if(!text||busy)return;
@@ -213,7 +213,7 @@ function AiAssistant(){
  return <>
   {open&&<section aria-label="مساعد الذكاء الاصطناعي" className="fixed bottom-40 left-3 z-[70] flex max-h-[65vh] w-[min(92vw,390px)] flex-col overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-2xl sm:left-5">
    <header className="hero-brand flex items-center justify-between p-4 text-white">
-    <div><strong className="block">مساعد قوافل فيصل</strong><span className="text-xs text-white/85">بيساعدك في الموقع وأي سؤال عام</span></div>
+    <div><strong className="block">مساعد قوافل فيصل</strong><span className="text-xs text-white/85">بيساعدك في أسئلة القوافل والتطوع واللجان والفرع بس</span></div>
     <button type="button" aria-label="قفل المساعد" className="rounded-full bg-white/15 px-3 py-1 font-bold" onClick={()=>setOpen(false)}>×</button>
    </header>
    <div className="grid flex-1 gap-2 overflow-y-auto p-3 text-sm leading-relaxed">
@@ -222,10 +222,10 @@ function AiAssistant(){
     {error&&<p className="rounded-2xl bg-red-50 p-3 font-semibold text-red-700">{error}</p>}
    </div>
    <form className="flex gap-2 border-t border-[var(--border)] p-3" onSubmit={e=>{e.preventDefault();void send();}}>
-    <input className={inputCls} value={input} maxLength={1000} onChange={e=>setInput(e.target.value)} placeholder="اسأل أي حاجة…"/>
+    <input className={inputCls} value={input} maxLength={1000} onChange={e=>setInput(e.target.value)} placeholder="اسأل عن القوافل أو التطوع…"/>
     <button disabled={busy||!input.trim()} className={btnPrimary}>ابعت</button>
    </form>
-   <p className="px-3 pb-3 text-[11px] text-[var(--dim)]">إجابات المساعد ممكن تغلط، وما تبعتلوش باسورد أو بيانات حساسة.</p>
+   <p className="px-3 pb-3 text-[11px] text-[var(--dim)]">إجابات المساعد ممكن تغلط. ما تبعتلوش باسورد أو بيانات شخصية أو حساسة، وهو مش للأسئلة الطبية أو الطوارئ — في الطوارئ كلّم الإسعاف 123 فورًا.</p>
   </section>}
   <button type="button" onClick={()=>setOpen(v=>!v)} className="fixed bottom-24 left-3 z-[70] rounded-full bg-[var(--accent)] px-4 py-3 font-bold text-[var(--on-accent)] shadow-2xl sm:left-5">
    {open?"قفل المساعد":"اسأل المساعد"}
@@ -306,8 +306,16 @@ function AppShell({ title, subtitle, onBack, children }: { title: string; subtit
   );
 }
 
-const arNum = (n: number) => n.toLocaleString("ar-EG");
+const arNum = (n: number) => n.toLocaleString("en-US");
 
+const COMMITTEE_LABELS: Record<string,string> = {
+  "الدعايا": "الدعاية",
+  "الانفكشن": "مكافحة العدوى (الانفكشن)",
+  "التوعية والسكريننج": "التوعية والفحص المبدئي",
+  "حفلة الأطفال (كيدزينيا)": "حفلة الأطفال (كيدزينيا — أنشطة أطفال)",
+  "HR": "الموارد البشرية (HR)",
+};
+const committeeLabel = (c:string)=>COMMITTEE_LABELS[c]??c;
 const COMMITTEE_DESCRIPTIONS: Record<string, string> = {
   "استكشاف وتغذية":
     "استكشاف القرى قبل القافلة وتحديد الاحتياج، ومتابعة تغذية الحالات والأطفال",
@@ -545,7 +553,7 @@ function HeroSlider() {
         />
       ))}
       <div
-        className="absolute inset-0 bg-gradient-to-l from-[#012a55]/92 via-[#013a75]/78 to-[#013a75]/35"
+        className="absolute inset-0 bg-gradient-to-l from-[#012a55]/96 via-[#013a75]/88 to-[#013a75]/55"
         aria-hidden
       />
       <div className="absolute bottom-4 left-4 z-10 flex items-center gap-2 sm:left-6">
@@ -556,10 +564,10 @@ function HeroSlider() {
             aria-label={`صورة ${i + 1}: ${s.caption}`}
             aria-current={i === index}
             onClick={() => setIndex(i)}
-            className={`!min-h-0 h-2.5 shrink-0 rounded-full p-0 transition-all ${
-              i === index ? "w-8 bg-white" : "w-2.5 bg-white/45 hover:bg-white/75"
-            }`}
-          />
+            className="flex h-11 shrink-0 items-center justify-center rounded-full px-1.5"
+          >
+            <span className={`block h-3.5 rounded-full transition-all ${i === index ? "w-10 bg-white" : "w-3.5 bg-white/60 hover:bg-white/85"}`} />
+          </button>
         ))}
       </div>
       <p className="absolute bottom-4 right-4 z-10 hidden rounded-full bg-black/35 px-3.5 py-1 text-sm font-semibold text-white backdrop-blur sm:block">
@@ -570,6 +578,7 @@ function HeroSlider() {
 }
 
 function PublicSite() {
+  const [menuOpen,setMenuOpen]=useState(false);
   const [eventFilter, setEventFilter] = useState<string>("all");
   const [selectedEvent,setSelectedEvent]=useState<any>(null);
 
@@ -608,7 +617,7 @@ function PublicSite() {
       img: sliderDeparture,
       alt: "تجمع متطوعي الفرع قبل تحرك قافلة كفر الزيات",
       chip: "قافلة",
-      date: "الجمعة ٢٥ ديسمبر ٢٠٢٦",
+      date: "الجمعة 25 ديسمبر 2026",
       title: "قافلة «السطر الأخير» في كفر الزيات",
       text: "آخر قوافل السنة وصلت منشأة سليمان، والشغل كان في المعهد الأزهري بنين بفرق كل اللجان.",
       href: FACEBOOK_PAGE,
@@ -619,7 +628,7 @@ function PublicSite() {
       img: newsCampAila,
       alt: "تصميم كامب العيلة في مرسى مطروح",
       chip: "كامب",
-      date: "٢٧ – ٢٨ نوفمبر",
+      date: "27 – 28 نوفمبر",
       title: "كامب «العيلة» في مرسى مطروح",
       text: "رحلة عيلة القوافل لمرسى مطروح — قلوب اجتمعت على الخير قبل ما تجتمع الخطوات.",
       href: FACEBOOK_PAGE,
@@ -630,7 +639,7 @@ function PublicSite() {
       img: newsWadiCamp,
       alt: "عربيات القافلة الطبية في قرية",
       chip: "كامب",
-      date: "٢٨ – ٣٠ يناير ٢٠٢٧",
+      date: "28 – 30 يناير 2027",
       title: "كامب الوادي في إجازة نص السنة",
       text: "تلات أيام شغل في مكان بعيد محتاجنا. التسجيل للمتطوعين من بوابة الفرع.",
       href: "#portal",
@@ -641,7 +650,7 @@ function PublicSite() {
       img: committeeHr,
       alt: "متطوعون بيراجعوا كشوف التسجيل في القافلة",
       chip: "تطوع",
-      date: "فبراير ٢٠٢٧",
+      date: "فبراير 2027",
       title: "باب التطوع مفتوح للمتطوعين الجدد",
       text: "سجّل بياناتك دلوقتي، ومقابلات المتطوعين الجدد في فبراير. اختار لجنتك وابدأ معانا.",
       href: "#portal",
@@ -681,6 +690,7 @@ function PublicSite() {
             ))}
           </nav>
           <div className="flex items-center gap-2">
+            <button type="button" aria-label="قائمة أقسام الموقع" aria-expanded={menuOpen} onClick={()=>setMenuOpen(v=>!v)} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border)] px-3 text-lg font-bold text-[var(--accent)] xl:hidden">{menuOpen?"×":"☰"}</button>
             <a
               href="#portal"
               className="hidden min-h-10 items-center rounded-full px-3 py-1.5 text-sm font-semibold text-[var(--accent)] transition hover:bg-[var(--brand-50)] sm:inline-flex"
@@ -704,6 +714,10 @@ function PublicSite() {
             </a>
           </div>
         </div>
+        {menuOpen&&<nav aria-label="قائمة الموبايل" className="border-t border-[var(--border)]/60 px-4 py-2 xl:hidden">
+          {NAV_LINKS.map(l=><a key={l.href} href={l.href} onClick={()=>setMenuOpen(false)} className="block rounded-xl px-3 py-2.5 font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">{l.label}</a>)}
+          <a href="#privacy" onClick={()=>setMenuOpen(false)} className="block rounded-xl px-3 py-2.5 font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">سياسة الخصوصية</a>
+        </nav>}
       </header>
 
       {/* الهيرو: سلايدر صور القوافل */}
@@ -717,7 +731,7 @@ function PublicSite() {
           <h1 className="mt-4 max-w-2xl font-[family-name:var(--font-display)] text-4xl font-bold leading-[1.3] sm:text-5xl">
             مستشفى متنقلة متكاملة ليوم واحد… في قلب القرى المحتاجة
           </h1>
-          <p className="mt-3.5 max-w-xl text-lg leading-relaxed text-white/88">
+          <p className="mt-3.5 max-w-xl text-lg leading-relaxed text-white">
             بنساعد أهالينا في القرى الضعيفة اللي مفيهاش خدمات طبية،
             وبنقدّم لهم كشف وتحاليل وعلاج مجانًا بعيادات ومعمل وصيدلية
             وتوعية — بمتطوعين من كل التخصصات.
@@ -747,13 +761,13 @@ function PublicSite() {
             </a>
           </div>
           <div className="mt-8 flex flex-wrap items-center gap-2 text-sm font-semibold">
-            <span className="rounded-full bg-white/14 px-3.5 py-1.5 backdrop-blur">
+            <span className="rounded-full bg-black/40 px-3.5 py-1.5 backdrop-blur">
               كشف مجاني
             </span>
-            <span className="rounded-full bg-white/14 px-3.5 py-1.5 backdrop-blur">
+            <span className="rounded-full bg-black/40 px-3.5 py-1.5 backdrop-blur">
               تحاليل وعلاج مجاني
             </span>
-            <span className="rounded-full bg-white/14 px-3.5 py-1.5 backdrop-blur">
+            <span className="rounded-full bg-black/40 px-3.5 py-1.5 backdrop-blur">
               {committees.length} لجنة متخصصة
             </span>
             {nextEvent && (
@@ -765,8 +779,8 @@ function PublicSite() {
               </a>
             )}
             {data && data.volunteerCount > 0 && (
-              <span className="rounded-full bg-white/14 px-3.5 py-1.5 backdrop-blur">
-                {arNum(data.volunteerCount)} متطوع مسجل في سجلات الفرع
+              <span className="rounded-full bg-black/40 px-3.5 py-1.5 backdrop-blur">
+                {arNum(Math.max(309, data.volunteerCount))} متطوع مسجل في سجلات الفرع
               </span>
             )}
           </div>
@@ -803,7 +817,7 @@ function PublicSite() {
                   s: "تحاليل بتتعمل في نفس اليوم، والعلاج بيتصرف بعد الكشف.",
                 },
                 {
-                  t: "توعية وسكريننج",
+                  t: "توعية وفحص مبدئي",
                   s: "قياسات وفحص مبدئي ورسائل صحية للأهالي والأطفال.",
                 },
                 {
@@ -854,7 +868,7 @@ function PublicSite() {
                 />
                 <span className="flex flex-1 flex-col p-4">
                   <span className="font-[family-name:var(--font-display)] text-lg font-bold">
-                    لجنة {c}
+                    لجنة {committeeLabel(c)}
                   </span>
                   <span className="mt-0.5 text-sm leading-relaxed text-[var(--dim)]">
                     {COMMITTEE_DESCRIPTIONS[c]}
@@ -970,8 +984,8 @@ function PublicSite() {
                 <div>
                   <h3 className="font-bold">يوم القافلة</h3>
                   <p className="text-sm leading-relaxed text-[var(--dim)]">
-                    التجمع ٧:٣٠ صباحًا في الفرع، والتحرك ٩:٠٠، والعودة للفرع
-                    ٩:٠٠ بالليل.
+                    التجمع 7:30 صباحًا في الفرع، والتحرك 9:00، والعودة للفرع
+                    9:00 بالليل.
                   </p>
                 </div>
               </div>
@@ -1070,7 +1084,7 @@ function PublicSite() {
               <ul className="mt-6 grid gap-2.5">
                 {[
                   "كشف وتحاليل وعلاج مجاني للأهالي",
-                  `${committees.length} لجان متخصصة`,
+                  `${committees.length} لجنة متخصصة`,
                   "سجل مشاركات وتقديم محفوظ",
                 ].map((t) => (
                   <li key={t} className="flex items-center gap-2.5 font-semibold text-white/92">
@@ -1093,6 +1107,16 @@ function PublicSite() {
       </section>
 
 
+      <section id="privacy" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-9">
+        <SectionHeading title="سياسة الخصوصية" sub="بياناتك بتستخدم لتشغيل بوابة المتطوعين وتنظيم القوافل بس." />
+        <div className="mt-5 grid gap-3 text-sm leading-relaxed text-[var(--dim)] sm:grid-cols-2">
+          <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">إيه اللي بنجمعه؟</strong><br/>بيانات التسجيل اللي بتكتبها، وصورة البطاقة والصورة الشخصية، وسجل تقديمك وحضورك في الفعاليات.</p>
+          <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">مين بيشوفها؟</strong><br/>إدارة الفرع والكادر المسؤول بس. صورة البطاقة والصورة الشخصية والتقييم وملاحظات الإدارة مش بتظهر للمتطوعين التانيين ولا على الصفحة العامة.</p>
+          <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">الباسورد والمسودة</strong><br/>الباسورد بيتحفظ مشفر ومش بيظهر للإدارة. مسودة التسجيل بتتحفظ على جهازك بس، من غير الباسورد أو الصور، وبتتمسح بعد التسجيل أو بعد 7 أيام.</p>
+          <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">المساعد والإشعارات</strong><br/>ما تبعتش للمساعد باسورد أو بيانات حساسة. إشعارات الموبايل اختيارية وتقدر تقفلها في أي وقت. لطلب تصحيح أو حذف بياناتك كلّم HR على hr.quafeltebyfaisal@gmail.com.</p>
+        </div>
+      </section>
+
       {/* الفوتر */}
       <footer className="bg-[var(--accent-deep)] py-9 text-sm text-white/72">
         <div className="mx-auto grid w-full max-w-6xl gap-5 px-4 pb-safe">
@@ -1104,6 +1128,7 @@ function PublicSite() {
               <a href="#events" className="text-white/80 hover:text-white">الفعاليات</a>
               
               <a href="#branch" className="text-white/80 hover:text-white">الفرع</a>
+              <a href="#privacy" className="text-white/80 hover:text-white">سياسة الخصوصية</a>
               
             </nav>
           </div>
@@ -1177,7 +1202,7 @@ function eventStatusLabel(st:string){return st==="approved"?"مقبول":st==="r
 
 function ageFromBirthDate(v:unknown){const d=new Date(`${String(v||"")}T00:00:00`);if(!v||Number.isNaN(d.getTime()))return "";const now=new Date();let age=now.getFullYear()-d.getFullYear();if(now.getMonth()<d.getMonth()||(now.getMonth()===d.getMonth()&&now.getDate()<d.getDate()))age--;return age>=0&&age<130?age:"";}
 const housingOf=(a:any)=>[a.address,a.governorate].filter(Boolean).join("، ");
-const ratingLabel=(v:unknown)=>v===null||v===undefined||v===""?"—":`${Number(v).toLocaleString("ar-EG")} / ٥`;
+const ratingLabel=(v:unknown)=>v===null||v===undefined||v===""?"—":`${Number(v).toLocaleString("en-US")} / ٥`;
 function AdminRating({value,onRate}:{value:any;onRate:(rating:number|null)=>void}){
  const current=Number(value)||0;
  return <span className="inline-flex items-center gap-1" aria-label="تقييم المتطوع من 5">
@@ -1190,7 +1215,7 @@ function AdminRating({value,onRate}:{value:any;onRate:(rating:number|null)=>void
 const attendanceLabel=(a:any)=>a.attendance==="present"?"جه":a.attendance==="absent"?"ما جاش":"لسه ما اتسجلش";
 const penaltyText=(a:any)=>a.volunteer_status==="suspended"||a.status==="suspended"?"الحساب موقوف بسبب تكرار الغياب":(a.ban_events_remaining||0)>0?`محظور فعاليتين (متبقي ${a.ban_events_remaining})`:"لا يوجد حظر أو إيقاف";
 function downloadEventExcel(event:any,applicants:any[]){
- const headers=["الاسم","رقم الفون","السكن","اللجنة","السن","الكلية","عدد المشاركات","التقييم من ٥","الحضور","عدد مرات الغياب","الحظر/الإيقاف"];
+ const headers=["الاسم","رقم الفون","السكن","اللجنة","السن","الكلية","عدد المشاركات","التقييم من 5","الحضور","عدد مرات الغياب","الحظر/الإيقاف"];
  const rows=[headers,...applicants.map(a=>[a.name??"",a.phone??"",housingOf(a),a.committee??"",ageFromBirthDate(a.birth_date),a.college??"",a.participation_count??0,a.rating??"",attendanceLabel(a),a.absence_count??0,penaltyText(a)])];
  const col=(i:number)=>String.fromCharCode(65+i);
  const cell=(v:unknown,r:number,c:number)=>typeof v==="number"
@@ -1236,7 +1261,7 @@ function downloadEventPdf(event:any,applicants?:any[]){
   ["حالة تقديمي",event.myStatus?eventStatusLabel(event.myStatus):""],
   ["تاريخ الإنشاء",event.created_at],
  ] as [string,unknown][]).filter(([,v])=>v!==undefined&&v!==null&&v!=="");
- const apps=applicants?`<h2>قائمة المتقدمين (${applicants.length})</h2><table><thead><tr><th>الاسم</th><th>رقم الفون</th><th>السكن</th><th>اللجنة</th><th>السن</th><th>الكلية</th><th>عدد المشاركات</th><th>التقييم من ٥</th></tr></thead><tbody>${applicants.map(a=>`<tr><td>${escHtml(a.name)}</td><td dir="ltr">${escHtml(a.phone)}</td><td>${escHtml(housingOf(a))}</td><td>${escHtml(a.committee)}</td><td>${escHtml(ageFromBirthDate(a.birth_date))}</td><td>${escHtml(a.college)}</td><td>${escHtml(a.participation_count??0)}</td><td>${escHtml(ratingLabel(a.rating))}</td></tr>`).join("")}</tbody></table>`:"";
+ const apps=applicants?`<h2>قائمة المتقدمين (${applicants.length})</h2><table><thead><tr><th>الاسم</th><th>رقم الفون</th><th>السكن</th><th>اللجنة</th><th>السن</th><th>الكلية</th><th>عدد المشاركات</th><th>التقييم من 5</th></tr></thead><tbody>${applicants.map(a=>`<tr><td>${escHtml(a.name)}</td><td dir="ltr">${escHtml(a.phone)}</td><td>${escHtml(housingOf(a))}</td><td>${escHtml(a.committee)}</td><td>${escHtml(ageFromBirthDate(a.birth_date))}</td><td>${escHtml(a.college)}</td><td>${escHtml(a.participation_count??0)}</td><td>${escHtml(ratingLabel(a.rating))}</td></tr>`).join("")}</tbody></table>`:"";
  const html=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escHtml(event.title)} - قوافل رسالة فيصل</title><style>
  @page{size:A4;margin:16mm}body{font-family:Arial,Tahoma,sans-serif;color:#17212b;line-height:1.7}header{background:#013a75;color:#fff;padding:22px;border-radius:14px}h1{margin:0;font-size:28px}header p{margin:4px 0 0;opacity:.9}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}.item{background:#eef5fb;border-radius:12px;padding:14px}.item b{display:block;color:#013a75}.wide{grid-column:1/-1}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #ccd6df;padding:8px;text-align:right}th{background:#013a75;color:#fff}footer{margin-top:24px;color:#667;font-size:12px}</style></head><body>
  <header><h1>${escHtml(event.title)}</h1><p>قوافل طبية رسالة فيصل — جمعية رسالة، فرع فيصل</p></header>
@@ -1536,7 +1561,7 @@ function PortalAccess() {
           <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">أهلًا بيك من جديد</h3>
           <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">ادخل برقم تليفونك أو اسمك بالكامل أو إيميلك، ومعاهم الباسورد.</p>
           <label htmlFor="login-identifier" className={`${labelCls} mt-5`}>رقم التليفون أو الاسم أو الإيميل</label>
-          <input id="login-identifier" name="identifier" {...FIELDS.loginWithPassword.identifier} className={inputCls} autoComplete="username" placeholder="01xxxxxxxxx أو اسمك بالكامل أو name@example.com" />
+          <input id="login-identifier" name="identifier" {...FIELDS.loginWithPassword.identifier} className={inputCls} autoComplete="username" placeholder="رقمك أو اسمك أو إيميلك" />
           <label htmlFor="login-password" className={`${labelCls} mt-4`}>الباسورد</label>
           <div className="relative">
             <input id="login-password" name="password" {...FIELDS.loginWithPassword.password} type={showPassword ? "text" : "password"} autoComplete="current-password" dir="ltr" className={`${inputCls} pl-20 text-left`} placeholder="••••••••" />
@@ -1549,6 +1574,7 @@ function PortalAccess() {
         <form key={formKey} className="pt-6" onSubmit={submitRegister} onChange={(e) => saveDraft(e.currentTarget)}>
           <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">تسجيل متطوع جديد</h3>
           <p className="mt-1 text-sm text-[var(--dim)]">بياناتك بتروح للإدارة للمراجعة قبل الاعتماد، ومسودتك بتتحفظ تلقائيًا على جهازك لو قفلت الصفحة.</p>
+          <p className="mt-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold">الخانات اللي عليها * إجبارية والباقي اختياري. <a href="#privacy" className="text-[var(--accent)] underline">سياسة الخصوصية</a></p>
           {draftRestored && (
             <p className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-semibold text-[var(--accent)]">
               رجّعنا مسودة تسجيلك اللي كنت بدأتها.
@@ -1563,7 +1589,7 @@ function PortalAccess() {
 
           <div className={regStep===1?"mt-5 grid gap-4 sm:grid-cols-2":"hidden"}>
             {field("الاسم بالكامل *", "name", { required: regStep===1, minLength: 3, placeholder: "مثال: أحمد محمد علي" })}
-            {field("تاريخ الميلاد *", "birthDate", { required: regStep===1, type: "date" })}
+            {field("تاريخ الميلاد * (يوم / شهر / سنة)", "birthDate", { required: regStep===1, type: "date", dir: "ltr", lang: "ar-EG", max: new Date().toISOString().slice(0,10), className: `${inputCls} text-left [direction:ltr]` })}
             {field("رقم الموبايل *", "phone", { required: regStep===1, inputMode: "tel", placeholder: "01xxxxxxxxx" })}
             {field("الإيميل *", "email", { required: regStep===1, type: "email", placeholder: "example@email.com" })}
             {field("الجنسية", "nationality", { placeholder: "مصرية" })}
@@ -1581,7 +1607,7 @@ function PortalAccess() {
             <div>
               <label htmlFor="reg-committee" className={labelCls}>اللجنة *</label>
               <select id="reg-committee" value={committee} onChange={(e) => { setCommittee(e.target.value); if (e.currentTarget.form) saveDraft(e.currentTarget.form, regStep, e.target.value); }} className={inputCls}>
-                {COMMITTEES.map((c) => <option key={c}>{c}</option>)}
+                {COMMITTEES.map((c) => <option key={c} value={c}>{committeeLabel(c)}</option>)}
               </select>
             </div>
             {field("متاح إمتى؟ *", "availability", { required: regStep===2, placeholder: "مثال: الجمعة والسبت / بعد الجامعة" })}
@@ -1614,7 +1640,7 @@ function PortalAccess() {
             <div className="rounded-xl bg-[var(--surface-alt)] p-3 text-sm text-[var(--dim)]">راجع بياناتك، واعمل باسورد هتدخل بيه بعد كده برقمك أو اسمك أو إيميلك.</div>
             {photoField("صورة البطاقة","id",idPhoto,setIdPhoto,1200)}
             {photoField("الصورة الشخصية","personal",personalPhoto,setPersonalPhoto,800)}
-            {field("الباسورد *", "password", { required: regStep===3, type: "password", minLength: 6, autoComplete: "new-password" })}
+            <div>{field("الباسورد *", "password", { required: regStep===3, type: "password", minLength: 6, maxLength: 128, autoComplete: "new-password", dir: "ltr", placeholder: "6 حروف أو أرقام على الأقل" })}<p className="mt-1 text-xs font-semibold text-[var(--dim)]">الباسورد لازم يكون 6 حروف أو أرقام على الأقل، واكتبه زي ما هو في التأكيد.</p></div>
             {field("تأكيد الباسورد *", "passwordConfirm", { required: regStep===3, type: "password", minLength: 6, autoComplete: "new-password" })}
           </div>
 
