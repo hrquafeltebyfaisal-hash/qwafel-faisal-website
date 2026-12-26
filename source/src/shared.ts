@@ -59,6 +59,7 @@ export const COMMITTEES = [
 
 export const KIND_LABELS: Record<string, string> = {
   convoy: "قافلة طبية",
+  camp: "كامب",
   training: "تدريب",
   activity: "نشاط",
   meeting: "اجتماع",

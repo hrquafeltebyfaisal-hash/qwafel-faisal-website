@@ -337,7 +337,7 @@ async function adminContent(request,env){
 async function adminSaveEvent(request,env){
  await requireSession(request,env,'admin'); const b=await body(request);
  const title=clean(b.title,160),kind=clean(b.kind,30),date=clean(b.date,10);
- if(title.length<2||!['convoy','training','activity','meeting','interview'].includes(kind)||!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw httpError('بيانات الفعالية ناقصة.');
+ if(title.length<2||!['convoy','camp','training','activity','meeting','interview'].includes(kind)||!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw httpError('بيانات الفعالية ناقصة.');
  const vals=[title,kind,date,clean(b.time,40)||null,clean(b.location,200)||null,clean(b.description,2000)||null,b.capacity?Number(b.capacity):null];
  if(b.id) await env.DB.prepare('UPDATE events SET title=?,kind=?,date=?,time=?,location=?,description=?,capacity=? WHERE id=?').bind(...vals,Number(b.id)).run();
  else await env.DB.prepare('INSERT INTO events(title,kind,date,time,location,description,capacity) VALUES(?,?,?,?,?,?,?)').bind(...vals).run();

@@ -1454,7 +1454,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <button className={btnPrimary}>حفظ</button>{editEvent&&<button type="button" className={btnGhost} onClick={()=>setEditEvent(null)}>إلغاء التعديل</button>}
    </form>
    {content.events.map((e:any)=><article key={e.id} className="rounded-2xl border border-[var(--border)] p-4">
-    <strong>{e.title}</strong><p className="text-sm text-[var(--dim)]">{formatDateAr(e.date)} · {e.approvedCount} مقبول · {e.pendingCount} قيد المراجعة</p>
+    <strong>{e.title}</strong><p className="text-sm text-[var(--dim)]">{KIND_LABELS[e.kind]??e.kind} · {formatDateAr(e.date)} · {e.approvedCount} مقبول · {e.pendingCount} قيد المراجعة</p>
     <div className="mt-2 flex flex-wrap gap-2">
      <button className={btnGhost} onClick={()=>setEditEvent(e)}>تعديل</button>
      <button className={btnGhost} onClick={async()=>{const r=await fetchApplications(token,e.id);setApps({...apps,[e.id]:r.applications});}}>المتقدمين</button>
