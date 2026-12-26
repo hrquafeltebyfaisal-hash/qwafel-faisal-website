@@ -40,7 +40,7 @@ self.addEventListener("notificationclick", (event) => {
 });
 
 // Offline fallback: network-first for navigations/assets, cache as backup.
-const CACHE = "qwafel-shell-v2";
+const CACHE = "qwafel-shell-v3";
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET") return;

@@ -105,3 +105,32 @@
 .logo-grad {
   background: linear-gradient(135deg, #013a75 0%, #0a4e93 55%, #12639f 100%);
 }
+
+/* --- تحسينات 26/12: انتقالات، بطاقات حاوية، شريط هدف --- */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) { animation: qwafel-vt-out .22s ease both; }
+  ::view-transition-new(root) { animation: qwafel-vt-in .3s ease both; }
+}
+@keyframes qwafel-vt-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes qwafel-vt-in { from { opacity: 0; transform: translateY(10px); } }
+.committee-card { container-type: inline-size; container-name: committee; }
+@container committee (max-width: 300px) {
+  .committee-card__body { padding: .8rem; }
+  .committee-card__title { font-size: 1rem; }
+  .committee-card__img { aspect-ratio: 21 / 9; }
+}
+@container committee (min-width: 380px) {
+  .committee-card__body { padding: 1.35rem; }
+  .committee-card__title { font-size: 1.3rem; }
+  .committee-card__desc { font-size: .95rem; }
+}
+.goal-progress { height: .55rem; overflow: hidden; border-radius: 999px; background: var(--brand-100); }
+.goal-progress__fill {
+  height: 100%; border-radius: inherit;
+  background: linear-gradient(90deg, var(--teal), var(--brand-500));
+  width: calc(var(--value) / var(--max) * 100%);
+  transition: width .6s ease;
+}
+@supports (width: progress(1, 0, 2)) {
+  .goal-progress__fill { width: progress(var(--value), 0, var(--max)); }
+}

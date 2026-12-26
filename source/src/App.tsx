@@ -864,19 +864,19 @@ function PublicSite() {
                   localStorage.setItem("qwafel-selected-committee", c);
                   window.dispatchEvent(new CustomEvent("qwafel-committee", { detail: c }));
                 }}
-                className="group flex flex-col overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] shadow-[0_1px_2px_rgba(1,42,85,0.06)] transition hover:-translate-y-0.5 hover:border-[var(--brand-500)]/50 hover:shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]"
+                className="committee-card group flex flex-col overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] shadow-[0_1px_2px_rgba(1,42,85,0.06)] transition hover:-translate-y-0.5 hover:border-[var(--brand-500)]/50 hover:shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]"
               >
                 <img
                   src={COMMITTEE_IMAGES[c]}
                   alt={`لجنة ${c} في القافلة الطبية`}
                   loading="lazy"
-                  className="aspect-[16/9] w-full object-cover"
+                  className="committee-card__img aspect-[16/9] w-full object-cover"
                 />
-                <span className="flex flex-1 flex-col p-4">
-                  <span className="font-[family-name:var(--font-display)] text-lg font-bold">
+                <span className="committee-card__body flex flex-1 flex-col p-4">
+                  <span className="committee-card__title font-[family-name:var(--font-display)] text-lg font-bold">
                     لجنة {committeeLabel(c)}
                   </span>
-                  <span className="mt-0.5 text-sm leading-relaxed text-[var(--dim)]">
+                  <span className="committee-card__desc mt-0.5 text-sm leading-relaxed text-[var(--dim)]">
                     {COMMITTEE_DESCRIPTIONS[c]}
                   </span>
                   <span className="mt-auto inline-flex items-center gap-1.5 pt-3 text-sm font-bold text-[var(--brand-700)]">
@@ -1390,6 +1390,14 @@ function PublicEventCard({ event,onOpen }: { event: PublicEvent;onOpen?:()=>void
         <p className="mt-2.5 line-clamp-3 text-sm leading-relaxed text-[var(--dim)]">
           {event.description}
         </p>
+      )}
+      {event.capacity != null && event.capacity > 0 && (
+        <div className="mt-3.5">
+          <div className="goal-progress" role="progressbar" aria-label={`اكتمال أماكن ${event.title}`} aria-valuemin={0} aria-valuemax={event.capacity} aria-valuenow={Math.min(event.approvedCount, event.capacity)}>
+            <div className="goal-progress__fill" style={{ ["--value" as any]: Math.min(event.approvedCount, event.capacity), ["--max" as any]: event.capacity }} />
+          </div>
+          <p className="mt-1 text-xs font-bold text-[var(--dim)]">{arNum(Math.round(Math.min(100, (event.approvedCount / event.capacity) * 100)))}٪ من الأماكن اكتملت{event.approvedCount < event.capacity ? ` · فاضل ${arNum(event.capacity - event.approvedCount)} مكان` : ""}</p>
+        </div>
       )}
       <div className="mt-auto flex items-center justify-between gap-3 pt-4">
         <span className="flex items-center gap-1.5 text-sm font-bold text-[var(--brand-700)]">
