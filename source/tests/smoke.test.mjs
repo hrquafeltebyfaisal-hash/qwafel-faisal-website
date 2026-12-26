@@ -92,6 +92,10 @@ test("source: no secrets committed, interview + Samee present", async () => {
   }
   assert.match(app, /سميع القوافل/);
   assert.match(worker, /interview/i);
+  assert.match(worker, /INTERVIEW_SKIPPED_DATES = new Set\(\['2027-01-30'\]\)/);
+  assert.match(worker, /الجمعة 22 يناير 2027 استثناء مقصود قبل كامب الوادي/);
+  assert.match(worker, /التحرك الأربعاء 27 يناير 2027 مساءً، أيام الشغل 28–30 يناير 2027، والرجوع الأحد 31 يناير 2027 صباحًا/);
+  assert.match(app, /التحرك الأربعاء 27 يناير مساءً، الشغل 28–30 يناير، والرجوع الأحد 31 يناير صباحًا/);
 });
 
 test("security headers on API + CORS allowlist rejects foreign origin", async () => {
