@@ -86,6 +86,7 @@ const ICONS = {
   arrow: "M19 12H5M11 6l-6 6 6 6",
   phone:
     "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z",
+  download: "M12 3v12M7 10l5 5 5-5M4 21h16",
   mail: "M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Zm1 1 7 6 7-6",
 };
 
@@ -1315,6 +1316,19 @@ function PortalAccess() {
   );
 }
 
+function BottomNav({items,tab,onChange}:{items:[string,string,string,(number|string)?][];tab:string;onChange:(k:string)=>void}){
+ return <nav aria-label="التنقل" className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--border)] bg-[var(--surface)]/96 shadow-[0_-10px_30px_-18px_rgba(1,42,85,0.45)] backdrop-blur" style={{paddingBottom:"env(safe-area-inset-bottom)"}}>
+  <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+   {items.map(([k,t,icon,badge])=>(
+    <button key={k} type="button" aria-current={tab===k?"page":undefined} onClick={()=>{onChange(k);window.scrollTo({top:0,behavior:"smooth"});}}
+     className={`relative flex min-w-[72px] flex-1 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2 text-[11px] font-bold leading-tight transition ${tab===k?"bg-[var(--accent)] text-[var(--on-accent)]":"text-[var(--dim)] hover:bg-[var(--surface-alt)] hover:text-[var(--accent)]"}`}>
+     <Icon d={icon}/><span className="whitespace-nowrap">{t}</span>
+     {badge!==undefined&&badge!==0&&badge!==""&&<span className="absolute left-2 top-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{badge}</span>}
+    </button>))}
+  </div>
+ </nav>;
+}
+
 function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;notice:string;onLogout:()=>void}){
  const token=localStorage.getItem("qwafel-session-token")||"";
  const [home,setHome]=useState<VolunteerHome|null>(null);
@@ -1322,7 +1336,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
  const load=()=>fetchHome(token).then(setHome).catch(e=>setError(e.message));
  useEffect(()=>{if(token)void load();},[]);
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}};
- return <section className="pt-2" aria-label="بوابة المتطوع">
+ return <section className="pb-28 pt-2" aria-label="بوابة المتطوع">
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">أهلًا {profile.name}</h2>
    <p className="mt-1 text-sm text-[var(--dim)]">{profile.committee} · حالة الحساب: <strong>{profile.statusLabel}</strong>{home?.unreadCount?` · ${home.unreadCount} إشعار جديد`:""}</p></div>
@@ -1331,10 +1345,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
   {profile.status==="pending"&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">طلبك قيد المراجعة عند الإدارة. أول ما يتعتمد هتقدر تقدم في القوافل والفعاليات.</p>}
   {msg&&<p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
   {error&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
-  <div className="mt-4 flex flex-nowrap gap-2 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-   {[["home","الرئيسية"],["events","القوافل والفعاليات"],["announcements","الإعلانات"],["polls","الاستطلاعات"],["feedback","اقتراح أو شكوى"],["profile","ملفي"]].map(([k,t]:any)=>(
-    <button key={k} onClick={()=>setTab(k)} className={`${tab===k?btnPrimary:btnGhost} shrink-0 whitespace-nowrap`}>{t}{k==="announcements"&&home?.unreadCount?` (${home.unreadCount})`:""}</button>))}
-  </div>
+  <BottomNav tab={tab} onChange={setTab} items={[["home","الرئيسية",ICONS.home],["events","الفعاليات",ICONS.calendar],["announcements","الإعلانات",ICONS.bell,home?.unreadCount||0],["polls","الاستطلاعات",ICONS.chart],["feedback","اقتراح",ICONS.message],["profile","ملفي",ICONS.user]]}/>
   {!home?<Loading/>:<>
   {tab==="home"&&<div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
     {[[home.events.length,"قافلة وفعالية"],[home.announcements.length,"إعلان"],[home.polls.length,"استطلاع"],[home.unreadCount,"إشعار جديد"]].map(([n,t]:any)=>(
@@ -1415,15 +1426,12 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
   <div><label className={labelCls} htmlFor="admin-password">الباسورد</label><input id="admin-password" name="password" type="password" required className={inputCls} autoComplete="current-password" dir="ltr"/></div>
   <button disabled={busy} className={btnPrimary}>{busy?"بنراجع…":"دخول الأدمن"}</button></form>;
  const download=(name:string,text:string,type:string)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();};
- return <section className="pt-6" aria-label="لوحة الأدمن">
+ return <section className="pb-28 pt-6" aria-label="لوحة الأدمن">
   <div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">لوحة الإدارة</h2>{admin&&<p className="mt-1 text-sm font-bold text-[var(--dim)]">{admin.name} · {admin.roleLabel}{admin.committee?` · ${admin.committee}`:""}</p>}</div>
    <button className={btnGhost} onClick={()=>{localStorage.removeItem("qwafel-admin-token");localStorage.removeItem("qwafel-admin-profile");setAdmin(null);setToken("");onLogout?.();}}>خروج</button></div>
   {msg&&<p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
   {error&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
-  <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
-   {[["volunteers",`المتطوعين (${volunteers.length})`],["events","الفعاليات"],["announcements","الإعلانات"],["polls","الاستطلاعات"],["feedback",`الاقتراحات (${feedback.length})`],...(admin?.role==="board"?[["cadre",`الكادر (${cadre.length})`]]:[]),["export","تصدير"]].map(([k,t]:any)=>(
-    <button key={k} onClick={()=>setTab(k)} className={`${tab===k?btnPrimary:btnGhost} shrink-0 whitespace-nowrap`}>{t}</button>))}
-  </div>
+  <BottomNav tab={tab} onChange={(k)=>{setTab(k);setSelectedVolunteerId(null);}} items={[["volunteers","المتطوعين",ICONS.users,volunteers.length],["events","الفعاليات",ICONS.calendar],["announcements","الإعلانات",ICONS.bell],["polls","الاستطلاعات",ICONS.chart],["feedback","الاقتراحات",ICONS.message,feedback.length],...(admin?.role==="board"?[["cadre","الكادر",ICONS.shield,cadre.length] as [string,string,string,number]]:[]),["export","تصدير",ICONS.download]]}/>
   <div className="mt-5 grid gap-3">
   {tab==="volunteers"&&(()=>{const selected=volunteers.find((v:any)=>v.id===selectedVolunteerId); return selected?<>
    <button className={btnGhost} onClick={()=>setSelectedVolunteerId(null)}>← رجوع لقائمة المتطوعين</button>
