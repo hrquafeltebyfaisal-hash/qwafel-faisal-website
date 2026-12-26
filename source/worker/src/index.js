@@ -93,7 +93,8 @@ async function register(request, env) {
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(name, clean(b.birthDate,20), phone, email, hash, clean(b.nationality,80)||'مصرية', clean(b.governorate,80), clean(b.address), clean(b.college,160), committee, clean(b.experience,500), clean(b.tshirt,20), clean(b.wantsToLearn,500), clean(b.heardFrom), clean(b.emergencyName,120), clean(b.emergencyRelation,80), emergencyPhone, clean(b.availability,300), b.hasHealthIssue?1:0, clean(b.healthIssueDetails,500), clean(b.travelIssue,30)||'none', clean(b.travelIssueDetails,500), clean(b.goals,1000)).run();
     const row = await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(result.meta.last_row_id).first();
-    return { profile: profile(row) };
+    const token = await createSession(env, 'volunteer', row.id);
+    return { token, profile: profile(row) };
   } catch (e) {
     if (String(e.message).includes('UNIQUE')) throw httpError('الرقم أو الإيميل مسجل قبل كده. جرّب تسجيل الدخول أو كلّم الإدارة.');
     throw e;

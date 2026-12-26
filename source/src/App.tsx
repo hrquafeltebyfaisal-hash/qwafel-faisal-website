@@ -141,10 +141,74 @@ function Loading({ text = "بنحمّل…" }: { text?: string }) {
 // ---------------------------------------------------------------------------
 
 export function App() {
+  const [view, setView] = useState<"public" | "volunteer" | "admin">("public");
+  const [profile, setProfile] = useState<VolunteerProfile | null>(null);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    const onAuth = (e: Event) => {
+      const d = (e as CustomEvent<any>).detail || {};
+      if (d.type === "volunteer") { setProfile(d.profile); setNotice(d.notice || ""); setView("volunteer"); location.hash = "portal-app"; }
+      if (d.type === "admin") { setView("admin"); location.hash = "admin-app"; }
+      if (d.type === "public") { setView("public"); location.hash = "home"; }
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener("qwafel-auth", onAuth);
+    const token = localStorage.getItem("qwafel-session-token");
+    if (token) {
+      fetchMe(token).then((r) => { setProfile(r.profile); setView("volunteer"); })
+        .catch(() => localStorage.removeItem("qwafel-session-token"));
+    } else if (localStorage.getItem("qwafel-admin-token")) {
+      setView("admin");
+    }
+    return () => window.removeEventListener("qwafel-auth", onAuth);
+  }, []);
+
+  const backToSite = () => { setView("public"); location.hash = "home"; window.scrollTo({ top: 0 }); };
+
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
-      <PublicSite />
+      {view === "volunteer" && profile ? (
+        <AppShell title="بوابة المتطوعين" subtitle="قوافلك وإعلاناتك وملفك في مكان واحد" onBack={backToSite}>
+          <VolunteerPortal profile={profile} notice={notice} onLogout={() => {
+            const t = localStorage.getItem("qwafel-session-token") || "";
+            void logoutApi(t).catch(() => {});
+            localStorage.removeItem("qwafel-session-token");
+            setProfile(null); backToSite();
+          }} />
+        </AppShell>
+      ) : view === "admin" ? (
+        <AppShell title="لوحة الإدارة" subtitle="المتطوعين والفعاليات والإعلانات والاستطلاعات" onBack={backToSite}>
+          <AdminPanel onLogout={backToSite} />
+        </AppShell>
+      ) : (
+        <PublicSite />
+      )}
+    </div>
+  );
+}
+
+function AppShell({ title, subtitle, onBack, children }: { title: string; subtitle: string; onBack: () => void; children: ReactNode }) {
+  return (
+    <div>
+      <header className="sticky top-0 z-30 border-b border-[var(--border)]/60 bg-[var(--surface)]/94 pt-safe backdrop-blur">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
+          <Brand />
+          <button type="button" onClick={onBack} className={btnGhost}>الموقع الرئيسي</button>
+        </div>
+      </header>
+      <div className="hero-brand text-white">
+        <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:py-10">
+          <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold sm:text-4xl">{title}</h1>
+          <p className="mt-2 text-white/85">{subtitle}</p>
+        </div>
+      </div>
+      <main className="mx-auto w-full max-w-6xl px-4 py-6 pb-16 sm:py-8">
+        <div className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)] sm:p-7">
+          {children}
+        </div>
+      </main>
     </div>
   );
 }
@@ -187,12 +251,11 @@ const COMMITTEE_ICONS: Record<string, string> = {
 };
 
 const NAV_LINKS = [
-  { href: "#about", label: "عن القوافل الطبية" },
-  { href: "#committees", label: "الأنشطة" },
+  { href: "#about", label: "عن القوافل" },
+  { href: "#committees", label: "اللجان" },
   { href: "#events", label: "الفعاليات" },
-  { href: "#news", label: "الأخبار" },
-  { href: "#branch", label: "الفرع" },
-  { href: "#contact", label: "تواصل معنا" },
+  { href: "#portal", label: "بوابة المتطوعين" },
+  { href: "#branch", label: "الفرع والتواصل" },
 ];
 
 function LogoMark({ light = false }: { light?: boolean }) {
@@ -542,7 +605,7 @@ function PublicSite() {
       {/* الهيرو: سلايدر صور القوافل */}
       <section id="home" className="relative scroll-mt-20 overflow-hidden bg-[#012a55] text-white">
         <HeroSlider />
-        <div className="relative z-[5] mx-auto flex min-h-[540px] w-full max-w-6xl flex-col justify-center px-4 py-16 sm:min-h-[580px]">
+        <div className="relative z-[5] mx-auto flex min-h-[400px] w-full max-w-6xl flex-col justify-center px-4 py-10 sm:min-h-[440px]">
           <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/30 bg-white/12 px-3.5 py-1 text-sm font-semibold text-white backdrop-blur">
             <Icon d={ICONS.heart} />
             قوافل طبية رسالة فيصل
@@ -607,7 +670,7 @@ function PublicSite() {
       </section>
 
       {/* عن القوافل الطبية */}
-      <section id="about" className="scroll-mt-20 bg-[var(--surface)] py-14 lg:py-16">
+      <section id="about" className="scroll-mt-20 bg-[var(--surface)] py-9 lg:py-11">
         <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 lg:grid-cols-2">
           <div className="relative">
             <img
@@ -661,83 +724,8 @@ function PublicSite() {
         </div>
       </section>
 
-      {/* إزاي تقدر تساعد */}
-      <section id="help" className="scroll-mt-20 py-14 lg:py-16">
-        <div className="mx-auto w-full max-w-6xl px-4">
-          <SectionHeading
-            title="إزاي تقدر تساعد؟"
-            sub="بوقتك، أو بتبرعك، أو برعايتك لقافلة — كل مساهمة بتفرق مع أهالينا."
-          />
-          <div className="mt-7 grid gap-4 sm:grid-cols-3">
-            {[
-              {
-                img: helpVolunteer,
-                alt: "متطوعة من فريق القافلة بتسجل بيانات حالة",
-                title: "تطوع بوقتك",
-                text: "انضم لواحدة من لجان الفرع وانزل معانا القوافل. مش شرط خبرة سابقة.",
-                href: "#portal",
-                label: "سجّل كمتطوع",
-                external: false,
-                onClick: undefined,
-              },
-              {
-                img: helpDonate,
-                alt: "أهالي بيستلموا العلاج في قافلة طبية",
-                title: "اتبرع",
-                text: "تبرعك بيتحول لعلاج وتحاليل ومستلزمات طبية بتوصل للأهالي في القافلة.",
-                href: donateHref,
-                label: "اتبرع واتساب",
-                external: true,
-                onClick: undefined,
-              },
-              {
-                img: helpSponsor,
-                alt: "اتفاق شراكة ورعاية",
-                title: "ارعى قافلة",
-                text: "شركتك أو جهة عملك تقدر ترعى قافلة كاملة أو جزء منها. كلّمنا ونرتبها مع بعض.",
-                href: sponsorHref,
-                label: "كلّمنا عن الرعاية",
-                external: true,
-                onClick: undefined,
-              },
-            ].map((c) => (
-              <article
-                key={c.title}
-                className="flex flex-col overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] shadow-[0_1px_2px_rgba(1,42,85,0.06)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]"
-              >
-                <img
-                  src={c.img}
-                  alt={c.alt}
-                  loading="lazy"
-                  className="aspect-[16/10] w-full object-cover"
-                />
-                <div className="flex flex-1 flex-col p-5">
-                  <h3 className="font-[family-name:var(--font-display)] text-xl font-bold">
-                    {c.title}
-                  </h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">
-                    {c.text}
-                  </p>
-                  <a
-                    href={c.href}
-                    onClick={c.onClick}
-                    {...(c.external
-                      ? { target: "_blank", rel: "noreferrer" }
-                      : {})}
-                    className="mt-auto inline-flex items-center gap-1.5 pt-4 font-bold text-[var(--brand-700)] hover:text-[var(--accent)]"
-                  >
-                    {c.label}
-                    <Icon d={ICONS.arrow} />
-                  </a>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* الأنشطة: اللجان بالصور */}
-      <section id="committees" className="scroll-mt-20 bg-[var(--surface)] py-14 lg:py-16">
+      <section id="committees" className="scroll-mt-20 bg-[var(--surface)] py-9 lg:py-11">
         <div className="mx-auto w-full max-w-6xl px-4">
           <SectionHeading
             title="الأنشطة واللجان"
@@ -778,61 +766,8 @@ function PublicSite() {
         </div>
       </section>
 
-      {/* إزاي تبدأ — 3 خطوات */}
-      <section id="steps" className="scroll-mt-20 py-14 lg:py-16">
-        <div className="mx-auto w-full max-w-6xl px-4">
-          <SectionHeading
-            title={`إزاي تبدأ في ${STEPS.length} خطوات`}
-            sub="كل حاجة من حسابك — بدون ورق ولا رسائل متفرقة."
-          />
-          <div className="mt-7 grid gap-4 sm:grid-cols-3">
-            {STEPS.map((s) => (
-              <div
-                key={s.n}
-                className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 shadow-[0_1px_2px_rgba(1,42,85,0.06)] transition hover:-translate-y-0.5 hover:border-[var(--brand-500)]/50 hover:shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[var(--brand-50)] font-[family-name:var(--font-display)] text-base font-bold text-[var(--brand-700)]">
-                    {s.n}
-                  </span>
-                  <h3 className="font-[family-name:var(--font-display)] text-lg font-bold">
-                    {s.title}
-                  </h3>
-                </div>
-                <p className="mt-2.5 text-sm leading-relaxed text-[var(--dim)]">
-                  {s.text}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          {/* كل اللي هتحتاجه في البوابة */}
-          <div className="mt-10">
-            <SectionHeading title="كل اللي هتحتاجه في حسابك" />
-            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {FEATURES.map((f) => (
-                <div
-                  key={f.title}
-                  className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 shadow-[0_1px_2px_rgba(1,42,85,0.06)]"
-                >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-[11px] bg-[var(--brand-50)] text-[var(--brand-700)]">
-                    <Icon d={f.icon} />
-                  </span>
-                  <h3 className="mt-3 font-[family-name:var(--font-display)] text-base font-bold">
-                    {f.title}
-                  </h3>
-                  <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-                    {f.text}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* الفعاليات: القوافل الجاية */}
-      <section id="events" className="scroll-mt-20 bg-[var(--surface)] py-14 lg:py-16">
+      <section id="events" className="scroll-mt-20 bg-[var(--surface)] py-9 lg:py-11">
         <div className="mx-auto w-full max-w-6xl px-4">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <SectionHeading
@@ -890,166 +825,11 @@ function PublicSite() {
               ))}
             </div>
           )}
-
-          {/* برنامج يوم القافلة */}
-          <div className="mt-10 grid gap-8 rounded-[18px] bg-[var(--accent-deep)] p-6 text-white sm:p-8 lg:grid-cols-[1fr_1.3fr]">
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1 text-sm text-white">
-                <Icon d={ICONS.calendar} />
-                يوم القافلة
-              </span>
-              <h3 className="mt-3 font-[family-name:var(--font-display)] text-3xl font-bold leading-snug">
-                يوم الجمعة من أوله لآخره
-              </h3>
-              <p className="mt-2.5 leading-relaxed text-white/80">
-                بنتجمع في الفرع الصبح، نتحرك للقرية، نشتغل بعد الضهر، ونرجع
-                الفرع بالليل. ده برنامج اليوم المعتاد في قوافلنا.
-              </p>
-              <a
-                href="#portal"
-                className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-6 py-3 text-base font-semibold text-[#013a75] transition hover:bg-white/90"
-              >
-                سجّل عشان تنزل معانا
-                <Icon d={ICONS.arrow} />
-              </a>
-            </div>
-            <ol className="grid gap-2">
-              {[
-                ["٧:٣٠ صباحًا", "التجمع في الفرع"],
-                ["٨:٣٠ صباحًا", "الصورة الجماعية"],
-                ["٩:٠٠ صباحًا", "التحرك من فيصل"],
-                ["١١:٠٠ صباحًا", "الوصول للقرية"],
-                ["بعد الضهر", "بداية الشغل في العيادات"],
-                ["٥:٠٠ مساءً", "آخر تذاكر للحالات"],
-                ["٦:٠٠ مساءً", "ختام اليوم"],
-                ["٧:٠٠ مساءً", "التحرك للعودة"],
-                ["٩:٠٠ مساءً", "الوصول للفرع"],
-              ].map(([time, label]) => (
-                <li
-                  key={label}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-white/12 bg-white/5 px-4 py-2"
-                >
-                  <span className="font-semibold">{label}</span>
-                  <span className="rounded-full bg-white/10 px-3 py-0.5 text-sm font-bold text-[#7fd8cf]">
-                    {time}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </div>
-      </section>
-
-      {/* الأخبار الأخيرة — وقبلها تطوع وتبرع */}
-      <section id="news" className="scroll-mt-20 py-14 lg:py-16">
-        <div className="mx-auto w-full max-w-6xl px-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <a
-              href="#portal"
-              className="group relative overflow-hidden rounded-[18px] text-white shadow-[0_14px_34px_-20px_rgba(1,42,85,0.45)]"
-            >
-              <img
-                src={sliderOrganization}
-                alt="متطوعو التنظيم بيستقبلوا الأهالي في القافلة"
-                loading="lazy"
-                className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"
-              />
-              <span className="absolute inset-0 bg-gradient-to-l from-[#012a55]/92 to-[#013a75]/45" aria-hidden />
-              <span className="relative block p-6 sm:p-7">
-                <span className="font-[family-name:var(--font-display)] text-3xl font-bold">
-                  تطوع
-                </span>
-                <span className="mt-1.5 block max-w-sm leading-relaxed text-white/85">
-                  وقتك ومجهودك بيوصلوا علاج وكشف لأهالينا في القرى. انضم
-                  لفريق القوافل.
-                </span>
-                <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 font-bold text-[#013a75]">
-                  سجّل كمتطوع
-                  <Icon d={ICONS.arrow} />
-                </span>
-              </span>
-            </a>
-            <a
-              href={donateHref}
-              target="_blank"
-              rel="noreferrer"
-              className="group relative overflow-hidden rounded-[18px] text-white shadow-[0_14px_34px_-20px_rgba(1,42,85,0.45)]"
-            >
-              <img
-                src={sliderPharmacyWindow}
-                alt="صرف العلاج للحالات من صيدلية القافلة"
-                loading="lazy"
-                className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"
-              />
-              <span className="absolute inset-0 bg-gradient-to-l from-[#063f3a]/92 to-[#0a756c]/45" aria-hidden />
-              <span className="relative block p-6 sm:p-7">
-                <span className="font-[family-name:var(--font-display)] text-3xl font-bold">
-                  تبرع
-                </span>
-                <span className="mt-1.5 block max-w-sm leading-relaxed text-white/85">
-                  تبرعك بيبقى علاج وتحاليل ومستلزمات في إيد مريض محتاجها في
-                  نفس اليوم.
-                </span>
-                <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 font-bold text-[#0a756c]">
-                  <Icon d={ICONS.heart} />
-                  اتبرع واتساب
-                </span>
-              </span>
-            </a>
-          </div>
-
-          <div className="mt-12">
-            <SectionHeading
-              title="الأخبار الأخيرة"
-              sub="آخر قوافلنا وحملاتنا وأخبار الفرع."
-            />
-          </div>
-          <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {news.map((n) => (
-              <article
-                key={n.title}
-                className="flex flex-col overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] shadow-[0_1px_2px_rgba(1,42,85,0.06)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]"
-              >
-                <img
-                  src={n.img}
-                  alt={n.alt}
-                  loading="lazy"
-                  className="aspect-[16/10] w-full object-cover"
-                />
-                <div className="flex flex-1 flex-col p-5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={`${chipCls} bg-[var(--teal-soft)] text-[var(--teal-dark)]`}>
-                      {n.chip}
-                    </span>
-                    <span className="text-xs font-semibold text-[var(--dim)]">
-                      {n.date}
-                    </span>
-                  </div>
-                  <h3 className="mt-2.5 font-[family-name:var(--font-display)] text-lg font-bold leading-snug">
-                    {n.title}
-                  </h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">
-                    {n.text}
-                  </p>
-                  <a
-                    href={n.href}
-                    {...(n.external
-                      ? { target: "_blank", rel: "noreferrer" }
-                      : {})}
-                    className="mt-auto inline-flex items-center gap-1.5 pt-4 font-bold text-[var(--brand-700)] hover:text-[var(--accent)]"
-                  >
-                    {n.linkLabel}
-                    <Icon d={ICONS.arrow} />
-                  </a>
-                </div>
-              </article>
-            ))}
-          </div>
         </div>
       </section>
 
       {/* الفرع + تواصل معنا */}
-      <section id="branch" className="scroll-mt-20 bg-[var(--surface)] py-14 lg:py-16">
+      <section id="branch" className="scroll-mt-20 bg-[var(--surface)] py-9 lg:py-11">
         <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 lg:grid-cols-2">
           <div>
             <SectionHeading
@@ -1168,69 +948,8 @@ function PublicSite() {
         </div>
       </section>
 
-      {/* الأسئلة المتكررة */}
-      <section id="faq" className="scroll-mt-20 py-14 lg:py-16">
-        <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 lg:grid-cols-[1fr_1.4fr]">
-          <div>
-            <SectionHeading
-              title="أسئلة متكررة"
-              sub="لو سؤالك مش هنا، كلّم الفرع على التليفون وهنرد عليك."
-            />
-            <a href="tel:+20237891400" className={`${btnGhost} mt-5`}>
-              <Icon d={ICONS.phone} />
-              <span dir="ltr">+20 2 3789 1400</span>
-            </a>
-          </div>
-          <div className="grid content-start gap-3">
-            {[
-              {
-                q: "محتاج خبرة سابقة عشان أتطوع؟",
-                a: "لأ، مش شرط. سجّل واختار لجنتك والإدارة هتراجع طلبك. اللجان الطبية المتخصصة زي دكاترة والأسنان طبيعي إنها محتاجة تخصصها، وباقي اللجان مفتوحة لأي حد حابب يساعد.",
-              },
-              {
-                q: "بدخل بوابة المتطوعين إزاي؟",
-                a: "ادخل برقم تليفونك أو اسمك بالكامل أو إيميلك — أي واحدة من التلاتة — ومعاها الباسورد اللي حطيته وانت بتسجل، من غير أي كود. ولو انت مسجل عند الفرع من قبل ولسه ما عندكش باسورد، كلمنا واتساب على 01125437834 والإدارة هتفعّل حسابك بباسورد مؤقت تدخل بيه. وبعدها هتفضل مسجل دخولك على طول زي فيسبوك، مش هتحتاج تدخل تاني إلا لو سجلت خروج بنفسك. نسيت الباسورد؟ كلمنا واتساب وهنعملك واحد جديد.",
-              },
-              {
-                q: "أنا مسجل عند الفرع من قبل، أسجّل تاني هنا؟",
-                a: "لأ، ما تسجلش تاني — حسابك موجود عندنا. لو لسه ما عندكش باسورد للبوابة، كلمنا واتساب على 01125437834 والإدارة هتفعّل حسابك بباسورد مؤقت تدخل بيه على طول.",
-              },
-              {
-                q: "القوافل إمتى وفين التجمع؟",
-                a: "القوافل يوم الجمعة، والتجمع ٧:٣٠ صباحًا في فرع فيصل، والتحرك ٩، والشغل في القرية بعد الضهر، والعودة للفرع ٩ بالليل. والكامبات للأماكن البعيدة بتكون تلات أيام.",
-              },
-              {
-                q: "أتبرع أو أرعى قافلة إزاي؟",
-                a: "كلّمنا واتساب على 01125437834 أو اتصل بالخط الساخن لجمعية رسالة 19450، وهنرتب معاك التبرع أو الرعاية.",
-              },
-              {
-                q: "الفرع فين وأكلمكم إزاي؟",
-                a: "الفرع في شارع فيصل، الطوابق، قدام بنزينة غازتك. تليفون الفرع ‎+20 2 3789 1400‎، والخط الساخن لجمعية رسالة 19450.",
-              },
-            ].map((f, i) => (
-              <details
-                key={f.q}
-                open={i === 0}
-                className="group rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] px-5 py-4"
-              >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-[family-name:var(--font-display)] text-base font-bold [&::-webkit-details-marker]:hidden">
-                  {f.q}
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--brand-50)] text-lg font-bold text-[var(--accent)] group-open:bg-[var(--accent)] group-open:text-white">
-                    <span className="group-open:hidden">+</span>
-                    <span className="hidden group-open:inline">−</span>
-                  </span>
-                </summary>
-                <p className="mt-2.5 text-sm leading-relaxed text-[var(--dim)]">
-                  {f.a}
-                </p>
-              </details>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* بوابة المتطوعين: دخول بالاسم أو الرقم أو الإيميل + الباسورد / تسجيل 3 خطوات */}
-      <section id="portal" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-14 lg:py-16">
+      <section id="portal" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-9 lg:py-11">
         <div className="grid overflow-hidden rounded-[18px] border border-[var(--border)]/70 shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)] lg:grid-cols-2">
           <div className="hero-brand relative p-7 text-white sm:p-9">
             <div className="hero-grid-pattern pointer-events-none absolute inset-0" aria-hidden />
@@ -1269,36 +988,6 @@ function PublicSite() {
       </section>
 
 
-      {/* دعوة أخيرة */}
-      <section className="bg-[#013a75] py-14 text-center text-white lg:py-16">
-        <div className="mx-auto w-full max-w-6xl px-4">
-          <h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">
-            مستعد تبدأ مع قوافل طبية رسالة فيصل؟
-          </h2>
-          <p className="mx-auto mt-2.5 max-w-xl leading-relaxed text-white/80">
-            سجّل بياناتك دلوقتي، وأول ما تُعتمد هتشوف القوافل القادمة وتقدر
-            تسجل فيها. أو ادعم القافلة بتبرعك.
-          </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <a
-              href="#portal"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-7 py-3 text-base font-bold text-[#013a75] transition hover:bg-white/90"
-            >
-              تطوع معانا
-            </a>
-            <a
-              href={donateHref}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--teal)] px-7 py-3 text-base font-bold text-white transition hover:bg-[var(--teal-dark)]"
-            >
-              <Icon d={ICONS.heart} />
-              تبرع
-            </a>
-          </div>
-        </div>
-      </section>
-
       {/* الفوتر */}
       <footer className="bg-[var(--accent-deep)] py-9 text-sm text-white/72">
         <div className="mx-auto grid w-full max-w-6xl gap-5 px-4 pb-safe">
@@ -1308,9 +997,9 @@ function PublicSite() {
               <a href="#about" className="text-white/80 hover:text-white">عن القوافل الطبية</a>
               <a href="#committees" className="text-white/80 hover:text-white">الأنشطة</a>
               <a href="#events" className="text-white/80 hover:text-white">الفعاليات</a>
-              <a href="#news" className="text-white/80 hover:text-white">الأخبار</a>
+              
               <a href="#branch" className="text-white/80 hover:text-white">الفرع</a>
-              <a href="#contact" className="text-white/80 hover:text-white">تواصل معنا</a>
+              
             </nav>
           </div>
           <div className="grid gap-1.5 leading-loose">
@@ -1454,6 +1143,10 @@ function PortalAccess() {
   );
 
   useEffect(() => {
+    if (profile) window.dispatchEvent(new CustomEvent("qwafel-auth", { detail: { type: "volunteer", profile, notice } }));
+  }, [profile, notice]);
+
+  useEffect(() => {
     const onCommittee = (e: Event) => {
       setCommittee((e as CustomEvent<string>).detail);
       setMode("register");
@@ -1499,15 +1192,16 @@ function PortalAccess() {
         hasHealthIssue: String(get("hasHealthIssue")==="yes"), healthIssueDetails: get("healthIssueDetails"),
         travelIssue: get("travelIssue"), travelIssueDetails: get("travelIssueDetails"), goals: get("goals"),
       });
-      setProfile(r.profile);
+      if ((r as any).token) localStorage.setItem("qwafel-session-token", (r as any).token);
       setNotice("تم التسجيل، وطلبك قيد المراجعة عند الإدارة.");
+      setProfile(r.profile);
     } catch (err) {
       setError(err instanceof Error ? err.message : "حصلت مشكلة، جرّب تاني.");
     } finally { setBusy(false); }
   }
 
   if (profile) {
-    return <VolunteerPortal profile={profile} notice={notice} onLogout={() => { const t=localStorage.getItem("qwafel-session-token")||""; void logoutApi(t).catch(()=>{}); localStorage.removeItem("qwafel-session-token"); setProfile(null); }} />;
+    return <Loading text="بنفتح بوابة المتطوعين…" />;
   }
 
   const field = (label: string, name: string, props: Record<string, unknown> = {}) => (
@@ -1629,7 +1323,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}};
  return <section className="pt-2" aria-label="بوابة المتطوع">
   <div className="flex flex-wrap items-start justify-between gap-3">
-   <div><h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">أهلًا {profile.name}</h3>
+   <div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">أهلًا {profile.name}</h2>
    <p className="mt-1 text-sm text-[var(--dim)]">{profile.committee} · حالة الحساب: <strong>{profile.statusLabel}</strong>{home?.unreadCount?` · ${home.unreadCount} إشعار جديد`:""}</p></div>
    <button className={btnGhost} onClick={onLogout}>تسجيل خروج</button>
   </div>
@@ -1640,7 +1334,15 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
    {[["home","الرئيسية"],["events","القوافل والفعاليات"],["announcements","الإعلانات"],["polls","الاستطلاعات"],["feedback","اقتراح أو شكوى"],["profile","ملفي"]].map(([k,t]:any)=>(
     <button key={k} onClick={()=>setTab(k)} className={tab===k?btnPrimary:btnGhost}>{t}{k==="announcements"&&home?.unreadCount?` (${home.unreadCount})`:""}</button>))}
   </div>
-  {!home?<Loading/>:<div className="mt-5 grid max-h-[620px] gap-3 overflow-auto pr-1">
+  {!home?<Loading/>:<>
+  {tab==="home"&&<div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    {[[home.events.length,"قافلة وفعالية"],[home.announcements.length,"إعلان"],[home.polls.length,"استطلاع"],[home.unreadCount,"إشعار جديد"]].map(([n,t]:any)=>(
+      <div key={t} className="rounded-2xl bg-[var(--surface-alt)] p-4 text-center">
+        <p className="font-[family-name:var(--font-display)] text-3xl font-bold text-[var(--accent)]">{n}</p>
+        <p className="mt-1 text-sm font-semibold text-[var(--dim)]">{t}</p>
+      </div>))}
+  </div>}
+  <div className="mt-5 grid gap-3">
    {(tab==="home"||tab==="announcements")&&home.announcements.map(a=>(
     <article key={a.id} className="rounded-2xl border border-[var(--border)] p-4">
      <strong>{a.title}</strong>{!a.isRead&&<span className="mr-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">جديد</span>}
@@ -1677,11 +1379,11 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <p>حالة الحساب: <strong>{profile.statusLabel}</strong></p>
      <p className="text-[var(--dim)]">سجل تقديمك بيظهر في تبويب القوافل والفعاليات جنب كل فعالية قدمت فيها.</p></div>}
    {tab==="home"&&home.announcements.length===0&&home.events.length===0&&<p className="text-sm text-[var(--dim)]">مفيش إعلانات أو فعاليات معلنة دلوقتي.</p>}
-  </div>}
+  </div></>}
  </section>;
 }
 
-function AdminPanel(){
+function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const [token,setToken]=useState(()=>localStorage.getItem("qwafel-admin-token")||"");
  const [tab,setTab]=useState("volunteers"); const [error,setError]=useState(""); const [msg,setMsg]=useState(""); const [busy,setBusy]=useState(false);
  const [volunteers,setVolunteers]=useState<AdminVolunteer[]>([]); const [status,setStatus]=useState(""); const [q,setQ]=useState("");
@@ -1694,7 +1396,7 @@ function AdminPanel(){
  useEffect(()=>{if(token)void load(token);},[]);
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}};
  if(!token)return <form className="grid gap-4 pt-6" onSubmit={async e=>{e.preventDefault();setBusy(true);const fd=new FormData(e.currentTarget);
-   try{const r=await loginAdmin(String(fd.get("email")),String(fd.get("password")));localStorage.setItem("qwafel-admin-token",r.token);setToken(r.token);await load(r.token);}
+   try{const r=await loginAdmin(String(fd.get("email")),String(fd.get("password")));localStorage.setItem("qwafel-admin-token",r.token);setToken(r.token);window.dispatchEvent(new CustomEvent("qwafel-auth",{detail:{type:"admin"}}));await load(r.token);}
    catch(err){setError(err instanceof Error?err.message:"بيانات الدخول مش صحيحة.");}finally{setBusy(false);}}}>
   <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">دخول الأدمنز</h3>
   {error&&<p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
@@ -1703,15 +1405,15 @@ function AdminPanel(){
   <button disabled={busy} className={btnPrimary}>{busy?"بنراجع…":"دخول الأدمن"}</button></form>;
  const download=(name:string,text:string,type:string)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();};
  return <section className="pt-6" aria-label="لوحة الأدمن">
-  <div className="flex flex-wrap justify-between gap-3"><h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">لوحة الإدارة</h3>
-   <button className={btnGhost} onClick={()=>{localStorage.removeItem("qwafel-admin-token");setToken("");}}>خروج</button></div>
+  <div className="flex flex-wrap justify-between gap-3"><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">لوحة الإدارة</h2>
+   <button className={btnGhost} onClick={()=>{localStorage.removeItem("qwafel-admin-token");setToken("");onLogout?.();}}>خروج</button></div>
   {msg&&<p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
   {error&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
   <div className="mt-4 flex flex-wrap gap-2">
    {[["volunteers",`المتطوعين (${volunteers.length})`],["events","الفعاليات"],["announcements","الإعلانات"],["polls","الاستطلاعات"],["feedback",`الاقتراحات (${feedback.length})`],["export","تصدير"]].map(([k,t]:any)=>(
     <button key={k} onClick={()=>setTab(k)} className={tab===k?btnPrimary:btnGhost}>{t}</button>))}
   </div>
-  <div className="mt-5 grid max-h-[640px] gap-3 overflow-auto pr-1">
+  <div className="mt-5 grid gap-3">
   {tab==="volunteers"&&<>
    <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
     <input className={inputCls} placeholder="دور بالاسم أو الرقم أو اللجنة" value={q} onChange={e=>setQ(e.target.value)}/>
