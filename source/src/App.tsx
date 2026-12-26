@@ -1,32 +1,32 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { SafeAreaTopScrim } from "./static-ui";
 import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, askAi, processEmailOutbox, loginAdmin, loginVolunteer, logoutApi, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
-import sliderDeparture from "./assets/slider-departure.jpg";
-import sliderOrganization from "./assets/slider-organization.jpg";
-import sliderLab from "./assets/slider-lab.jpg";
-import sliderPharmacyWindow from "./assets/slider-pharmacy-window.jpg";
-import committeeExplore from "./assets/committee-explore.jpg";
-import committeePublicity from "./assets/committee-publicity.jpg";
-import committeeClinics from "./assets/committee-clinics.jpg";
-import committeeInfection from "./assets/committee-infection.jpg";
-import committeeDoctors from "./assets/committee-doctors.jpg";
-import committeeOrganization from "./assets/committee-organization.jpg";
-import committeeLab from "./assets/committee-lab.jpg";
-import committeePharmacy from "./assets/committee-pharmacy.jpg";
-import committeeAwareness from "./assets/committee-awareness.jpg";
-import committeeMedia from "./assets/committee-media.jpg";
-import committeeChildren from "./assets/committee-children.jpg";
-import committeeWorkshop from "./assets/committee-workshop.jpg";
-import committeeDental from "./assets/committee-dental.jpg";
-import committeeHr from "./assets/committee-hr.jpg";
-import aboutConvoy from "./assets/about-convoy.jpg";
-import helpVolunteer from "./assets/help-volunteer.jpg";
-import helpDonate from "./assets/help-donate.jpg";
-import helpSponsor from "./assets/help-sponsor.jpg";
-import newsCampAila from "./assets/news-camp-aila.jpg";
-import newsWadiCamp from "./assets/news-wadi-camp.jpg";
-import { branchLogo } from "./logo-data";
-import sameeLogo from "./assets/samee-alqawafel.jpg";
+const sliderDeparture = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-departure.webp?v=1";
+const sliderOrganization = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-organization.webp?v=1";
+const sliderLab = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-lab.webp?v=1";
+const sliderPharmacyWindow = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-pharmacy-window.webp?v=1";
+const committeeExplore = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-explore.webp?v=1";
+const committeePublicity = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-publicity.webp?v=1";
+const committeeClinics = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-clinics.webp?v=1";
+const committeeInfection = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-infection.webp?v=1";
+const committeeDoctors = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-doctors.webp?v=1";
+const committeeOrganization = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-organization.webp?v=1";
+const committeeLab = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-lab.webp?v=1";
+const committeePharmacy = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-pharmacy.webp?v=1";
+const committeeAwareness = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-awareness.webp?v=1";
+const committeeMedia = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-media.webp?v=1";
+const committeeChildren = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-children.webp?v=1";
+const committeeWorkshop = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-workshop.webp?v=1";
+const committeeDental = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-dental.webp?v=1";
+const committeeHr = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-hr.webp?v=1";
+const aboutConvoy = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/about-convoy.webp?v=1";
+const helpVolunteer = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/help-volunteer.webp?v=1";
+const helpDonate = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/help-donate.webp?v=1";
+const helpSponsor = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/help-sponsor.webp?v=1";
+const newsCampAila = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/news-camp-aila.webp?v=1";
+const newsWadiCamp = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/news-wadi-camp.webp?v=1";
+const branchLogo = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/logo.png?v=1";
+const sameeLogo = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/samee-alqawafel.webp?v=1";
 
 import {
   COMMITTEES,
@@ -550,6 +550,8 @@ function HeroSlider() {
           alt={i === index ? s.alt : ""}
           aria-hidden={i !== index}
           loading={i === 0 ? "eager" : "lazy"}
+          fetchPriority={i === 0 ? "high" : "low"}
+          decoding="async"
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
             i === index ? "opacity-100" : "opacity-0"
           }`}

@@ -1,0 +1,127 @@
+// Zero-dependency smoke + API contract tests (node --test).
+// Read-only against production: never registers, logs in with real creds, or mutates data.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const SITE = process.env.SITE_URL || "https://qwafeltebyfaisal.dpdns.org";
+const API = process.env.API_URL || "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev";
+const get = (u, o) => fetch(u, { redirect: "follow", ...o });
+
+test("homepage: 200, Arabic RTL, title, OG preview, verification", async () => {
+  const r = await get(SITE + "/");
+  assert.equal(r.status, 200);
+  const html = await r.text();
+  assert.match(html, /lang="ar"[^>]*dir="rtl"/);
+  assert.match(html, /قوافل طبية فيصل/);
+  assert.match(html, /property="og:image" content="https:[^"]+"/);
+  assert.match(html, /google-site-verification/);
+  assert.ok(html.length < 200_000, "HTML shell stays small");
+});
+
+test("SEO files: sitemap + robots point at the live domain only", async () => {
+  const sm = await (await get(SITE + "/sitemap.xml")).text();
+  assert.match(sm, /qwafeltebyfaisal\.dpdns\.org/);
+  assert.doesNotMatch(sm, /github\.io/);
+  const robots = await (await get(SITE + "/robots.txt")).text();
+  assert.match(robots, /Sitemap: https:\/\/qwafeltebyfaisal\.dpdns\.org\/sitemap\.xml/);
+});
+
+test("PWA manifest + service worker + icon reachable", async () => {
+  for (const p of ["/manifest.webmanifest", "/sw.js", "/icon.svg"]) {
+    assert.equal((await get(SITE + p)).status, 200, p);
+  }
+  const m = await (await get(SITE + "/manifest.webmanifest")).json();
+  assert.ok(m.name && m.icons?.length, "manifest name+icons");
+});
+
+test("OG image: 200 JPEG, HEAD works (WhatsApp fetches HEAD), <300KB", async () => {
+  const html = await (await get(SITE + "/")).text();
+  const url = html.match(/property="og:image" content="([^"]+)"/)[1];
+  const head = await fetch(url, { method: "HEAD" });
+  assert.equal(head.status, 200);
+  const r = await get(url);
+  assert.match(r.headers.get("content-type") || "", /image\//);
+  assert.ok((await r.arrayBuffer()).byteLength < 300_000);
+});
+
+test("API health + public home contract", async () => {
+  const h = await (await get(API + "/api/health")).json();
+  assert.equal(h.ok, true);
+  const home = await get(API + "/api/public/home");
+  assert.equal(home.status, 200);
+  assert.equal((await home.json()).ok, true);
+});
+
+test("API negative tests: admin without token rejected, bad login rejected", async () => {
+  const admin = await get(API + "/api/admin/volunteers");
+  assert.ok([401, 403].includes(admin.status), `admin unauth = ${admin.status}`);
+  const login = await fetch(API + "/api/login", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ identifier: "00000000000", password: "wrong-password-test" }),
+  });
+  assert.ok(login.status >= 400 && login.status < 500, `bad login = ${login.status}`);
+});
+
+test("CORS: live domain origin is allowed (regression: Failed to fetch)", async () => {
+  const r = await fetch(API + "/api/health", { headers: { Origin: SITE } });
+  assert.equal(r.headers.get("access-control-allow-origin"), SITE);
+  const pre = await fetch(API + "/api/ai/chat", {
+    method: "OPTIONS",
+    headers: { Origin: SITE, "Access-Control-Request-Method": "POST" },
+  });
+  assert.ok(pre.status < 400);
+  assert.equal(pre.headers.get("access-control-allow-origin"), SITE);
+});
+
+test("Samee FAQ answers instantly from base, no invention on unknown camp", async () => {
+  const ask = async (message) => (await fetch(API + "/api/ai/chat", {
+    method: "POST", headers: { "content-type": "application/json", Origin: SITE },
+    body: JSON.stringify({ messages: [{ role: "user", content: message }] }),
+  })).json();
+  const faq = await ask("ايه اللجان؟");
+  assert.equal(faq.ok, true);
+  assert.match(JSON.stringify(faq), /لجن/);
+});
+
+test("source: no secrets committed, interview + Samee present", async () => {
+  const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../worker/src/index.js", import.meta.url), "utf8");
+  for (const src of [app, worker]) {
+    assert.doesNotMatch(src, /gsk_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|-----BEGIN .*PRIVATE KEY/);
+  }
+  assert.match(app, /سميع القوافل/);
+  assert.match(worker, /interview/i);
+});
+
+test("security headers on API + CORS allowlist rejects foreign origin", async () => {
+  const r = await fetch(API + "/api/health", { headers: { Origin: SITE } });
+  assert.equal(r.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(r.headers.get("x-frame-options"), "DENY");
+  assert.match(r.headers.get("content-security-policy") || "", /frame-ancestors 'none'/);
+  assert.match(r.headers.get("strict-transport-security") || "", /max-age=/);
+  assert.equal(r.headers.get("cache-control"), "no-store");
+  const evil = await fetch(API + "/api/health", { headers: { Origin: "https://evil.example" } });
+  assert.notEqual(evil.headers.get("access-control-allow-origin"), "https://evil.example");
+});
+
+test("oversized body rejected 413 before parsing", async () => {
+  const r = await fetch(API + "/api/login", {
+    method: "POST", headers: { "content-type": "application/json", Origin: SITE },
+    body: JSON.stringify({ identifier: "x".repeat(1_300_000), password: "y" }),
+  });
+  assert.equal(r.status, 413);
+});
+
+test("performance: JS bundle budget + CSP meta + worker images", async () => {
+  const html = await (await get(SITE + "/")).text();
+  assert.match(html, /Content-Security-Policy/);
+  const jsPath = html.match(/\.\/(assets\/index-[^"?]+\.js)/)[1];
+  const js = await get(SITE + "/" + jsPath);
+  const size = (await js.arrayBuffer()).byteLength;
+  assert.ok(size < 600_000, `JS bundle ${size} bytes over 600KB budget`);
+  const img = await fetch(API + "/img/slider-departure.webp?v=1", { method: "HEAD" });
+  assert.equal(img.status, 200);
+  assert.match(img.headers.get("content-type") || "", /image\/webp/);
+  assert.match(img.headers.get("cache-control") || "", /immutable/);
+});

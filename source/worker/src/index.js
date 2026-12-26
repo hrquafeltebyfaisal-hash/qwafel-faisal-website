@@ -1,5 +1,6 @@
 import { OG_IMAGE_B64 } from './og-image.js';
 import { PWA_ICONS } from './icons.js';
+import { SITE_IMAGES, BRANCH_LOGO_B64 } from './images.js';
 const COMMITTEES = ['استكشاف وتغذية','الدعايا','العيادات','الانفكشن','دكاترة','تنظيم','المعمل','الصيدلية','التوعية والسكريننج','الميديا','حفلة الأطفال (كيدزينيا)','الورشة','الأسنان','HR','أخرى'];
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -13,19 +14,37 @@ export default {
     if ((request.method === 'GET' || request.method === 'HEAD') && PWA_ICONS[new URL(request.url).pathname]) {
       const bin = atob(PWA_ICONS[new URL(request.url).pathname]); const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new Response(request.method === 'HEAD' ? null : bytes, { headers: { 'Content-Type': 'image/png', 'Content-Length': String(bytes.length), 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' } });
+      return new Response(request.method === 'HEAD' ? null : bytes, { headers: { 'Content-Type': 'image/png', 'Content-Length': String(bytes.length), 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*', ...securityHeaders() } });
     }
     if ((request.method === 'GET' || request.method === 'HEAD') && ['/og.jpg','/og-preview.jpg','/og-whatsapp.jpg','/og-logo.jpg'].includes(new URL(request.url).pathname)) {
       const bin = atob(OG_IMAGE_B64); const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new Response(request.method === 'HEAD' ? null : bytes, { headers: { 'Content-Type': 'image/jpeg', 'Content-Length': String(bytes.length), 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' } });
+      return new Response(request.method === 'HEAD' ? null : bytes, { headers: { 'Content-Type': 'image/jpeg', 'Content-Length': String(bytes.length), 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*', ...securityHeaders() } });
+    }
+    if ((request.method === 'GET' || request.method === 'HEAD') && new URL(request.url).pathname === '/logo.png') {
+      const bin = atob(BRANCH_LOGO_B64); const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Response(request.method === 'HEAD' ? null : bytes, { headers: {
+        'Content-Type': 'image/png', 'Content-Length': String(bytes.length),
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Access-Control-Allow-Origin': '*', ...securityHeaders() } });
+    }
+    const imgMatch = (request.method === 'GET' || request.method === 'HEAD')
+      ? new URL(request.url).pathname.match(/^\/img\/([a-z0-9-]+)\.webp$/) : null;
+    if (imgMatch && SITE_IMAGES[imgMatch[1]]) {
+      const bin = atob(SITE_IMAGES[imgMatch[1]]); const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Response(request.method === 'HEAD' ? null : bytes, { headers: {
+        'Content-Type': 'image/webp', 'Content-Length': String(bytes.length),
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Access-Control-Allow-Origin': '*', ...securityHeaders() } });
     }
     try {
       await ensureSchema(env);
       const url = new URL(request.url);
       const route = `${request.method} ${url.pathname}`;
       let data;
-      if (route === 'GET /api/health') data = { service: 'qwafel-faisal-api' };
+      if (route === 'GET /api/health' || route === 'HEAD /api/health') data = { service: 'qwafel-faisal-api' };
       else if (route === 'POST /api/register') data = await register(request, env);
       else if (route === 'POST /api/login') data = await login(request, env, 'volunteer');
       else if (route === 'GET /api/me') data = await me(request, env);
@@ -75,30 +94,57 @@ export default {
       else if (route === 'GET /api/admin/export') data = await adminExport(request, env);
       else if (route === 'POST /api/logout') data = await logout(request, env);
       else return json(env, origin, { ok: false, error: 'غير موجود.' }, 404);
-      return json(env, origin, { ok: true, data });
+      const publicCache = route.startsWith('GET /api/public/') || route === 'GET /api/push/public-key';
+      return json(env, origin, { ok: true, data }, 200, publicCache ? 'public, max-age=60' : 'no-store');
     } catch (err) {
-      return json(env, origin, { ok: false, error: err.message || 'حصلت مشكلة.' }, err.status || 400);
+      if (!err.status) { console.error('unhandled', err && err.message); return json(env, origin, { ok: false, error: 'حصلت مشكلة، جرّب تاني.' }, 500); }
+      return json(env, origin, { ok: false, error: err.message || 'حصلت مشكلة.' }, err.status);
     }
   }
 };
 
+const ALLOWED_ORIGINS = new Set([
+  'https://qwafeltebyfaisal.dpdns.org',
+  'https://www.qwafeltebyfaisal.dpdns.org',
+  'https://hrquafeltebyfaisal-hash.github.io',
+]);
 function cors(env, origin) {
-  // الـ API بيستخدم Bearer token بس، من غير كوكيز، فعكس أي Origin آمن هنا
-  // وبيمنع Failed to fetch لو الموقع اتفتح من www أو http أو معاينة.
+  const extra = String(env.ALLOWED_ORIGINS || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || '');
+  const allowed = ALLOWED_ORIGINS.has(origin) || extra.includes(origin) || local;
   return {
-    'Access-Control-Allow-Origin': origin || '*',
+    'Access-Control-Allow-Origin': allowed ? origin : 'https://qwafeltebyfaisal.dpdns.org',
     'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type,Authorization',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin'
   };
 }
-function json(env, origin, body, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...cors(env, origin) } });
+function securityHeaders() {
+  return {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+    'Cross-Origin-Resource-Policy': 'cross-origin',
+  };
+}
+function json(env, origin, body, status = 200, cache = 'no-store') {
+  return new Response(JSON.stringify(body), { status, headers: {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': cache,
+    ...securityHeaders(), ...cors(env, origin) } });
 }
 async function body(request) {
-  try { return await request.json(); } catch { throw httpError('بيانات غير صحيحة.'); }
+  const len = Number(request.headers.get('Content-Length') || 0);
+  if (len > 1200000) throw httpError('البيانات كبيرة زيادة.', 413);
+  const text = await request.text().catch(() => '');
+  if (text.length > 1200000) throw httpError('البيانات كبيرة زيادة.', 413);
+  try { return JSON.parse(text); } catch { throw httpError('بيانات غير صحيحة.'); }
 }
+const clientIp = (request) => request.headers.get('CF-Connecting-IP') || 'unknown';
 function httpError(message, status = 400) { const e = new Error(message); e.status = status; return e; }
 const clean = (v, max = 200) => String(v ?? '').trim().slice(0, max);
 function normalizePhone(v) {
@@ -110,6 +156,7 @@ function normalizePhone(v) {
 }
 
 async function register(request, env) {
+  await rateLimit(env, `register:${clientIp(request)}`, 8);
   const b = await body(request);
   const name = clean(b.name, 120), phone = normalizePhone(b.phone), email = clean(b.email, 160).toLowerCase();
   const password = String(b.password || ''), committee = clean(b.committee, 80);
@@ -118,6 +165,7 @@ async function register(request, env) {
   if (!/^01\d{9}$/.test(phone)) throw httpError('رقم الموبايل مش صحيح.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError('الإيميل مش صحيح.');
   if (password.length < 6 || password.length > 128) throw httpError('الباسورد لازم يكون 6 حروف أو أرقام على الأقل.');
+  if (/^(123456|12345678|password|qwerty|111111|000000|abcdef|iloveyou|admin123)$/i.test(password)) throw httpError('الباسورد ده سهل زيادة، اختار واحد أصعب.');
   if (!COMMITTEES.includes(committee)) throw httpError('اختار لجنة صحيحة.');
   if (!clean(b.emergencyName, 120) || !/^01\d{9}$/.test(emergencyPhone)) throw httpError('اكتب اسم ورقم قريب للطوارئ.');
   const idPhoto=validPhoto(b.idPhoto,'صورة البطاقة'), personalPhoto=validPhoto(b.personalPhoto,'الصورة الشخصية');
@@ -145,6 +193,7 @@ async function login(request, env, type) {
   const identifier = clean(b.identifier || b.email, 160), password = String(b.password || '');
   if (!identifier || !password) throw httpError('بيانات الدخول مش صحيحة.', 401);
   await rateLimit(env, `${type}:${identifier.toLowerCase()}`);
+  await rateLimit(env, `${type}-ip:${clientIp(request)}`, 30);
   let row;
   if (type === 'admin') {
     row = await env.DB.prepare('SELECT * FROM admins WHERE lower(email)=?').bind(identifier.toLowerCase()).first();
@@ -152,7 +201,9 @@ async function login(request, env, type) {
     row = await env.DB.prepare('SELECT * FROM volunteers WHERE phone=? OR lower(email)=? OR lower(name)=?')
       .bind(normalizePhone(identifier), identifier.toLowerCase(), identifier.toLowerCase()).first();
   }
-  if (!row || !(await verifyPassword(password, row.password_hash))) throw httpError('بيانات الدخول مش صحيحة.', 401);
+  const ok = row ? await verifyPassword(password, row.password_hash)
+    : await verifyPassword(password, 'pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=');
+  if (!row || !ok) throw httpError('بيانات الدخول مش صحيحة.', 401);
   const token = await createSession(env, type, row.id);
   return type === 'admin'
     ? { token, admin: adminProfile(row) }
@@ -168,7 +219,8 @@ async function me(request, env) {
 
 async function bootstrapAdmin(request, env) {
   const b = await body(request);
-  if (!env.ADMIN_BOOTSTRAP_TOKEN || b.token !== env.ADMIN_BOOTSTRAP_TOKEN) throw httpError('غير مصرح.', 403);
+  await rateLimit(env, `bootstrap:${clientIp(request)}`, 5);
+  if (!env.ADMIN_BOOTSTRAP_TOKEN || !timingSafeEqual(String(b.token || ''), env.ADMIN_BOOTSTRAP_TOKEN)) throw httpError('غير مصرح.', 403);
   const count = await env.DB.prepare('SELECT COUNT(*) AS c FROM admins').first();
   if (count.c > 0) throw httpError('الأدمن اتعمل قبل كده.', 409);
   const name = clean(b.name,120), email = clean(b.email,160).toLowerCase(), password = String(b.password || '');
@@ -496,13 +548,13 @@ async function requireSession(request, env, type) {
   if (!row) throw httpError('الجلسة انتهت، سجّل دخول تاني.', 401);
   return row;
 }
-async function rateLimit(env, key) {
+async function rateLimit(env, key, limit = 12) {
   const now = Date.now(), windowMs = 10 * 60 * 1000;
   const row = await env.DB.prepare('SELECT * FROM login_attempts WHERE key=?').bind(key).first();
   if (!row || now - row.window_start > windowMs) {
     await env.DB.prepare('INSERT OR REPLACE INTO login_attempts(key,count,window_start) VALUES(?,1,?)').bind(key, now).run();
   } else {
-    if (row.count >= 12) throw httpError('محاولات كتير، استنى 10 دقايق وجرّب تاني.', 429);
+    if (row.count >= limit) throw httpError('محاولات كتير، استنى 10 دقايق وجرّب تاني.', 429);
     await env.DB.prepare('UPDATE login_attempts SET count=count+1 WHERE key=?').bind(key).run();
   }
 }

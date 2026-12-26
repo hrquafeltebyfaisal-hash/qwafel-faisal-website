@@ -38,3 +38,51 @@ self.addEventListener("notificationclick", (event) => {
     return self.clients.openWindow(url);
   })());
 });
+
+// Offline fallback: network-first for navigations/assets, cache as backup.
+const CACHE = "qwafel-shell-v2";
+self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== "GET") return;
+  // Worker-served photos/logo: immutable, cache-first (repeat visits = 0 network).
+  if (url.origin === API && (url.pathname.startsWith("/img/") || url.pathname === "/logo.png")) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const hit = await cache.match(event.request);
+      if (hit) return hit;
+      const res = await fetch(event.request);
+      if (res.ok) cache.put(event.request, res.clone()).catch(() => {});
+      return res;
+    })());
+    return;
+  }
+  if (url.origin !== self.location.origin) return;
+  // Hashed build assets never change under the same name: cache-first.
+  if (url.pathname.includes("/assets/")) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const hit = await cache.match(event.request, { ignoreSearch: true });
+      if (hit) return hit;
+      const res = await fetch(event.request);
+      if (res.ok) cache.put(event.request, res.clone()).catch(() => {});
+      return res;
+    })());
+    return;
+  }
+  event.respondWith((async () => {
+    try {
+      const res = await fetch(event.request);
+      const cache = await caches.open(CACHE);
+      cache.put(event.request, res.clone()).catch(() => {});
+      return res;
+    } catch {
+      const cached = await caches.match(event.request, { ignoreSearch: true });
+      if (cached) return cached;
+      if (event.request.mode === "navigate") {
+        const shell = await caches.match(new URL("./", self.registration.scope).href, { ignoreSearch: true });
+        if (shell) return shell;
+      }
+      throw new Error("offline");
+    }
+  })());
+});
