@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { SafeAreaTopScrim } from "./static-ui";
-import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, loginAdmin, loginVolunteer, logoutApi, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationStatus, setVolunteerNote, setVolunteerRating, setVolunteerStatus, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
+import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, askAi, processEmailOutbox, loginAdmin, loginVolunteer, logoutApi, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 import sliderDeparture from "./assets/slider-departure.jpg";
 import sliderOrganization from "./assets/slider-organization.jpg";
 import sliderLab from "./assets/slider-lab.jpg";
@@ -143,6 +143,95 @@ function Loading({ text = "بنحمّل…" }: { text?: string }) {
 // backed by D1.
 // ---------------------------------------------------------------------------
 
+
+function urlBase64ToUint8Array(base64String:string){
+ const padding="=".repeat((4-base64String.length%4)%4);
+ const base64=(base64String+padding).replace(/-/g,"+").replace(/_/g,"/");
+ const raw=atob(base64);const out=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
+ return out;
+}
+function PushButton({token}:{token:string}){
+ const [state,setState]=useState<"loading"|"unsupported"|"denied"|"off"|"on"|"busy">("loading");
+ const [note,setNote]=useState("");
+ useEffect(()=>{void (async()=>{
+   if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){setState("unsupported");return;}
+   if(Notification.permission==="denied"){setState("denied");return;}
+   try{
+     const reg=await navigator.serviceWorker.register(new URL("sw.js",window.location.href));
+     const sub=await reg.pushManager.getSubscription();
+     setState(sub?"on":"off");
+   }catch{setState("unsupported");}
+ })();},[]);
+ const enable=async()=>{
+   setState("busy");setNote("");
+   try{
+     const permission=await Notification.requestPermission();
+     if(permission!=="granted"){setState(permission==="denied"?"denied":"off");return;}
+     const reg=await navigator.serviceWorker.register(new URL("sw.js",window.location.href));
+     await navigator.serviceWorker.ready;
+     const {publicKey}=await fetchPushPublicKey();
+     let sub=await reg.pushManager.getSubscription();
+     if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(publicKey)});
+     await subscribePush(token,sub.toJSON());
+     setState("on");setNote("الإشعارات شغالة. أي فعالية جديدة هتوصلك على الموبايل.");
+   }catch(e){setState("off");setNote(e instanceof Error?e.message:"ما عرفناش نفعّل الإشعارات.");}
+ };
+ const disable=async()=>{
+   setState("busy");
+   try{
+     const reg=await navigator.serviceWorker.getRegistration(new URL("sw.js",window.location.href));
+     const sub=await reg?.pushManager.getSubscription();
+     if(sub){await unsubscribePush(token,sub.endpoint);await sub.unsubscribe();}
+     setState("off");setNote("الإشعارات اتقفلت على الجهاز ده.");
+   }catch{setState("on");}
+ };
+ if(state==="loading")return null;
+ return <div className="mt-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-sm">
+  <div className="flex flex-wrap items-center justify-between gap-2">
+   <span><strong>إشعارات الفعاليات الجديدة</strong><span className="block text-[var(--dim)]">{state==="on"?"شغالة على الجهاز ده.":state==="denied"?"الإشعارات محظورة من إعدادات المتصفح.":state==="unsupported"?"المتصفح ده مش بيدعم إشعارات الموبايل. على آيفون ضيف الموقع للشاشة الرئيسية الأول.":"فعّلها عشان أي فعالية جديدة توصلك على موبايلك."}</span></span>
+   {state==="on"?<button type="button" className={btnGhost} onClick={()=>void disable()}>قفل الإشعارات</button>
+    :(state==="off"||state==="busy")&&<button type="button" disabled={state==="busy"} className={btnPrimary} onClick={()=>void enable()}>{state==="busy"?"بنفعّل…":"تفعيل الإشعارات"}</button>}
+  </div>
+  {note&&<p className="mt-2 font-semibold">{note}</p>}
+ </div>;
+}
+function AiAssistant(){
+ const [open,setOpen]=useState(false);
+ const [messages,setMessages]=useState<{role:string;content:string}[]>([{role:"assistant",content:"أهلًا بيك في قوافل رسالة فيصل. اسألني عن التطوع والفعاليات واللجان، أو أي سؤال عام."}]);
+ const [input,setInput]=useState("");const [busy,setBusy]=useState(false);const [error,setError]=useState("");
+ const send=async()=>{
+   const text=input.trim();if(!text||busy)return;
+   const next=[...messages,{role:"user",content:text}];
+   setMessages(next);setInput("");setBusy(true);setError("");
+   try{
+     const r=await askAi(next.slice(-6));
+     setMessages([...next,{role:"assistant",content:r.reply}]);
+   }catch(e){setError(e instanceof Error?e.message:"المساعد مش متاح دلوقتي.");}
+   finally{setBusy(false);}
+ };
+ return <>
+  {open&&<section aria-label="مساعد الذكاء الاصطناعي" className="fixed bottom-40 left-3 z-[70] flex max-h-[65vh] w-[min(92vw,390px)] flex-col overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-2xl sm:left-5">
+   <header className="hero-brand flex items-center justify-between p-4 text-white">
+    <div><strong className="block">مساعد قوافل فيصل</strong><span className="text-xs text-white/85">بيساعدك في الموقع وأي سؤال عام</span></div>
+    <button type="button" aria-label="قفل المساعد" className="rounded-full bg-white/15 px-3 py-1 font-bold" onClick={()=>setOpen(false)}>×</button>
+   </header>
+   <div className="grid flex-1 gap-2 overflow-y-auto p-3 text-sm leading-relaxed">
+    {messages.map((m,i)=><p key={i} className={`max-w-[88%] whitespace-pre-wrap rounded-2xl p-3 ${m.role==="user"?"justify-self-start bg-[var(--accent)] text-[var(--on-accent)]":"justify-self-end bg-[var(--surface-alt)]"}`}>{m.content}</p>)}
+    {busy&&<p className="justify-self-end rounded-2xl bg-[var(--surface-alt)] p-3">بيفكر…</p>}
+    {error&&<p className="rounded-2xl bg-red-50 p-3 font-semibold text-red-700">{error}</p>}
+   </div>
+   <form className="flex gap-2 border-t border-[var(--border)] p-3" onSubmit={e=>{e.preventDefault();void send();}}>
+    <input className={inputCls} value={input} maxLength={1000} onChange={e=>setInput(e.target.value)} placeholder="اسأل أي حاجة…"/>
+    <button disabled={busy||!input.trim()} className={btnPrimary}>ابعت</button>
+   </form>
+   <p className="px-3 pb-3 text-[11px] text-[var(--dim)]">إجابات المساعد ممكن تغلط، وما تبعتلوش باسورد أو بيانات حساسة.</p>
+  </section>}
+  <button type="button" onClick={()=>setOpen(v=>!v)} className="fixed bottom-24 left-3 z-[70] rounded-full bg-[var(--accent)] px-4 py-3 font-bold text-[var(--on-accent)] shadow-2xl sm:left-5">
+   {open?"قفل المساعد":"اسأل المساعد"}
+  </button>
+ </>;
+}
 export function App() {
   const [view, setView] = useState<"public" | "volunteer" | "admin">("public");
   const [profile, setProfile] = useState<VolunteerProfile | null>(null);
@@ -188,6 +277,7 @@ export function App() {
       ) : (
         <PublicSite />
       )}
+      <AiAssistant />
     </div>
   );
 }
@@ -1078,15 +1168,17 @@ function AdminRating({value,onRate}:{value:any;onRate:(rating:number|null)=>void
   {current>0&&<button type="button" className="text-xs font-bold text-[var(--accent)] underline" onClick={()=>onRate(null)}>مسح</button>}
  </span>;
 }
+const attendanceLabel=(a:any)=>a.attendance==="present"?"جه":a.attendance==="absent"?"ما جاش":"لسه ما اتسجلش";
+const penaltyText=(a:any)=>a.volunteer_status==="suspended"||a.status==="suspended"?"الحساب موقوف بسبب تكرار الغياب":(a.ban_events_remaining||0)>0?`محظور فعاليتين (متبقي ${a.ban_events_remaining})`:"لا يوجد حظر أو إيقاف";
 function downloadEventExcel(event:any,applicants:any[]){
- const headers=["الاسم","رقم الفون","السكن","اللجنة","السن","الكلية","عدد المشاركات","التقييم من ٥"];
- const rows=[headers,...applicants.map(a=>[a.name??"",a.phone??"",housingOf(a),a.committee??"",ageFromBirthDate(a.birth_date),a.college??"",a.participation_count??0,a.rating??""])];
+ const headers=["الاسم","رقم الفون","السكن","اللجنة","السن","الكلية","عدد المشاركات","التقييم من ٥","الحضور","عدد مرات الغياب","الحظر/الإيقاف"];
+ const rows=[headers,...applicants.map(a=>[a.name??"",a.phone??"",housingOf(a),a.committee??"",ageFromBirthDate(a.birth_date),a.college??"",a.participation_count??0,a.rating??"",attendanceLabel(a),a.absence_count??0,penaltyText(a)])];
  const col=(i:number)=>String.fromCharCode(65+i);
  const cell=(v:unknown,r:number,c:number)=>typeof v==="number"
   ?`<c r="${col(c)}${r}"><v>${v}</v></c>`
   :`<c r="${col(c)}${r}" t="inlineStr"><is><t xml:space="preserve">${escHtml(v)}</t></is></c>`;
  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"/></sheetViews><cols>${[24,16,28,18,10,24,16,14].map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows.map((row,r)=>`<row r="${r+1}">${row.map((v,c)=>cell(v,r+1,c)).join("")}</row>`).join("")}</sheetData></worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"/></sheetViews><cols>${[24,16,28,18,10,24,16,14,18,16,34].map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows.map((row,r)=>`<row r="${r+1}">${row.map((v,c)=>cell(v,r+1,c)).join("")}</row>`).join("")}</sheetData></worksheet>`;
  const files:[string,string][]=[
   ["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
   ["_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
@@ -1137,7 +1229,14 @@ function downloadEventPdf(event:any,applicants?:any[]){
  w.document.open();w.document.write(html);w.document.close();
 }
 
-function EventDetails({event,onBack,actions,applicants,applicantActions}:{event:any;onBack:()=>void;actions?:ReactNode;applicants?:any[];applicantActions?:(a:any)=>ReactNode}){
+function downloadCertificate(event:any,profile:any){
+ const when=formatDateRangeAr(event.date,event.end_date);
+ const html=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>شهادة حضور ${escHtml(event.title)}</title><style>@page{size:A4 landscape;margin:14mm}body{font-family:Arial,Tahoma,sans-serif;color:#17212b}.cert{border:4px solid #013a75;border-radius:22px;padding:48px;text-align:center;background:#fbfdff}h1{color:#013a75;font-size:44px}.name{font-size:36px;font-weight:bold;color:#013a75}.event{font-size:28px;font-weight:bold}.small{color:#667}</style></head><body><div class="cert"><p style="color:#0aa58a;font-weight:bold">جمعية رسالة — فرع فيصل</p><h1>شهادة حضور</h1><p>تشهد قوافل طبية رسالة فيصل بأن</p><p class="name">${escHtml(profile.name)}</p><p>قد حضر/ت فعالية</p><p class="event">${escHtml(event.title)}</p><p>بتاريخ ${escHtml(when)}${event.location?` في ${escHtml(event.location)}`:''}</p><p>شكرًا لمشاركتك وتطوعك معانا.</p><p class="small">تصميم مبدئي قابل للتعديل باتفاق الإدارة.</p></div><script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`;
+ const w=window.open("","_blank");if(!w){alert("المتصفح منع نافذة الشهادة. اسمح بالنوافذ المنبثقة.");return;}
+ w.document.open();w.document.write(html);w.document.close();
+}
+const emailStatusLabel=(m:any)=>!m?"لسه ما اتجهزش":m.status==="sent"?"اتبعت":m.status==="not_configured"?"مستني تفعيل خدمة الإيميل":m.status==="failed"?"فشل الإرسال وهيتحاول تاني":"في قائمة الإرسال";
+function EventDetails({event,onBack,actions,applicants,applicantActions,attendanceActions}:{event:any;onBack:()=>void;actions?:ReactNode;applicants?:any[];applicantActions?:(a:any)=>ReactNode;attendanceActions?:(a:any,started:boolean)=>ReactNode}){
  const rows=([
   ["النوع",KIND_LABELS[event.kind]??event.kind],
   ["التاريخ",formatDateRangeAr(event.date,event.end_date)],
@@ -1165,11 +1264,22 @@ function EventDetails({event,onBack,actions,applicants,applicantActions}:{event:
     {actions&&<div className="flex flex-wrap gap-2 sm:col-span-2">{actions}</div>}
    </div>
   </article>
+  {applicants&&attendanceActions&&(()=>{const approved=applicants.filter((a:any)=>a.status==="approved");const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());const started=today>=event.date;const present=approved.filter((a:any)=>a.attendance==="present").length;const absent=approved.filter((a:any)=>a.attendance==="absent").length;return <article className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 sm:p-7">
+   <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">حضور الفعالية</h3>
+   <p className="mt-1 text-sm font-semibold text-[var(--dim)]">المقبولون: {approved.length} · جه: {present} · ما جاش: {absent} · لسه: {approved.length-present-absent}</p>
+   <p className="mt-1 text-sm text-[var(--dim)]">{started?"علّم جنب كل متطوع مقبول جه ولا ما جاش. الغياب أول مرة بيحظر فعاليتين، وتكراره بيوقف الحساب تلقائيًا.":"قائمة الحضور هتتفعّل من يوم الفعالية. الغياب أول مرة بيحظر فعاليتين، وتكراره بيوقف الحساب تلقائيًا."}</p>
+   {approved.length===0?<p className="mt-3 text-sm text-[var(--dim)]">مفيش متقدمين مقبولين لسه.</p>:<div className="mt-4 grid gap-2">
+    {approved.map((a:any)=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
+     <span><strong>{a.name}</strong> · {a.committee} · <span dir="ltr">{a.phone}</span><span className="block font-bold">{a.attendance==="present"?"✓ جه":a.attendance==="absent"?"✕ ما جاش":"لسه ما اتسجلش"} · مرات الغياب: {a.absence_count??0} · {penaltyText(a)}</span></span>
+     <span className="flex flex-wrap gap-1">{attendanceActions(a,started)}</span>
+    </div>)}
+   </div>}
+  </article>;})()}
   {applicants&&<article className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 sm:p-7">
    <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">المتقدمون ({applicants.length})</h3>
    {applicants.length===0?<p className="mt-2 text-sm text-[var(--dim)]">مفيش متقدمين لسه.</p>:<div className="mt-4 grid gap-2">
     {applicants.map((a:any)=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
-     <span><strong>{a.name}</strong> · {a.committee} · <span dir="ltr">{a.phone}</span> · {eventStatusLabel(a.status)} · المشاركات: {a.participation_count??0} · التقييم: {ratingLabel(a.rating)}</span>
+     <span><strong>{a.name}</strong> · {a.committee} · <span dir="ltr">{a.phone}</span> · {eventStatusLabel(a.status)} · الحضور: {attendanceLabel(a)} · المشاركات: {a.participation_count??0} · التقييم: {ratingLabel(a.rating)} · الغياب: {a.absence_count??0} · {penaltyText(a)}<span className="block">إيميل الموافقة: {emailStatusLabel(a.approval_email)} · إيميل الشهادة: {emailStatusLabel(a.certificate_email)}</span></span>
      {applicantActions&&<span className="flex gap-1">{applicantActions(a)}</span>}
     </div>)}
    </div>}
@@ -1491,10 +1601,13 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
  return <section className="pb-28 pt-2" aria-label="بوابة المتطوع">
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">أهلًا {profile.name}</h2>
-   <p className="mt-1 text-sm text-[var(--dim)]">{profile.committee} · حالة الحساب: <strong>{profile.statusLabel}</strong>{home?.unreadCount?` · ${home.unreadCount} إشعار جديد`:""}</p></div>
+   <p className="mt-1 text-sm text-[var(--dim)]">{(home?.profile||profile).committee} · حالة الحساب: <strong>{(home?.profile||profile).statusLabel}</strong>{home?.unreadCount?` · ${home.unreadCount} إشعار جديد`:""}</p></div>
    <button className={btnGhost} onClick={onLogout}>تسجيل خروج</button>
   </div>
   {profile.status==="pending"&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">طلبك قيد المراجعة عند الإدارة. أول ما يتعتمد هتقدر تقدم في القوافل والفعاليات.</p>}
+  {(home?.profile||profile).status==="suspended"&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-800">حسابك موقوف بسبب تكرار الغياب بعد القبول في فعالية. مش هتقدر تقدم في فعاليات، كلّم الإدارة.</p>}
+  {(home?.profile||profile).status!=="suspended"&&((home?.profile||profile).banEventsRemaining||0)>0&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">إنت محظور من التقديم في {(home?.profile||profile).banEventsRemaining===1?"فعالية واحدة جاية":"فعاليتين جايين"} بسبب الغياب{((home?.profile||profile).bannedEvents||[]).length?`: ${((home?.profile||profile).bannedEvents||[]).map((e:any)=>`${e.title} (${formatDateRangeAr(e.date,e.end_date)})`).join("، ")}`:""}. لو الغياب اتكرر حسابك هيتوقف تلقائيًا.</p>}
+  <PushButton token={token}/>
   {msg&&<p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
   {error&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
   <BottomNav tab={tab} onChange={k=>{setTab(k);setSelectedEventId(null);}} items={[["home","الرئيسية",ICONS.home],["events","الفعاليات",ICONS.calendar],["announcements","الإعلانات",ICONS.bell,home?.unreadCount||0],["polls","الاستطلاعات",ICONS.chart],["feedback","اقتراح",ICONS.message],["profile","ملفي",ICONS.user]]}/>
@@ -1513,7 +1626,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{a.body}</p>
      {!a.isRead&&<button className={`${btnGhost} mt-2`} onClick={()=>void act(()=>readAnnouncement(token,a.id),"اتعلم كمقروء.")}>علّم كمقروء</button>}
     </article>))}
-   {(tab==="home"||tab==="events")&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span><button className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.")}>إلغاء التقديم</button></>:<button className={btnPrimary} disabled={profile.status!=="approved"} onClick={()=>void act(()=>applyEvent(token,e.id),"تم التقديم، وطلبك قيد المراجعة.")}>قدّم</button>}/>:null;})()}
+   {(tab==="home"||tab==="events")&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span><button className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.")}>إلغاء التقديم</button>{e.myAttendance==="present"&&<button className={btnPrimary} onClick={()=>downloadCertificate(e,home?.profile||profile)}>شهادة الحضور</button>}</>:<button className={btnPrimary} disabled={profile.status!=="approved"} onClick={()=>void act(()=>applyEvent(token,e.id),"تم التقديم، وطلبك قيد المراجعة.")}>قدّم</button>}/>:null;})()}
    {(tab==="home"||tab==="events")&&selectedEventId===null&&home.events.map(e=>(
     <article key={e.id} role="button" tabIndex={0} onClick={()=>{setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}} onKeyDown={ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();setSelectedEventId(e.id);}}} className="cursor-pointer rounded-2xl border border-[var(--border)] p-4 transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
      <div className="flex flex-wrap justify-between gap-2"><strong>{e.title}</strong><span className="text-sm font-bold">{KIND_LABELS[e.kind]??e.kind}</span></div>
@@ -1541,7 +1654,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
    {tab==="profile"&&<div className="grid gap-3">
      {[
       ["البيانات الشخصية",[["الاسم",profile.name],["تاريخ الميلاد",profile.birthDate],["الجنسية",profile.nationality],["المحافظة",profile.governorate],["العنوان",profile.address],["الكلية والفرقة",profile.college]]],
-      ["التواصل والحساب",[["الموبايل",profile.phone],["الإيميل",profile.email],["اللجنة",profile.committee],["حالة الحساب",profile.statusLabel],["تاريخ التسجيل",profile.createdAt?formatDateAr(profile.createdAt.slice(0,10)):""]]],
+      ["التواصل والحساب",[["الموبايل",profile.phone],["الإيميل",profile.email],["اللجنة",profile.committee],["حالة الحساب",(home?.profile||profile).statusLabel],["عدد مرات الغياب",(home?.profile||profile).absenceCount??0],["الحظر/الإيقاف",(home?.profile||profile).penaltyLabel||"لا يوجد"],["تاريخ التسجيل",profile.createdAt?formatDateAr(profile.createdAt.slice(0,10)):""]]],
       ["التطوع",[["الإتاحة",profile.availability],["الخبرة السابقة",profile.experience],["مقاس التيشيرت",profile.tshirt],["عايز يتعلم",profile.wantsToLearn],["الأهداف",profile.goals],["عرف عننا منين",profile.heardFrom]]],
       ["الصحة والسفر",[["مشكلة صحية",profile.hasHealthIssue?"أيوه":"لا"],["تفاصيل المشكلة الصحية",profile.healthIssueDetails],["مشكلة سفر للقوافل/الكامبات",profile.travelIssue==="none"?"مفيش":profile.travelIssue],["تفاصيل مشكلة السفر",profile.travelIssueDetails]]],
       ["الطوارئ",[["اسم قريب الطوارئ",profile.emergencyName],["صلة القرابة",profile.emergencyRelation],["رقم الطوارئ",profile.emergencyPhone]]],
@@ -1591,7 +1704,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
    <article className="rounded-2xl border border-[var(--border)] p-5">
     <div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">{selected.name}</h3>
     <p className="mt-1 text-sm text-[var(--dim)]">{selected.committee} · <span dir="ltr">{selected.phone}</span></p></div>
-    <span className="text-sm font-bold">{selected.status==="approved"?"مقبول":selected.status==="rejected"?"مرفوض":"قيد المراجعة"}</span></div>
+    <span className="text-sm font-bold">{selected.status==="approved"?"مقبول":selected.status==="suspended"?"موقوف":selected.status==="rejected"?"مرفوض":"قيد المراجعة"}</span></div>
     <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">{[["الإيميل",selected.email],["تاريخ الميلاد",selected.birth_date],["الجنسية",selected.nationality],["المحافظة",selected.governorate],["العنوان",selected.address],["الكلية والفرقة",selected.college],["التيشيرت",selected.tshirt],["الإتاحة",selected.availability],["الخبرة",selected.experience],["عايز يتعلم",selected.wants_to_learn],["الأهداف",selected.goals],["عرف عننا منين",selected.heard_from],["مشكلة صحية",selected.has_health_issue?"أيوه":"لا"],["تفاصيل الصحة",selected.health_issue_details],["مشكلة سفر",selected.travel_issue],["تفاصيل السفر",selected.travel_issue_details],["قريب الطوارئ",selected.emergency_name],["صلة القرابة",selected.emergency_relation],["رقم الطوارئ",selected.emergency_phone],["تاريخ التسجيل",selected.created_at]].filter(([,x]:any)=>x).map(([k,x]:any)=><p key={k} className="rounded-xl bg-[var(--surface-alt)] p-3"><strong>{k}:</strong> {String(x)}</p>)}</div>
     <div className="mt-4 grid gap-3 rounded-2xl bg-[var(--surface-alt)] p-4">
      <div className="flex flex-wrap items-center gap-3"><AdminRating value={selected.rating} onRate={rating=>void act(()=>setVolunteerRating(token,selected.id,rating),"اتحفظ التقييم.")}/><span className="text-sm font-bold">عدد المشاركات: {selected.participation_count??0}</span></div>
@@ -1600,7 +1713,10 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
       <textarea id="admin-volunteer-note" name="note" rows={3} defaultValue={selected.admin_note||""} className={inputCls} placeholder="اكتب موقف عن المتطوع…"/>
       <button className={btnPrimary}>حفظ الموقف</button>
      </form>
-     <p className="text-xs text-[var(--dim)]">التقييم والموقف للإدارة بس، ومش بيظهروا للمتطوع.</p>
+     <div className="rounded-xl bg-[var(--surface)] p-3 text-sm"><strong>الحضور والعقوبة:</strong> مرات الغياب {selected.absence_count??0} · {penaltyText(selected)}{selected.bannedEvents?.length?` · الفعاليات المحظورة: ${selected.bannedEvents.map((e:any)=>e.title).join("، ")}`:""}
+      {((selected.absence_count||0)>0||selected.status==="suspended"||(selected.ban_events_remaining||0)>0)&&<button type="button" className={`${btnGhost} mr-2`} onClick={()=>{if(confirm("رفع الحظر/الإيقاف وتصفير عدّاد الغياب؟"))void act(()=>resetVolunteerPenalty(token,selected.id),"اترفع الحظر/الإيقاف واتصفّر عدّاد الغياب.");}}>رفع الحظر/الإيقاف</button>}
+     </div>
+     <p className="text-xs text-[var(--dim)]">التقييم والموقف للإدارة بس، ومش بيظهروا للمتطوع. الحظر والإيقاف بيظهروا للمتطوع.</p>
     </div>
     <div className="mt-4 grid gap-3 sm:grid-cols-2">
      {[["صورة البطاقة",selectedPhotos?.idPhoto],["الصورة الشخصية",selectedPhotos?.personalPhoto]].map(([label,src]:any)=>(
@@ -1613,13 +1729,14 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
      <button className={btnPrimary} onClick={()=>void act(()=>setVolunteerStatus(token,selected.id,"approved"),"اتعتمد.")}>اعتماد</button>
      <button className={btnGhost} onClick={()=>void act(()=>setVolunteerStatus(token,selected.id,"rejected"),"اترفض.")}>رفض</button>
      <button className={btnGhost} onClick={()=>void act(()=>setVolunteerStatus(token,selected.id,"pending"),"رجع قيد المراجعة.")}>قيد المراجعة</button>
+     <button className={btnGhost} onClick={()=>void act(()=>setVolunteerStatus(token,selected.id,"suspended"),"اتوقف الحساب.")}>إيقاف الحساب</button>
      <button className={btnGhost} onClick={()=>{const p=prompt("باسورد مؤقت جديد للمتطوع (6 على الأقل)");if(p)void act(()=>resetVolunteerPassword(token,selected.id,p),"اتعمل باسورد مؤقت.");}}>باسورد مؤقت</button>
     </div>
    </article>
   </>:<>
    <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
     <input className={inputCls} placeholder="دور بالاسم أو الرقم أو اللجنة" value={q} onChange={e=>setQ(e.target.value)}/>
-    <select className={inputCls} value={status} onChange={e=>setStatus(e.target.value)}><option value="">كل الحالات</option><option value="pending">قيد المراجعة</option><option value="approved">مقبول</option><option value="rejected">مرفوض</option></select>
+    <select className={inputCls} value={status} onChange={e=>setStatus(e.target.value)}><option value="">كل الحالات</option><option value="pending">قيد المراجعة</option><option value="approved">مقبول</option><option value="rejected">مرفوض</option><option value="suspended">موقوف</option></select>
     <select className={inputCls} value={committee} onChange={e=>setCommittee(e.target.value)}><option value="">كل اللجان</option>{COMMITTEES.map(c=><option key={c} value={c}>{c} ({committeeCounts[c]||0})</option>)}</select>
     <button className={btnPrimary} disabled={busy} onClick={()=>void load()}>بحث</button></div>
    <div className="flex gap-2 overflow-x-auto pb-1"><button className={!committee?btnPrimary:btnGhost} onClick={()=>setCommittee("")}>كل اللجان</button>{COMMITTEES.filter(c=>c!=="أخرى").map(c=><button key={c} className={`${committee===c?btnPrimary:btnGhost} shrink-0 whitespace-nowrap`} onClick={()=>setCommittee(c)}>{c} ({committeeCounts[c]||0})</button>)}</div>
@@ -1630,9 +1747,16 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
   </>;})()}
   {tab==="events"&&selectedEventId!==null&&(()=>{const e=content.events.find((x:any)=>x.id===selectedEventId);return e?<EventDetails event={e} applicants={apps[e.id]||[]} onBack={()=>setSelectedEventId(null)}
     actions={<><button className={btnGhost} onClick={()=>{setEditEvent(e);setSelectedEventId(null);}}>تعديل</button><button className={btnGhost} onClick={()=>{if(confirm("حذف الفعالية وطلباتها؟"))void act(async()=>{await adminDelete(token,"events",e.id);setSelectedEventId(null);},"اتحذفت.");}}>حذف</button></>}
+    attendanceActions={(a:any,started:boolean)=><>
+      <button disabled={!started} className={a.attendance==="present"?btnPrimary:btnGhost} onClick={()=>void act(async()=>{await setApplicationAttendance(token,a.id,"present");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتسجل إنه جه.")}>✓ جه</button>
+      <button disabled={!started} className={a.attendance==="absent"?btnPrimary:btnGhost} onClick={()=>{if(confirm("تسجيل غياب؟ أول غياب بيحظر فعاليتين، وتكراره بيوقف الحساب."))void act(async()=>{await setApplicationAttendance(token,a.id,"absent");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتسجل إنه ما جاش واتطبقت القاعدة.");}}>✕ ما جاش</button>
+      {a.attendance&&<button disabled={!started} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationAttendance(token,a.id,null);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتمسح تسجيل الحضور.")}>مسح</button>}
+    </>}
     applicantActions={(a:any)=><><AdminRating value={a.rating} onRate={rating=>void act(async()=>{await setVolunteerRating(token,a.volunteer_id,rating);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحفظ التقييم.")}/>{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحدثت الحالة.")}>{st==="approved"?"اعتماد":st==="rejected"?"رفض":"مراجعة"}</button>)}</>}
    />:null;})()}
   {tab==="events"&&selectedEventId===null&&<>
+   <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] p-4 text-sm"><span><strong>إيميلات الموافقة والشهادات</strong><span className="block text-[var(--dim)]">بتتجهز تلقائيًا. الإرسال الفعلي محتاج مفتاح Brevo المجاني محفوظ سرًا في Cloudflare باسم BREVO_API_KEY.</span></span>
+   <button className={btnGhost} onClick={()=>void act(async()=>{const r:any=await processEmailOutbox(token);if(!r.configured)throw new Error("خدمة الإيميل لسه مش مفعلة: ضيف BREVO_API_KEY في أسرار Cloudflare.");},"اتعالجت قائمة الإيميلات.")}>معالجة الإيميلات دلوقتي</button></div>
    <form key={editEvent?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const d:any=Object.fromEntries(fd.entries());void act(()=>adminSaveEvent(token,{...d,id:editEvent?.id,capacity:d.capacity?Number(d.capacity):null}),"اتحفظت الفعالية.");setEditEvent(null);e.currentTarget.reset();}}>
     <strong className="sm:col-span-2">{editEvent?"تعديل فعالية":"فعالية أو قافلة جديدة"}</strong>
     <input name="title" required defaultValue={editEvent?.title||""} className={inputCls} placeholder="العنوان"/>

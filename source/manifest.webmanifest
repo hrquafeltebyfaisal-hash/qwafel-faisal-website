@@ -1,0 +1,15 @@
+{
+  "name": "قوافل طبية رسالة فيصل",
+  "short_name": "قوافل فيصل",
+  "description": "الموقع وبوابة متطوعي قوافل طبية رسالة فيصل",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#013a75",
+  "theme_color": "#013a75",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

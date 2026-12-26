@@ -8,7 +8,8 @@ export type VolunteerProfile = {
   healthIssueDetails?: string; travelIssue?: string; travelIssueDetails?: string;
   goals?: string; emergencyName?: string; emergencyRelation?: string;
   emergencyPhone?: string; createdAt?: string;
-  status: "pending" | "approved" | "rejected"; statusLabel: string;
+  status: "pending" | "approved" | "rejected" | "suspended"; statusLabel: string;
+  absenceCount?: number; banEventsRemaining?: number; bannedEvents?: {id:number;title:string;date:string;end_date?:string|null}[]; penaltyLabel?: string;
 };
 export type AdminVolunteer = Record<string, any> & { id:number; name:string; phone:string; email:string; committee:string; status:string; created_at:string };
 export type AdminProfile={id:number;name:string;email:string;role:'board'|'project';roleLabel:string;committee?:string|null};
@@ -43,7 +44,7 @@ export const deleteCadre=(token:string,id:number)=>call('/api/admin/cadre',{meth
 export const setVolunteerStatus = (token: string, id: number, status: string) =>
   call("/api/admin/volunteers/status", { method: "PATCH", headers: auth(token), body: JSON.stringify({ id, status }) });
 
-export type PortalEvent={id:number;title:string;kind:string;date:string;end_date?:string|null;time:string|null;location:string|null;description:string|null;capacity:number|null;pendingCount:number;approvedCount:number;myStatus?:string|null};
+export type PortalEvent={id:number;title:string;kind:string;date:string;end_date?:string|null;time:string|null;location:string|null;description:string|null;capacity:number|null;pendingCount:number;approvedCount:number;myStatus?:string|null;myAttendance?:string|null};
 export type Announcement={id:number;title:string;body:string;audience:string;created_at:string;isRead?:number};
 export type Poll={id:number;question:string;status:string;myOptionId?:number|null;options:{id:number;label:string;votes:number}[]};
 export type VolunteerHome={profile:VolunteerProfile;events:PortalEvent[];announcements:Announcement[];unreadCount:number;polls:Poll[]};
@@ -63,9 +64,18 @@ export const adminCreateAnnouncement=(token:string,data:Record<string,unknown>)=
 export const adminCreatePoll=(token:string,data:Record<string,unknown>)=>postAuth(token,"/api/admin/polls",data);
 export const adminPollStatus=(token:string,id:number,status:string)=>call("/api/admin/polls/status",{method:"PATCH",headers:auth(token),body:JSON.stringify({id,status})});
 export const fetchApplications=(token:string,eventId:number)=>call(`/api/admin/applications?eventId=${eventId}`,{headers:auth(token)}) as Promise<{applications:any[]}>;
+export const setApplicationAttendance=(token:string,id:number,attendance:"present"|"absent"|null)=>call("/api/admin/applications/attendance",{method:"PATCH",headers:auth(token),body:JSON.stringify({id,attendance})});
+export const resetVolunteerPenalty=(token:string,id:number)=>call("/api/admin/volunteers/penalty-reset",{method:"PATCH",headers:auth(token),body:JSON.stringify({id})});
 export const setApplicationStatus=(token:string,id:number,status:string)=>call("/api/admin/applications/status",{method:"PATCH",headers:auth(token),body:JSON.stringify({id,status})});
 export const resetVolunteerPassword=(token:string,id:number,password:string)=>postAuth(token,"/api/admin/volunteers/reset-password",{id,password});
 export const fetchFeedback=(token:string)=>call("/api/admin/feedback",{headers:auth(token)}) as Promise<{feedback:any[]}>;
 export const fetchExport=(token:string)=>call("/api/admin/export",{headers:auth(token)}) as Promise<any>;
 export const setVolunteerRating=(token:string,id:number,rating:number|null)=>call("/api/admin/volunteers/rating",{method:"PATCH",headers:auth(token),body:JSON.stringify({id,rating})});
 export const setVolunteerNote=(token:string,id:number,note:string)=>call("/api/admin/volunteers/note",{method:"PATCH",headers:auth(token),body:JSON.stringify({id,note})});
+
+export const fetchPushPublicKey=()=>call("/api/push/public-key") as Promise<{publicKey:string}>;
+export const subscribePush=(token:string,subscription:unknown)=>postAuth(token,"/api/push/subscribe",subscription);
+export const unsubscribePush=(token:string,endpoint:string)=>postAuth(token,"/api/push/unsubscribe",{endpoint});
+export const askAi=(messages:{role:string;content:string}[])=>post("/api/ai/chat",{messages}) as Promise<{reply:string;remainingToday?:number}>;
+
+export const processEmailOutbox=(token:string)=>postAuth(token,"/api/admin/email/process",{});

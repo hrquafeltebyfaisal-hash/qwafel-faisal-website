@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import tailwindPlugin from "bun-plugin-tailwind";
 
@@ -47,5 +47,15 @@ for (const output of result.outputs) {
   if (changed) await Bun.write(output.path, text);
 }
 
+{
+  const indexPath = join(outdir, "index.html");
+  let index = await Bun.file(indexPath).text();
+  index = index.replace(/\.\/assets\/manifest-[^"']+\.webmanifest/g, "./manifest.webmanifest")
+               .replace(/\.\/assets\/icon-[^"']+\.svg/g, "./icon.svg");
+  await writeFile(indexPath, index);
+}
+for (const name of await readdir(new URL("./public/", import.meta.url))) {
+  await copyFile(new URL(`./public/${name}`, import.meta.url), join(outdir, name));
+}
 await writeFile(join(outdir, ".nojekyll"), "");
 console.log(`Static GitHub Pages copy written to ${outdir}`);

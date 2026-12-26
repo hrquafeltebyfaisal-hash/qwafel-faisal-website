@@ -2,7 +2,10 @@ const COMMITTEES = ['استكشاف وتغذية','الدعايا','العياد
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 
 export default {
-  async fetch(request, env) {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil((async()=>{await ensureSchema(env);await queueDueCertificates(env);await processEmailOutbox(env);})());
+  },
+  async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin') || '';
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors(env, origin) });
     try {
@@ -28,6 +31,11 @@ export default {
       else if (route === 'PATCH /api/admin/volunteers/note') data = await adminSetNote(request, env);
 
       else if (route === 'GET /api/public/home') data = await publicHome(env);
+      else if (route === 'GET /api/public/latest-event') data = await latestEvent(env);
+      else if (route === 'GET /api/push/public-key') data = await pushPublicKey(env);
+      else if (route === 'POST /api/push/subscribe') data = await pushSubscribe(request, env);
+      else if (route === 'POST /api/push/unsubscribe') data = await pushUnsubscribe(request, env);
+      else if (route === 'POST /api/ai/chat') data = await aiChat(request, env);
       else if (route === 'GET /api/home') data = await volunteerHome(request, env);
       else if (route === 'POST /api/events/apply') data = await applyEvent(request, env);
       else if (route === 'POST /api/events/cancel') data = await cancelEvent(request, env);
@@ -35,8 +43,8 @@ export default {
       else if (route === 'POST /api/announcements/read') data = await readAnnouncement(request, env);
       else if (route === 'POST /api/feedback') data = await sendFeedback(request, env);
       else if (route === 'GET /api/admin/content') data = await adminContent(request, env);
-      else if (route === 'POST /api/admin/events') data = await adminSaveEvent(request, env);
-      else if (route === 'PATCH /api/admin/events') data = await adminSaveEvent(request, env);
+      else if (route === 'POST /api/admin/events') data = await adminSaveEvent(request, env, ctx);
+      else if (route === 'PATCH /api/admin/events') data = await adminSaveEvent(request, env, ctx);
       else if (route === 'DELETE /api/admin/events') data = await adminDelete(request, env, 'events');
       else if (route === 'POST /api/admin/announcements') data = await adminSaveAnnouncement(request, env);
       else if (route === 'DELETE /api/admin/announcements') data = await adminDelete(request, env, 'announcements');
@@ -44,7 +52,10 @@ export default {
       else if (route === 'PATCH /api/admin/polls/status') data = await adminPollStatus(request, env);
       else if (route === 'DELETE /api/admin/polls') data = await adminDelete(request, env, 'polls');
       else if (route === 'GET /api/admin/applications') data = await adminApplications(request, env, url);
-      else if (route === 'PATCH /api/admin/applications/status') data = await adminApplicationStatus(request, env);
+      else if (route === 'PATCH /api/admin/applications/status') data = await adminApplicationStatus(request, env, ctx);
+      else if (route === 'PATCH /api/admin/applications/attendance') data = await adminApplicationAttendance(request, env, ctx);
+      else if (route === 'POST /api/admin/email/process') data = await adminProcessEmail(request, env);
+      else if (route === 'PATCH /api/admin/volunteers/penalty-reset') data = await adminResetPenalty(request, env);
       else if (route === 'POST /api/admin/volunteers/reset-password') data = await adminResetPassword(request, env);
       else if (route === 'GET /api/admin/feedback') data = await adminFeedback(request, env);
       else if (route === 'GET /api/admin/export') data = await adminExport(request, env);
@@ -126,14 +137,14 @@ async function login(request, env, type) {
   const token = await createSession(env, type, row.id);
   return type === 'admin'
     ? { token, admin: adminProfile(row) }
-    : { token, profile: profile(row) };
+    : { token, profile: profile(await withPenaltyInfo(env,row)) };
 }
 
 async function me(request, env) {
   const session = await requireSession(request, env, 'volunteer');
   const row = await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(session.subject_id).first();
   if (!row) throw httpError('الجلسة انتهت.', 401);
-  return { profile: profile(row) };
+  return { profile: profile(await withPenaltyInfo(env,row)) };
 }
 
 async function bootstrapAdmin(request, env) {
@@ -167,13 +178,14 @@ async function adminVolunteers(request, env, url) {
   const status = url.searchParams.get('status') || '';
   const committee = url.searchParams.get('committee') || '';
   const q = `%${clean(url.searchParams.get('q'), 80)}%`;
-  let sql = `SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,rating,admin_note,created_at,(SELECT COUNT(*) FROM applications a WHERE a.volunteer_id=volunteers.id AND a.status='approved') participation_count
+  let sql = `SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,rating,admin_note,absence_count,ban_events_remaining,ban_after_date,ban_after_event_id,suspended_reason,created_at,(SELECT COUNT(*) FROM applications a WHERE a.volunteer_id=volunteers.id AND a.status='approved' AND COALESCE(a.attendance,'')<>'absent') participation_count
              FROM volunteers WHERE (name LIKE ? OR phone LIKE ? OR email LIKE ? OR committee LIKE ?)`;
   const binds = [q,q,q,q];
-  if (['pending','approved','rejected'].includes(status)) { sql += ' AND status=?'; binds.push(status); }
+  if (['pending','approved','rejected','suspended'].includes(status)) { sql += ' AND status=?'; binds.push(status); }
   if (COMMITTEES.includes(committee)) { sql += ' AND committee=?'; binds.push(committee); }
   sql += ' ORDER BY created_at DESC LIMIT 1000';
   const { results } = await env.DB.prepare(sql).bind(...binds).all();
+  for(let i=0;i<results.length;i++) results[i]=await withPenaltyInfo(env,results[i]);
   const counts = (await env.DB.prepare('SELECT committee,COUNT(*) c FROM volunteers GROUP BY committee').all()).results;
   return { volunteers: results, committeeCounts: Object.fromEntries(counts.map(r=>[r.committee,r.c])) };
 }
@@ -181,7 +193,7 @@ async function adminVolunteers(request, env, url) {
 async function adminSetStatus(request, env) {
   await requireAdmin(request, env);
   const b = await body(request);
-  if (!['pending','approved','rejected'].includes(b.status)) throw httpError('حالة غير صحيحة.');
+  if (!['pending','approved','rejected','suspended'].includes(b.status)) throw httpError('حالة غير صحيحة.');
   const result = await env.DB.prepare("UPDATE volunteers SET status=?,updated_at=datetime('now') WHERE id=?")
     .bind(b.status, Number(b.id)).run();
   if (!result.meta.changes) throw httpError('المتطوع مش موجود.', 404);
@@ -284,9 +296,70 @@ function profile(row) {
     travelIssue: row.travel_issue, travelIssueDetails: row.travel_issue_details, goals: row.goals,
     emergencyName: row.emergency_name, emergencyRelation: row.emergency_relation,
     emergencyPhone: row.emergency_phone, createdAt: row.created_at,
+    absenceCount: row.absence_count || 0,
+    banEventsRemaining: row.ban_events_remaining || 0,
+    bannedEvents: row.bannedEvents || [],
+    penaltyLabel: penaltyLabel(row),
     status: row.status,
-    statusLabel: row.status === 'approved' ? 'مقبول' : row.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'
+    statusLabel: row.status === 'approved' ? 'مقبول' : row.status === 'suspended' ? 'موقوف' : row.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'
   };
+}
+
+function cairoToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
+function penaltyLabel(row){
+ if(row.status==='suspended') return 'الحساب موقوف بسبب تكرار الغياب';
+ if((row.ban_events_remaining||0)>0) return `محظور من التقديم في ${row.ban_events_remaining===1?'فعالية واحدة جاية':'فعاليتين جايين'} بسبب الغياب`;
+ return '';
+}
+async function bannedEventRows(env,row){
+ if(!row || !(row.ban_events_remaining>0) || !row.ban_after_date) return [];
+ const rows=(await env.DB.prepare(`SELECT id,title,date,end_date FROM events WHERE id<>? AND (date>? OR date=?) ORDER BY date ASC,id ASC LIMIT 2`)
+  .bind(row.ban_after_event_id||0,row.ban_after_date,row.ban_after_date).all()).results;
+ const today=cairoToday();
+ return rows.filter(e=>(e.end_date||e.date)>=today);
+}
+async function withPenaltyInfo(env,row){
+ if(!row) return row;
+ const refreshed=await refreshBan(env,row);
+ refreshed.bannedEvents=await bannedEventRows(env,refreshed);
+ refreshed.penaltyLabel=penaltyLabel(refreshed);
+ return refreshed;
+}
+async function refreshBan(env,row){
+ if(!row || !(row.ban_events_remaining>0) || !row.ban_after_date) return row;
+ const today=cairoToday();
+ const next=(await env.DB.prepare(`SELECT id,title,date,end_date FROM events WHERE id<>? AND (date>? OR date=?) ORDER BY date ASC,id ASC LIMIT 2`)
+  .bind(row.ban_after_event_id||0,row.ban_after_date,row.ban_after_date).all()).results;
+ const remaining=next.filter(e=>(e.end_date||e.date)>=today).length;
+ // If fewer than two later events exist yet, the ban still covers the
+ // upcoming event(s) plus the next one to be created.
+ const effective=next.length<2 ? Math.max(remaining,2-next.length) : remaining;
+ if(effective!==row.ban_events_remaining){
+   await env.DB.prepare('UPDATE volunteers SET ban_events_remaining=? WHERE id=?').bind(effective,row.id).run();
+   row={...row,ban_events_remaining:effective};
+ }
+ return row;
+}
+async function recomputePenalty(env,volunteerId){
+ const v=await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(volunteerId).first();
+ if(!v) return null;
+ const absences=(await env.DB.prepare(`SELECT a.id,a.event_id,e.title,e.date,e.end_date FROM applications a JOIN events e ON e.id=a.event_id WHERE a.volunteer_id=? AND a.status='approved' AND a.attendance='absent' AND a.penalty_applied=1 ORDER BY e.date ASC,e.id ASC,a.id ASC`).bind(volunteerId).all()).results;
+ let status=v.status,reason=v.suspended_reason||null,ban=0,afterDate=null,afterEvent=null;
+ if(absences.length>=2){
+   status='suspended';reason='absence';
+ }else{
+   if(status==='suspended'&&reason==='absence'){status='approved';reason=null;}
+   if(absences.length===1){
+     const a=absences[0];afterDate=a.end_date||a.date;afterEvent=a.event_id;
+     const next=(await env.DB.prepare(`SELECT id,date,end_date FROM events WHERE id<>? AND (date>? OR date=?) ORDER BY date ASC,id ASC LIMIT 2`).bind(afterEvent,afterDate,afterDate).all()).results;
+     const today=cairoToday();
+     const notEnded=next.filter(e=>(e.end_date||e.date)>=today).length;
+     ban=next.length<2?Math.max(notEnded,2-next.length):notEnded;
+   }
+ }
+ await env.DB.prepare(`UPDATE volunteers SET absence_count=?,ban_events_remaining=?,ban_after_date=?,ban_after_event_id=?,status=?,suspended_reason=?,updated_at=datetime('now') WHERE id=?`)
+  .bind(absences.length,ban,afterDate,afterEvent,status,reason,volunteerId).run();
+ return withPenaltyInfo(env,await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(volunteerId).first());
 }
 
 async function createSession(env, type, id) {
@@ -359,16 +432,23 @@ async function ensureSchema(env){
  `CREATE TABLE IF NOT EXISTS polls(id INTEGER PRIMARY KEY AUTOINCREMENT,question TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL DEFAULT(datetime('now')))`,
  `CREATE TABLE IF NOT EXISTS poll_options(id INTEGER PRIMARY KEY AUTOINCREMENT,poll_id INTEGER NOT NULL,label TEXT NOT NULL)`,
  `CREATE TABLE IF NOT EXISTS poll_votes(poll_id INTEGER NOT NULL,option_id INTEGER NOT NULL,volunteer_id INTEGER NOT NULL,PRIMARY KEY(poll_id,volunteer_id))`,
- `CREATE TABLE IF NOT EXISTS feedback(id INTEGER PRIMARY KEY AUTOINCREMENT,volunteer_id INTEGER NOT NULL,kind TEXT NOT NULL DEFAULT 'suggestion',message TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT(datetime('now')))`
+ `CREATE TABLE IF NOT EXISTS feedback(id INTEGER PRIMARY KEY AUTOINCREMENT,volunteer_id INTEGER NOT NULL,kind TEXT NOT NULL DEFAULT 'suggestion',message TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT(datetime('now')))`,
+ `CREATE TABLE IF NOT EXISTS push_keys(id INTEGER PRIMARY KEY CHECK(id=1),public_key TEXT NOT NULL,private_jwk TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT(datetime('now')))`,
+ `CREATE TABLE IF NOT EXISTS email_outbox(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,application_id INTEGER NOT NULL,volunteer_id INTEGER NOT NULL,event_id INTEGER NOT NULL,to_email TEXT NOT NULL,subject TEXT NOT NULL,html TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'queued',attempts INTEGER NOT NULL DEFAULT 0,last_error TEXT,sent_at TEXT,created_at TEXT NOT NULL DEFAULT(datetime('now')),updated_at TEXT NOT NULL DEFAULT(datetime('now')),UNIQUE(kind,application_id))`,
+ `CREATE TABLE IF NOT EXISTS ai_usage(day TEXT NOT NULL,key TEXT NOT NULL,count INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(day,key))`,
+ `CREATE TABLE IF NOT EXISTS push_subscriptions(id INTEGER PRIMARY KEY AUTOINCREMENT,volunteer_id INTEGER NOT NULL,endpoint TEXT NOT NULL UNIQUE,p256dh TEXT NOT NULL,auth TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT(datetime('now')),updated_at TEXT NOT NULL DEFAULT(datetime('now')))`
  ];
  for(const q of stmts) await env.DB.prepare(q).run();
  const cols=(await env.DB.prepare(`PRAGMA table_info(volunteers)`).all()).results.map(r=>r.name);
- for(const [n,t] of [['availability','TEXT'],['has_health_issue','INTEGER DEFAULT 0'],['health_issue_details','TEXT'],['travel_issue','TEXT'],['travel_issue_details','TEXT'],['goals','TEXT'],['id_photo','TEXT'],['personal_photo','TEXT'],['rating','REAL'],['admin_note','TEXT']])
+ for(const [n,t] of [['availability','TEXT'],['has_health_issue','INTEGER DEFAULT 0'],['health_issue_details','TEXT'],['travel_issue','TEXT'],['travel_issue_details','TEXT'],['goals','TEXT'],['id_photo','TEXT'],['personal_photo','TEXT'],['rating','REAL'],['admin_note','TEXT'],['absence_count','INTEGER NOT NULL DEFAULT 0'],['ban_events_remaining','INTEGER NOT NULL DEFAULT 0'],['ban_after_date','TEXT'],['ban_after_event_id','INTEGER'],['suspended_reason','TEXT']])
    if(!cols.includes(n)) await env.DB.prepare(`ALTER TABLE volunteers ADD COLUMN ${n} ${t}`).run();
  const acols=(await env.DB.prepare(`PRAGMA table_info(admins)`).all()).results.map(r=>r.name);
  if(!acols.includes('role')) await env.DB.prepare(`ALTER TABLE admins ADD COLUMN role TEXT NOT NULL DEFAULT 'board'`).run();
  if(!acols.includes('committee')) await env.DB.prepare(`ALTER TABLE admins ADD COLUMN committee TEXT`).run();
  await env.DB.prepare(`UPDATE admins SET role='board' WHERE role IS NULL OR role=''`).run();
+ const appcols=(await env.DB.prepare(`PRAGMA table_info(applications)`).all()).results.map(r=>r.name);
+ for(const [n,t] of [['attendance','TEXT'],['attendance_at','TEXT'],['penalty_applied','INTEGER NOT NULL DEFAULT 0']])
+   if(!appcols.includes(n)) await env.DB.prepare(`ALTER TABLE applications ADD COLUMN ${n} ${t}`).run();
  const ecols=(await env.DB.prepare(`PRAGMA table_info(events)`).all()).results.map(r=>r.name);
  if(!ecols.includes('end_date')) await env.DB.prepare(`ALTER TABLE events ADD COLUMN end_date TEXT`).run();
  await env.DB.prepare(`UPDATE events SET end_date=date WHERE end_date IS NULL OR end_date=''`).run();
@@ -378,9 +458,106 @@ async function eventRows(env, volunteerId=null){
  const {results}=await env.DB.prepare(`SELECT e.*,
   (SELECT COUNT(*) FROM applications a WHERE a.event_id=e.id AND a.status='pending') pendingCount,
   (SELECT COUNT(*) FROM applications a WHERE a.event_id=e.id AND a.status='approved') approvedCount,
-  (SELECT status FROM applications a WHERE a.event_id=e.id AND a.volunteer_id=?) myStatus
-  FROM events e ORDER BY e.date ASC,e.id DESC`).bind(volunteerId||0).all();
+  (SELECT status FROM applications a WHERE a.event_id=e.id AND a.volunteer_id=?) myStatus,
+  (SELECT attendance FROM applications a WHERE a.event_id=e.id AND a.volunteer_id=?) myAttendance
+  FROM events e ORDER BY e.date ASC,e.id DESC`).bind(volunteerId||0,volunteerId||0).all();
  return results;
+}
+
+const b64url=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64urlText=text=>b64url(new TextEncoder().encode(text));
+async function vapidKeys(env){
+ let row=await env.DB.prepare('SELECT * FROM push_keys WHERE id=1').first();
+ if(row) return row;
+ const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+ const publicKey=b64url(await crypto.subtle.exportKey('raw',pair.publicKey));
+ const privateJwk=JSON.stringify(await crypto.subtle.exportKey('jwk',pair.privateKey));
+ await env.DB.prepare('INSERT OR IGNORE INTO push_keys(id,public_key,private_jwk) VALUES(1,?,?)').bind(publicKey,privateJwk).run();
+ row=await env.DB.prepare('SELECT * FROM push_keys WHERE id=1').first();
+ return row;
+}
+async function pushPublicKey(env){const k=await vapidKeys(env);return {publicKey:k.public_key};}
+async function latestEvent(env){
+ const e=await env.DB.prepare('SELECT id,title,kind,date,end_date,time,location FROM events ORDER BY id DESC LIMIT 1').first();
+ return {event:e||null};
+}
+async function pushSubscribe(request,env){
+ const v=await approvedVolunteer(request,env);const b=await body(request);
+ const endpoint=clean(b.endpoint,2000),p256dh=clean(b.keys?.p256dh,500),auth=clean(b.keys?.auth,500);
+ if(!/^https:\/\//.test(endpoint)||!p256dh||!auth) throw httpError('اشتراك الإشعارات مش صحيح.');
+ await env.DB.prepare(`INSERT INTO push_subscriptions(volunteer_id,endpoint,p256dh,auth) VALUES(?,?,?,?)
+  ON CONFLICT(endpoint) DO UPDATE SET volunteer_id=excluded.volunteer_id,p256dh=excluded.p256dh,auth=excluded.auth,updated_at=datetime('now')`)
+  .bind(v.id,endpoint,p256dh,auth).run();
+ return {subscribed:true};
+}
+async function pushUnsubscribe(request,env){
+ const v=await approvedVolunteer(request,env);const b=await body(request);
+ await env.DB.prepare('DELETE FROM push_subscriptions WHERE volunteer_id=? AND endpoint=?').bind(v.id,clean(b.endpoint,2000)).run();
+ return {unsubscribed:true};
+}
+async function vapidJwt(env,endpoint){
+ const keys=await vapidKeys(env);
+ const aud=new URL(endpoint).origin;
+ const unsigned=`${b64urlText(JSON.stringify({typ:'JWT',alg:'ES256'}))}.${b64urlText(JSON.stringify({aud,exp:Math.floor(Date.now()/1000)+12*60*60,sub:'mailto:hr.quafeltebyfaisal@gmail.com'}))}`;
+ const key=await crypto.subtle.importKey('jwk',JSON.parse(keys.private_jwk),{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+ const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,new TextEncoder().encode(unsigned));
+ return {jwt:`${unsigned}.${b64url(sig)}`,publicKey:keys.public_key};
+}
+async function sendPushToVolunteers(env){
+ const subs=(await env.DB.prepare(`SELECT ps.* FROM push_subscriptions ps JOIN volunteers v ON v.id=ps.volunteer_id WHERE v.status IN ('approved','pending')`).all()).results;
+ let sent=0;
+ for(const sub of subs){
+   try{
+     const {jwt,publicKey}=await vapidJwt(env,sub.endpoint);
+     const res=await fetch(sub.endpoint,{method:'POST',headers:{TTL:'86400',Urgency:'high',Authorization:`vapid t=${jwt}, k=${publicKey}`}});
+     if(res.status===404||res.status===410) await env.DB.prepare('DELETE FROM push_subscriptions WHERE id=?').bind(sub.id).run();
+     else if(res.ok||res.status===201) sent++;
+   }catch{}
+ }
+ return sent;
+}
+
+async function aiChat(request,env){
+ if(!env.AI?.run) throw httpError('المساعد لسه بيتفعّل. جرّب كمان شوية.',503);
+ const b=await body(request);
+ const raw=Array.isArray(b.messages)?b.messages:[];
+ const messages=raw.slice(-6).map(m=>({role:m?.role==='assistant'?'assistant':'user',content:clean(m?.content,1000)})).filter(m=>m.content);
+ if(!messages.length||messages[messages.length-1].role!=='user') throw httpError('اكتب سؤالك الأول.');
+ const ip=request.headers.get('CF-Connecting-IP')||request.headers.get('X-Forwarded-For')||'unknown';
+ await rateLimit(env,`ai:${ip}`);
+ const day=new Date().toISOString().slice(0,10);
+ const globalKey='global',ipKey=`ip:${await sha256(ip)}`;
+ const counts=(await env.DB.prepare('SELECT key,count FROM ai_usage WHERE day=? AND key IN (?,?)').bind(day,globalKey,ipKey).all()).results;
+ const globalCount=counts.find(r=>r.key===globalKey)?.count||0;
+ const ipCount=counts.find(r=>r.key===ipKey)?.count||0;
+ if(globalCount>=300) throw httpError('مساعد الذكاء الاصطناعي وصل لحد النهارده المجاني. جرّب بكرة.',429);
+ if(ipCount>=20) throw httpError('وصلت لحد الأسئلة النهارده من الجهاز ده. جرّب بكرة.',429);
+ const home=await publicHome(env);
+ const events=home.upcomingEvents.slice(0,8).map(e=>`- ${e.title} (${e.kind}) ${e.date}${e.end_date&&e.end_date!==e.date?` لحد ${e.end_date}`:''}${e.time?` ${e.time}`:''}${e.location?` في ${e.location}`:''}`).join('\n')||'مفيش فعاليات جاية معلنة دلوقتي.';
+ const system=`إنت مساعد موقع قوافل طبية رسالة فيصل. جاوب بالعربية البسيطة، ويفضل لهجة مصرية خفيفة، وباختصار مفيد. ساعد الناس في أي سؤال عام، ولو السؤال عن الموقع أو التطوع أو القوافل استخدم المعلومات دي بس وما تخترعش مواعيد أو أرقام:
+- الفرع: شارع فيصل، الطوابق، قدام بنزينة غازتك، الجيزة.
+- اللجان: ${COMMITTEES.filter(c=>c!=='أخرى').join('، ')}.
+- التسجيل كمتطوع من الموقع، وبعد الاعتماد يقدر يقدم في الفعاليات من بوابة المتطوعين.
+- قاعدة الغياب: اللي يتقبل في فعالية وما يجيش يتحظر فعاليتين، ولو اتكرر الغياب حسابه يتوقف تلقائيًا.
+- الفعاليات الجاية المعلنة:
+${events}
+لو المعلومة مش موجودة قول إنها مش معلنة ووجّهه للإدارة أو صفحة الفعاليات. ما تطلبش بيانات شخصية أو باسوردات. في الأسئلة الطبية ادّي معلومات عامة بس، وما تشخصش حالة، وانصح بمراجعة طبيب لو فيه أعراض خطيرة.`;
+ let result;
+ try{
+   result=await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fp8-fast',{
+     messages:[{role:'system',content:system},...messages],
+     max_tokens:350,
+     temperature:0.4
+   });
+ }catch(e){
+   throw httpError('المساعد مش متاح دلوقتي أو وصل لحد النهارده المجاني. جرّب بعد شوية.',503);
+ }
+ const reply=clean(result?.response||result?.choices?.[0]?.message?.content||'',4000);
+ if(!reply) throw httpError('المساعد ما عرفش يجاوب دلوقتي. جرّب تاني.',503);
+ for(const key of [globalKey,ipKey]){
+   await env.DB.prepare(`INSERT INTO ai_usage(day,key,count) VALUES(?,?,1) ON CONFLICT(day,key) DO UPDATE SET count=count+1`).bind(day,key).run();
+ }
+ return {reply,remainingToday:Math.max(0,299-globalCount)};
 }
 async function publicHome(env){
  const c=await env.DB.prepare(`SELECT COUNT(*) c,COUNT(DISTINCT committee) committees FROM volunteers WHERE status='approved'`).first();
@@ -389,7 +566,8 @@ async function publicHome(env){
 }
 async function volunteerHome(request,env){
  const s=await requireSession(request,env,'volunteer');
- const v=await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(s.subject_id).first();
+ let v=await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(s.subject_id).first();
+ v=await withPenaltyInfo(env,v);
  const ann=(await env.DB.prepare(`SELECT a.*,EXISTS(SELECT 1 FROM announcement_reads r WHERE r.announcement_id=a.id AND r.volunteer_id=?) isRead FROM announcements a WHERE a.audience='all' OR a.audience=? ORDER BY a.id DESC`).bind(v.id,v.committee).all()).results;
  const polls=(await env.DB.prepare(`SELECT * FROM polls ORDER BY id DESC`).all()).results;
  for(const p of polls){
@@ -406,10 +584,16 @@ async function approvedVolunteer(request,env){
  return v;
 }
 async function applyEvent(request,env){
- const v=await approvedVolunteer(request,env); const b=await body(request);
+ let v=await approvedVolunteer(request,env); const b=await body(request);
+ v=await withPenaltyInfo(env,v);
+ if(v.status==='suspended') throw httpError('حسابك موقوف بسبب تكرار الغياب، ومش هتقدر تقدم في فعاليات. كلّم الإدارة.');
  if(v.status!=='approved') throw httpError('لازم حسابك يتعتمد الأول قبل التقديم.');
  const e=await env.DB.prepare('SELECT * FROM events WHERE id=?').bind(Number(b.eventId)).first();
  if(!e) throw httpError('الفعالية مش موجودة.',404);
+ if((v.ban_events_remaining||0)>0 && v.ban_after_date){
+   const next=(await env.DB.prepare(`SELECT id FROM events WHERE id<>? AND (date>? OR date=?) ORDER BY date ASC,id ASC LIMIT 2`).bind(v.ban_after_event_id||0,v.ban_after_date,v.ban_after_date).all()).results;
+   if(next.some(x=>x.id===e.id)) throw httpError(`إنت محظور من التقديم في الفعالية دي بسبب الغياب. الحظر بيغطي فعاليتين بعد الفعالية اللي غبت عنها، ولو الغياب اتكرر الحساب هيتوقف.`);
+ }
  await env.DB.prepare(`INSERT OR IGNORE INTO applications(event_id,volunteer_id) VALUES(?,?)`).bind(e.id,v.id).run();
  const a=await env.DB.prepare('SELECT status FROM applications WHERE event_id=? AND volunteer_id=?').bind(e.id,v.id).first();
  return {status:a.status};
@@ -445,15 +629,88 @@ async function adminContent(request,env){
  for(const p of polls) p.options=(await env.DB.prepare(`SELECT o.id,o.label,(SELECT COUNT(*) FROM poll_votes v WHERE v.option_id=o.id) votes FROM poll_options o WHERE o.poll_id=?`).bind(p.id).all()).results;
  return {events:await eventRows(env),announcements,polls};
 }
-async function adminSaveEvent(request,env){
+
+const escEmail=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function emailShell(title,body){
+ return `<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;background:#eef5fb;font-family:Arial,Tahoma,sans-serif;color:#17212b"><div style="max-width:640px;margin:24px auto;background:#fff;border-radius:18px;overflow:hidden"><div style="background:#013a75;color:#fff;padding:24px"><h1 style="margin:0;font-size:26px">${escEmail(title)}</h1><p style="margin:6px 0 0">قوافل طبية رسالة فيصل</p></div><div style="padding:24px;line-height:1.9">${body}</div></div></body></html>`;
+}
+function certificateHtml(v,e){
+ const when=e.end_date&&e.end_date!==e.date?`${e.date} لحد ${e.end_date}`:e.date;
+ return emailShell('شهادة حضور',`<div style="border:3px solid #013a75;border-radius:16px;padding:28px;text-align:center;background:#fbfdff">
+ <p style="color:#0aa58a;font-weight:bold;margin:0">جمعية رسالة — فرع فيصل</p>
+ <h2 style="color:#013a75;font-size:34px;margin:14px 0">شهادة حضور</h2>
+ <p>تشهد قوافل طبية رسالة فيصل بأن</p>
+ <p style="font-size:28px;font-weight:bold;color:#013a75;margin:10px 0">${escEmail(v.name)}</p>
+ <p>قد حضر/ت فعالية</p>
+ <p style="font-size:24px;font-weight:bold;margin:8px 0">${escEmail(e.title)}</p>
+ <p>بتاريخ ${escEmail(when)}${e.location?` في ${escEmail(e.location)}`:''}</p>
+ <p style="margin-top:24px;color:#667">شكرًا لمشاركتك وتطوعك معانا.</p>
+ <p style="font-size:12px;color:#889">تصميم الشهادة مبدئي وقابل للتعديل باتفاق الإدارة.</p>
+ </div>`);
+}
+async function queueEmail(env,kind,app,v,e){
+ let subject,html;
+ if(kind==='approval'){
+   subject=`تمت الموافقة على مشاركتك في ${e.title}`;
+   html=emailShell('تمت الموافقة ✅',`<p>أهلًا ${escEmail(v.name)}،</p><p>تمت الموافقة على مشاركتك في <strong>${escEmail(e.title)}</strong>.</p><p>التاريخ: ${escEmail(e.end_date&&e.end_date!==e.date?`${e.date} لحد ${e.end_date}`:e.date)}${e.time?`<br>الوقت: ${escEmail(e.time)}`:''}${e.location?`<br>المكان: ${escEmail(e.location)}`:''}</p><p>مستنيينك، ولو مش هتقدر تيجي بلّغ الإدارة بدري.</p>`);
+ }else{
+   subject=`شهادة حضور ${e.title}`;
+   html=certificateHtml(v,e);
+ }
+ await env.DB.prepare(`INSERT INTO email_outbox(kind,application_id,volunteer_id,event_id,to_email,subject,html,status)
+  VALUES(?,?,?,?,?,?,?,'queued')
+  ON CONFLICT(kind,application_id) DO UPDATE SET to_email=excluded.to_email,subject=excluded.subject,html=excluded.html,
+  status=CASE WHEN email_outbox.status='sent' THEN 'sent' ELSE 'queued' END,updated_at=datetime('now')`)
+  .bind(kind,app.id,v.id,e.id,v.email,subject,html).run();
+}
+async function queueDueCertificates(env){
+ const rows=(await env.DB.prepare(`SELECT a.id app_id,v.id volunteer_id,v.name,v.email,e.id event_id,e.title,e.date,e.end_date,e.location
+  FROM applications a JOIN volunteers v ON v.id=a.volunteer_id JOIN events e ON e.id=a.event_id
+  WHERE a.status='approved' AND a.attendance='present' AND COALESCE(e.end_date,e.date)<?`).bind(cairoToday()).all()).results;
+ for(const r of rows) await queueEmail(env,'certificate',{id:r.app_id},{id:r.volunteer_id,name:r.name,email:r.email},{id:r.event_id,title:r.title,date:r.date,end_date:r.end_date,location:r.location});
+ return rows.length;
+}
+async function processEmailOutbox(env){
+ if(!env.BREVO_API_KEY){
+   await env.DB.prepare(`UPDATE email_outbox SET status='not_configured',last_error='BREVO_API_KEY مش موجود في أسرار Cloudflare',updated_at=datetime('now') WHERE status IN ('queued','failed')`).run();
+   return {configured:false,sent:0};
+ }
+ const rows=(await env.DB.prepare(`SELECT * FROM email_outbox WHERE status IN ('queued','failed','not_configured') AND attempts<5 ORDER BY id ASC LIMIT 50`).all()).results;
+ let sent=0;
+ for(const row of rows){
+   try{
+     const res=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':env.BREVO_API_KEY,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({
+       sender:{name:env.EMAIL_FROM_NAME||'قوافل طبية رسالة فيصل',email:env.EMAIL_FROM||'hr.quafeltebyfaisal@gmail.com'},
+       to:[{email:row.to_email}],subject:row.subject,htmlContent:row.html
+     })});
+     if(!res.ok) throw new Error(`Brevo ${res.status}: ${(await res.text()).slice(0,300)}`);
+     await env.DB.prepare(`UPDATE email_outbox SET status='sent',attempts=attempts+1,last_error=NULL,sent_at=datetime('now'),updated_at=datetime('now') WHERE id=?`).bind(row.id).run();
+     sent++;
+   }catch(err){
+     await env.DB.prepare(`UPDATE email_outbox SET status='failed',attempts=attempts+1,last_error=?,updated_at=datetime('now') WHERE id=?`).bind(String(err.message||err).slice(0,500),row.id).run();
+   }
+ }
+ return {configured:true,sent};
+}
+async function adminProcessEmail(request,env){
+ await requireAdmin(request,env);
+ await queueDueCertificates(env);
+ return processEmailOutbox(env);
+}
+async function adminSaveEvent(request,env,ctx){
  await requireAdmin(request,env); const b=await body(request);
  const title=clean(b.title,160),kind=clean(b.kind,30),date=clean(b.date,10),endDate=clean(b.end_date,10)||date;
  if(title.length<2||!['convoy','camp','training','activity','meeting','interview'].includes(kind)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{4}-\d{2}-\d{2}$/.test(endDate)) throw httpError('بيانات الفعالية ناقصة.');
  if(endDate<date) throw httpError('تاريخ النهاية لازم يكون بعد تاريخ البداية أو في نفس اليوم.');
  const vals=[title,kind,date,endDate,clean(b.time,40)||null,clean(b.location,200)||null,clean(b.description,2000)||null,b.capacity?Number(b.capacity):null];
- if(b.id) await env.DB.prepare('UPDATE events SET title=?,kind=?,date=?,end_date=?,time=?,location=?,description=?,capacity=? WHERE id=?').bind(...vals,Number(b.id)).run();
- else await env.DB.prepare('INSERT INTO events(title,kind,date,end_date,time,location,description,capacity) VALUES(?,?,?,?,?,?,?,?)').bind(...vals).run();
- return {saved:true};
+ if(b.id){await env.DB.prepare('UPDATE events SET title=?,kind=?,date=?,end_date=?,time=?,location=?,description=?,capacity=? WHERE id=?').bind(...vals,Number(b.id)).run();return {saved:true};}
+ const r=await env.DB.prepare('INSERT INTO events(title,kind,date,end_date,time,location,description,capacity) VALUES(?,?,?,?,?,?,?,?)').bind(...vals).run();
+ const when=endDate&&endDate!==date?`${date} لحد ${endDate}`:date;
+ await env.DB.prepare('INSERT INTO announcements(title,body,audience) VALUES(?,?,?)')
+  .bind(`فعالية جديدة: ${title}`,`اتفتحت فعالية جديدة «${title}» بتاريخ ${when}${clean(b.location,200)?` في ${clean(b.location,200)}`:''}. ادخل بوابة المتطوعين وقدم.`, 'all').run();
+ const pushPromise=sendPushToVolunteers(env).catch(()=>0);
+ if(ctx?.waitUntil) ctx.waitUntil(pushPromise); else await pushPromise;
+ return {saved:true,eventId:r.meta.last_row_id,notificationQueued:true};
 }
 async function adminSaveAnnouncement(request,env){
  await requireAdmin(request,env); const b=await body(request);
@@ -475,20 +732,65 @@ async function adminPollStatus(request,env){
 }
 async function adminDelete(request,env,table){
  await requireAdmin(request,env); const b=await body(request); const id=Number(b.id);
- if(table==='events') await env.DB.prepare('DELETE FROM applications WHERE event_id=?').bind(id).run();
+ let affected=[];
+ if(table==='events'){affected=(await env.DB.prepare(`SELECT DISTINCT volunteer_id FROM applications WHERE event_id=? AND attendance='absent' AND penalty_applied=1`).bind(id).all()).results.map(r=>r.volunteer_id);await env.DB.prepare('DELETE FROM applications WHERE event_id=?').bind(id).run();}
  if(table==='polls'){await env.DB.prepare('DELETE FROM poll_votes WHERE poll_id=?').bind(id).run();await env.DB.prepare('DELETE FROM poll_options WHERE poll_id=?').bind(id).run();}
  if(table==='announcements') await env.DB.prepare('DELETE FROM announcement_reads WHERE announcement_id=?').bind(id).run();
- await env.DB.prepare(`DELETE FROM ${table} WHERE id=?`).bind(id).run(); return {deleted:true};
+ await env.DB.prepare(`DELETE FROM ${table} WHERE id=?`).bind(id).run();
+ for(const vid of affected) await recomputePenalty(env,vid);
+ return {deleted:true};
 }
 async function adminApplications(request,env,url){
  await requireAdmin(request,env);
- const rows=(await env.DB.prepare(`SELECT a.id,a.status,a.created_at,a.volunteer_id,v.name,v.phone,v.email,v.committee,v.address,v.governorate,v.birth_date,v.college,v.rating,(SELECT COUNT(*) FROM applications pa WHERE pa.volunteer_id=v.id AND pa.status='approved') participation_count FROM applications a JOIN volunteers v ON v.id=a.volunteer_id WHERE a.event_id=? ORDER BY a.id DESC`).bind(Number(url.searchParams.get('eventId'))).all()).results;
+ const rows=(await env.DB.prepare(`SELECT a.id,a.status,a.attendance,a.attendance_at,a.created_at,a.volunteer_id,v.name,v.phone,v.email,v.committee,v.address,v.governorate,v.birth_date,v.college,v.rating,v.status volunteer_status,v.absence_count,v.ban_events_remaining,v.ban_after_date,v.ban_after_event_id,v.suspended_reason,(SELECT COUNT(*) FROM applications pa WHERE pa.volunteer_id=v.id AND pa.status='approved' AND COALESCE(pa.attendance,'')<>'absent') participation_count FROM applications a JOIN volunteers v ON v.id=a.volunteer_id WHERE a.event_id=? ORDER BY a.id DESC`).bind(Number(url.searchParams.get('eventId'))).all()).results;
+ for(const r of rows){const info=await withPenaltyInfo(env,{id:r.volunteer_id,status:r.volunteer_status,absence_count:r.absence_count,ban_events_remaining:r.ban_events_remaining,ban_after_date:r.ban_after_date,ban_after_event_id:r.ban_after_event_id});r.ban_events_remaining=info.ban_events_remaining;r.penalty_label=penaltyLabel(info);r.banned_events=info.bannedEvents;const mails=(await env.DB.prepare('SELECT kind,status,last_error,sent_at FROM email_outbox WHERE application_id=?').bind(r.id).all()).results;r.approval_email=mails.find(m=>m.kind==='approval')||null;r.certificate_email=mails.find(m=>m.kind==='certificate')||null;}
  return {applications:rows};
 }
-async function adminApplicationStatus(request,env){
+async function adminApplicationStatus(request,env,ctx){
  await requireAdmin(request,env); const b=await body(request);
  if(!['pending','approved','rejected'].includes(b.status)) throw httpError('حالة غير صحيحة.');
- await env.DB.prepare('UPDATE applications SET status=? WHERE id=?').bind(b.status,Number(b.id)).run(); return {saved:true};
+ const app=await env.DB.prepare('SELECT * FROM applications WHERE id=?').bind(Number(b.id)).first();
+ if(!app) throw httpError('طلب التقديم مش موجود.',404);
+ if(b.status!=='approved' && app.attendance){
+   await env.DB.prepare('UPDATE applications SET status=?,attendance=NULL,attendance_at=NULL,penalty_applied=0 WHERE id=?').bind(b.status,app.id).run();
+   await recomputePenalty(env,app.volunteer_id);
+ }else{
+   await env.DB.prepare('UPDATE applications SET status=? WHERE id=?').bind(b.status,app.id).run();
+ }
+ let emailQueued=false;
+ if(b.status==='approved'&&app.status!=='approved'){
+   const v=await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(app.volunteer_id).first();
+   const e=await env.DB.prepare('SELECT * FROM events WHERE id=?').bind(app.event_id).first();
+   if(v?.email&&e){await queueEmail(env,'approval',app,v,e);emailQueued=true;const p=processEmailOutbox(env).catch(()=>null);if(ctx?.waitUntil)ctx.waitUntil(p);else await p;}
+ }
+ return {saved:true,emailQueued,emailConfigured:!!env.BREVO_API_KEY};
+}
+async function adminApplicationAttendance(request,env,ctx){
+ await requireAdmin(request,env); const b=await body(request);
+ const attendance=b.attendance===null||b.attendance==='' ? null : b.attendance;
+ if(![null,'present','absent'].includes(attendance)) throw httpError('حالة الحضور غير صحيحة.');
+ const app=await env.DB.prepare(`SELECT a.*,e.title event_title,e.date event_date,e.end_date event_end_date FROM applications a JOIN events e ON e.id=a.event_id WHERE a.id=?`).bind(Number(b.id)).first();
+ if(!app) throw httpError('طلب التقديم مش موجود.',404);
+ if(app.status!=='approved') throw httpError('الحضور بيتسجل للمقبولين بس.');
+ if(cairoToday()<app.event_date) throw httpError('الحضور بيتسجل من يوم الفعالية.');
+ await env.DB.prepare(`UPDATE applications SET attendance=?,attendance_at=?,penalty_applied=? WHERE id=?`)
+  .bind(attendance,attendance?new Date().toISOString():null,attendance==='absent'?1:0,app.id).run();
+ const volunteer=await recomputePenalty(env,app.volunteer_id);
+ let certificateQueued=false;
+ if(attendance==='present'&&(app.event_end_date||app.event_date)<cairoToday()){
+   const v=await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(app.volunteer_id).first();
+   const e=await env.DB.prepare('SELECT * FROM events WHERE id=?').bind(app.event_id).first();
+   if(v?.email&&e){await queueEmail(env,'certificate',app,v,e);certificateQueued=true;const p=processEmailOutbox(env).catch(()=>null);if(ctx?.waitUntil)ctx.waitUntil(p);else await p;}
+ }
+ return {saved:true,attendance,absenceCount:volunteer.absence_count||0,banEventsRemaining:volunteer.ban_events_remaining||0,status:volunteer.status,penaltyLabel:penaltyLabel(volunteer),bannedEvents:volunteer.bannedEvents||[],certificateQueued,emailConfigured:!!env.BREVO_API_KEY};
+}
+async function adminResetPenalty(request,env){
+ await requireAdmin(request,env); const b=await body(request); const id=Number(b.id);
+ const v=await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(id).first();
+ if(!v) throw httpError('المتطوع مش موجود.',404);
+ await env.DB.prepare('UPDATE applications SET penalty_applied=0 WHERE volunteer_id=?').bind(id).run();
+ await env.DB.prepare(`UPDATE volunteers SET absence_count=0,ban_events_remaining=0,ban_after_date=NULL,ban_after_event_id=NULL,suspended_reason=NULL,status=CASE WHEN status='suspended' THEN 'approved' ELSE status END,updated_at=datetime('now') WHERE id=?`).bind(id).run();
+ return {saved:true};
 }
 async function adminResetPassword(request,env){
  await requireAdmin(request,env); const b=await body(request);
@@ -503,7 +805,7 @@ async function adminFeedback(request,env){
 }
 async function adminExport(request,env){
  await requireAdmin(request,env);
- const volunteers=(await env.DB.prepare(`SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,rating,admin_note,created_at,(SELECT COUNT(*) FROM applications a WHERE a.volunteer_id=volunteers.id AND a.status='approved') participation_count FROM volunteers ORDER BY id`).all()).results;
+ const volunteers=(await env.DB.prepare(`SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,rating,admin_note,absence_count,ban_events_remaining,ban_after_date,ban_after_event_id,suspended_reason,created_at,(SELECT COUNT(*) FROM applications a WHERE a.volunteer_id=volunteers.id AND a.status='approved' AND COALESCE(a.attendance,'')<>'absent') participation_count FROM volunteers ORDER BY id`).all()).results;
  return {exportedAt:new Date().toISOString(),volunteers,events:await eventRows(env),
  announcements:(await env.DB.prepare('SELECT * FROM announcements').all()).results,
  polls:(await env.DB.prepare('SELECT * FROM polls').all()).results,note:'بدون باسوردات أو هاشات أو صور مستندات'};
