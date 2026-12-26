@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { sliderDeparture, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
 import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, askAi, processEmailOutbox, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
@@ -367,6 +367,7 @@ function SectionHeading({
 function HeroSlider() {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (paused) return;
@@ -376,12 +377,48 @@ function HeroSlider() {
       5000,
     );
     return () => window.clearInterval(t);
-  }, [paused]);
+  }, [paused, index]);
+
+  // Manual swipe on the whole hero (the text layer sits above the slider,
+  // so listen on the parent section). Horizontal-dominant swipes only,
+  // so vertical page scrolling is never hijacked.
+  useEffect(() => {
+    const section = rootRef.current?.closest("section");
+    if (!section) return;
+    let startX = 0;
+    let startY = 0;
+    const onStart = (e: TouchEvent) => {
+      const t = e.changedTouches[0];
+      if (!t) return;
+      startX = t.clientX;
+      startY = t.clientY;
+    };
+    const onEnd = (e: TouchEvent) => {
+      const t = e.changedTouches[0];
+      if (!t) return;
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+      if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      // Swipe left → next slide, swipe right → previous slide.
+      setIndex((i) =>
+        dx < 0
+          ? (i + 1) % SLIDES.length
+          : (i - 1 + SLIDES.length) % SLIDES.length,
+      );
+    };
+    section.addEventListener("touchstart", onStart, { passive: true });
+    section.addEventListener("touchend", onEnd, { passive: true });
+    return () => {
+      section.removeEventListener("touchstart", onStart);
+      section.removeEventListener("touchend", onEnd);
+    };
+  }, []);
 
   const slide = SLIDES[index] ?? SLIDES[0]!;
 
   return (
     <div
+      ref={rootRef}
       className="absolute inset-0"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -406,7 +443,9 @@ function HeroSlider() {
         className="absolute inset-0 bg-gradient-to-l from-[#012a55]/96 via-[#013a75]/88 to-[#013a75]/55"
         aria-hidden
       />
-      <div className="absolute bottom-4 left-4 z-10 flex items-center gap-2 sm:left-6">
+      {/* Small visuals, full 44px touch targets: the buttons are transparent
+          and only the tiny dot / circle inside is painted. */}
+      <div className="absolute bottom-0.5 right-1 z-10 flex items-center sm:bottom-2 sm:left-4 sm:right-auto">
         {SLIDES.map((s, i) => (
           <button
             key={s.caption}
@@ -414,12 +453,14 @@ function HeroSlider() {
             aria-label={`صورة ${i + 1}: ${s.caption}`}
             aria-current={i === index}
             onClick={() => setIndex(i)}
-            className="flex h-12 min-w-11 shrink-0 items-center justify-center rounded-full px-2"
+            className="flex h-11 w-7 shrink-0 items-center justify-center rounded-full sm:w-9"
           >
-            <span className={`block h-3.5 rounded-full transition-all ${i === index ? "w-10 bg-white" : "w-3.5 bg-white/60 hover:bg-white/85"}`} />
+            <span className={`block h-1.5 rounded-full transition-all ${i === index ? "w-5 bg-white" : "w-1.5 bg-white/55 hover:bg-white/85"}`} />
           </button>
         ))}
-        <button type="button" aria-pressed={paused} aria-label={paused ? "تشغيل صور الهيرو" : "إيقاف صور الهيرو"} onClick={() => setPaused(v => !v)} className="flex h-12 min-w-11 items-center justify-center rounded-full bg-black/40 px-3 text-sm font-bold text-white backdrop-blur">{paused ? "▶" : "⏸"}</button>
+        <button type="button" aria-pressed={paused} aria-label={paused ? "تشغيل صور الهيرو" : "إيقاف صور الهيرو"} onClick={() => setPaused(v => !v)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-black/35 text-[10px] font-bold text-white backdrop-blur">{paused ? "▶" : "⏸"}</span>
+        </button>
       </div>
       <p className="absolute bottom-4 right-4 z-10 hidden rounded-full bg-black/35 px-3.5 py-1 text-sm font-semibold text-white backdrop-blur sm:block">
         {slide.caption} — من قوافلنا
@@ -574,7 +615,7 @@ function PublicSite() {
       {/* الهيرو: سلايدر صور القوافل */}
       <section id="home" className="relative scroll-mt-20 overflow-hidden bg-[#012a55] text-white">
         <HeroSlider />
-        <div className="relative z-[5] mx-auto flex min-h-[400px] w-full max-w-6xl flex-col justify-center px-4 py-10 sm:min-h-[440px]">
+        <div className="relative z-[5] mx-auto flex min-h-[400px] w-full max-w-6xl flex-col justify-center px-4 pb-14 pt-10 sm:min-h-[440px] sm:pb-12">
           <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/30 bg-white/12 px-3.5 py-1 text-sm font-semibold text-white backdrop-blur">
             <Icon d={ICONS.heart} />
             قوافل طبية رسالة فيصل
