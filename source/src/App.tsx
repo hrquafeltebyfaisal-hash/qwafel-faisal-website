@@ -1397,7 +1397,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const [tab,setTab]=useState("volunteers"); const [error,setError]=useState(""); const [msg,setMsg]=useState(""); const [busy,setBusy]=useState(false);
  const [volunteers,setVolunteers]=useState<AdminVolunteer[]>([]); const [status,setStatus]=useState(""); const [q,setQ]=useState(""); const [committee,setCommittee]=useState(""); const [committeeCounts,setCommitteeCounts]=useState<Record<string,number>>({}); const [admin,setAdmin]=useState<any>(()=>{try{return JSON.parse(localStorage.getItem("qwafel-admin-profile")||"null")}catch{return null}}); const [cadre,setCadre]=useState<any[]>([]); const [editCadre,setEditCadre]=useState<any>(null);
  const [content,setContent]=useState<any>({events:[],announcements:[],polls:[]}); const [feedback,setFeedback]=useState<any[]>([]);
- const [apps,setApps]=useState<Record<number,any[]>>({}); const [editEvent,setEditEvent]=useState<any>(null);
+ const [apps,setApps]=useState<Record<number,any[]>>({}); const [editEvent,setEditEvent]=useState<any>(null); const [selectedVolunteerId,setSelectedVolunteerId]=useState<number|null>(null);
  async function load(t=token){if(!t)return;setBusy(true);try{
    const me=await fetchAdminMe(t); setAdmin(me.admin); localStorage.setItem('qwafel-admin-profile',JSON.stringify(me.admin));
    const [v,c,f]=await Promise.all([fetchAdminVolunteers(t,status,q,committee),fetchAdminContent(t),fetchFeedback(t)]);
@@ -1425,28 +1425,32 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <button key={k} onClick={()=>setTab(k)} className={`${tab===k?btnPrimary:btnGhost} shrink-0 whitespace-nowrap`}>{t}</button>))}
   </div>
   <div className="mt-5 grid gap-3">
-  {tab==="volunteers"&&<>
+  {tab==="volunteers"&&(()=>{const selected=volunteers.find((v:any)=>v.id===selectedVolunteerId); return selected?<>
+   <button className={btnGhost} onClick={()=>setSelectedVolunteerId(null)}>← رجوع لقائمة المتطوعين</button>
+   <article className="rounded-2xl border border-[var(--border)] p-5">
+    <div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">{selected.name}</h3>
+    <p className="mt-1 text-sm text-[var(--dim)]">{selected.committee} · <span dir="ltr">{selected.phone}</span></p></div>
+    <span className="text-sm font-bold">{selected.status==="approved"?"مقبول":selected.status==="rejected"?"مرفوض":"قيد المراجعة"}</span></div>
+    <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">{[["الإيميل",selected.email],["تاريخ الميلاد",selected.birth_date],["الجنسية",selected.nationality],["المحافظة",selected.governorate],["العنوان",selected.address],["الكلية والفرقة",selected.college],["التيشيرت",selected.tshirt],["الإتاحة",selected.availability],["الخبرة",selected.experience],["عايز يتعلم",selected.wants_to_learn],["الأهداف",selected.goals],["عرف عننا منين",selected.heard_from],["مشكلة صحية",selected.has_health_issue?"أيوه":"لا"],["تفاصيل الصحة",selected.health_issue_details],["مشكلة سفر",selected.travel_issue],["تفاصيل السفر",selected.travel_issue_details],["قريب الطوارئ",selected.emergency_name],["صلة القرابة",selected.emergency_relation],["رقم الطوارئ",selected.emergency_phone],["تاريخ التسجيل",selected.created_at]].filter(([,x]:any)=>x).map(([k,x]:any)=><p key={k} className="rounded-xl bg-[var(--surface-alt)] p-3"><strong>{k}:</strong> {String(x)}</p>)}</div>
+    <div className="mt-4 flex flex-wrap gap-2">
+     <button className={btnPrimary} onClick={()=>void act(()=>setVolunteerStatus(token,selected.id,"approved"),"اتعتمد.")}>اعتماد</button>
+     <button className={btnGhost} onClick={()=>void act(()=>setVolunteerStatus(token,selected.id,"rejected"),"اترفض.")}>رفض</button>
+     <button className={btnGhost} onClick={()=>void act(()=>setVolunteerStatus(token,selected.id,"pending"),"رجع قيد المراجعة.")}>قيد المراجعة</button>
+     <button className={btnGhost} onClick={()=>{const p=prompt("باسورد مؤقت جديد للمتطوع (6 على الأقل)");if(p)void act(()=>resetVolunteerPassword(token,selected.id,p),"اتعمل باسورد مؤقت.");}}>باسورد مؤقت</button>
+    </div>
+   </article>
+  </>:<>
    <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
     <input className={inputCls} placeholder="دور بالاسم أو الرقم أو اللجنة" value={q} onChange={e=>setQ(e.target.value)}/>
     <select className={inputCls} value={status} onChange={e=>setStatus(e.target.value)}><option value="">كل الحالات</option><option value="pending">قيد المراجعة</option><option value="approved">مقبول</option><option value="rejected">مرفوض</option></select>
     <select className={inputCls} value={committee} onChange={e=>setCommittee(e.target.value)}><option value="">كل اللجان</option>{COMMITTEES.map(c=><option key={c} value={c}>{c} ({committeeCounts[c]||0})</option>)}</select>
     <button className={btnPrimary} disabled={busy} onClick={()=>void load()}>بحث</button></div>
    <div className="flex gap-2 overflow-x-auto pb-1"><button className={!committee?btnPrimary:btnGhost} onClick={()=>setCommittee("")}>كل اللجان</button>{COMMITTEES.filter(c=>c!=="أخرى").map(c=><button key={c} className={`${committee===c?btnPrimary:btnGhost} shrink-0 whitespace-nowrap`} onClick={()=>setCommittee(c)}>{c} ({committeeCounts[c]||0})</button>)}</div>
-   {volunteers.map((v:any)=><article key={v.id} className="rounded-2xl border border-[var(--border)] p-4">
-    <div className="flex flex-wrap justify-between gap-2"><strong>{v.name}</strong><span className="text-sm font-bold">{v.status==="approved"?"مقبول":v.status==="rejected"?"مرفوض":"قيد المراجعة"}</span></div>
-    <p className="mt-1 text-sm text-[var(--dim)]">{v.committee} · <span dir="ltr">{v.phone}</span> · {v.email}</p>
-    <p className="text-sm text-[var(--dim)]">{[v.college,v.governorate,v.address,v.birth_date].filter(Boolean).join(" · ")}</p>
-    <p className="text-sm text-[var(--dim)]">{[v.availability&&`متاح: ${v.availability}`,v.experience,v.goals,v.wants_to_learn].filter(Boolean).join(" · ")}</p>
-    {(v.has_health_issue||v.travel_issue!=="none")&&<p className="text-sm font-semibold text-amber-800">{[v.health_issue_details,v.travel_issue_details].filter(Boolean).join(" · ")}</p>}
-    <p className="text-sm text-[var(--dim)]">طوارئ: {v.emergency_name} <span dir="ltr">{v.emergency_phone}</span></p>
-    <details className="mt-3 rounded-xl bg-[var(--surface-alt)] p-3"><summary className="cursor-pointer font-bold">كل بيانات المتطوع</summary><div className="mt-2 grid gap-1 text-sm sm:grid-cols-2">{[["تاريخ الميلاد",v.birth_date],["الجنسية",v.nationality],["المحافظة",v.governorate],["العنوان",v.address],["الكلية والفرقة",v.college],["التيشيرت",v.tshirt],["الإتاحة",v.availability],["الخبرة",v.experience],["عايز يتعلم",v.wants_to_learn],["الأهداف",v.goals],["عرف عننا منين",v.heard_from],["مشكلة صحية",v.has_health_issue?"أيوه":"لا"],["تفاصيل الصحة",v.health_issue_details],["مشكلة سفر",v.travel_issue],["تفاصيل السفر",v.travel_issue_details],["قريب الطوارئ",v.emergency_name],["صلة القرابة",v.emergency_relation],["رقم الطوارئ",v.emergency_phone],["تاريخ التسجيل",v.created_at]].filter(([,x]:any)=>x).map(([k,x]:any)=><p key={k}><strong>{k}:</strong> {String(x)}</p>)}</div></details>
-    <div className="mt-3 flex flex-wrap gap-2">
-     <button className={btnPrimary} onClick={()=>void act(()=>setVolunteerStatus(token,v.id,"approved"),"اتعتمد.")}>اعتماد</button>
-     <button className={btnGhost} onClick={()=>void act(()=>setVolunteerStatus(token,v.id,"rejected"),"اترفض.")}>رفض</button>
-     <button className={btnGhost} onClick={()=>void act(()=>setVolunteerStatus(token,v.id,"pending"),"رجع قيد المراجعة.")}>قيد المراجعة</button>
-     <button className={btnGhost} onClick={()=>{const p=prompt("باسورد مؤقت جديد للمتطوع (6 على الأقل)");if(p)void act(()=>resetVolunteerPassword(token,v.id,p),"اتعمل باسورد مؤقت.");}}>باسورد مؤقت</button>
-    </div></article>)}
-  </>}
+   {volunteers.map((v:any)=><button key={v.id} type="button" onClick={()=>setSelectedVolunteerId(v.id)} className="w-full rounded-2xl border border-[var(--border)] p-4 text-right transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
+    <strong className="block">{v.name}</strong>
+    <span className="mt-1 block text-sm text-[var(--dim)]">{v.committee} · <span dir="ltr">{v.phone}</span></span>
+   </button>)}
+  </>;})()}
   {tab==="events"&&<>
    <form key={editEvent?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const d:any=Object.fromEntries(fd.entries());void act(()=>adminSaveEvent(token,{...d,id:editEvent?.id,capacity:d.capacity?Number(d.capacity):null}),"اتحفظت الفعالية.");setEditEvent(null);e.currentTarget.reset();}}>
     <strong className="sm:col-span-2">{editEvent?"تعديل فعالية":"فعالية أو قافلة جديدة"}</strong>
