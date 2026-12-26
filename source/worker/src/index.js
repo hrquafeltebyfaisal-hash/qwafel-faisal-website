@@ -6,6 +6,7 @@ export default {
     const origin = request.headers.get('Origin') || '';
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors(env, origin) });
     try {
+      await ensureSchema(env);
       const url = new URL(request.url);
       const route = `${request.method} ${url.pathname}`;
       let data;
@@ -17,6 +18,28 @@ export default {
       else if (route === 'POST /api/admin/login') data = await login(request, env, 'admin');
       else if (route === 'GET /api/admin/volunteers') data = await adminVolunteers(request, env, url);
       else if (route === 'PATCH /api/admin/volunteers/status') data = await adminSetStatus(request, env);
+
+      else if (route === 'GET /api/public/home') data = await publicHome(env);
+      else if (route === 'GET /api/home') data = await volunteerHome(request, env);
+      else if (route === 'POST /api/events/apply') data = await applyEvent(request, env);
+      else if (route === 'POST /api/events/cancel') data = await cancelEvent(request, env);
+      else if (route === 'POST /api/polls/vote') data = await votePoll(request, env);
+      else if (route === 'POST /api/announcements/read') data = await readAnnouncement(request, env);
+      else if (route === 'POST /api/feedback') data = await sendFeedback(request, env);
+      else if (route === 'GET /api/admin/content') data = await adminContent(request, env);
+      else if (route === 'POST /api/admin/events') data = await adminSaveEvent(request, env);
+      else if (route === 'PATCH /api/admin/events') data = await adminSaveEvent(request, env);
+      else if (route === 'DELETE /api/admin/events') data = await adminDelete(request, env, 'events');
+      else if (route === 'POST /api/admin/announcements') data = await adminSaveAnnouncement(request, env);
+      else if (route === 'DELETE /api/admin/announcements') data = await adminDelete(request, env, 'announcements');
+      else if (route === 'POST /api/admin/polls') data = await adminCreatePoll(request, env);
+      else if (route === 'PATCH /api/admin/polls/status') data = await adminPollStatus(request, env);
+      else if (route === 'DELETE /api/admin/polls') data = await adminDelete(request, env, 'polls');
+      else if (route === 'GET /api/admin/applications') data = await adminApplications(request, env, url);
+      else if (route === 'PATCH /api/admin/applications/status') data = await adminApplicationStatus(request, env);
+      else if (route === 'POST /api/admin/volunteers/reset-password') data = await adminResetPassword(request, env);
+      else if (route === 'GET /api/admin/feedback') data = await adminFeedback(request, env);
+      else if (route === 'GET /api/admin/export') data = await adminExport(request, env);
       else if (route === 'POST /api/logout') data = await logout(request, env);
       else return json(env, origin, { ok: false, error: 'غير موجود.' }, 404);
       return json(env, origin, { ok: true, data });
@@ -31,7 +54,7 @@ function cors(env, origin) {
   const allow = allowed.includes(origin) || origin.startsWith('http://localhost:') ? origin : allowed[0] || '';
   return {
     'Access-Control-Allow-Origin': allow,
-    'Access-Control-Allow-Methods': 'GET,POST,PATCH,OPTIONS',
+    'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type,Authorization',
     'Vary': 'Origin'
   };
@@ -66,9 +89,9 @@ async function register(request, env) {
   const hash = await hashPassword(password);
   try {
     const result = await env.DB.prepare(`INSERT INTO volunteers
-      (name,birth_date,phone,email,password_hash,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(name, clean(b.birthDate,20), phone, email, hash, clean(b.nationality,80)||'مصرية', clean(b.governorate,80), clean(b.address), clean(b.college,160), committee, clean(b.experience,500), clean(b.tshirt,20), clean(b.wantsToLearn,500), clean(b.heardFrom), clean(b.emergencyName,120), clean(b.emergencyRelation,80), emergencyPhone).run();
+      (name,birth_date,phone,email,password_hash,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(name, clean(b.birthDate,20), phone, email, hash, clean(b.nationality,80)||'مصرية', clean(b.governorate,80), clean(b.address), clean(b.college,160), committee, clean(b.experience,500), clean(b.tshirt,20), clean(b.wantsToLearn,500), clean(b.heardFrom), clean(b.emergencyName,120), clean(b.emergencyRelation,80), emergencyPhone, clean(b.availability,300), b.hasHealthIssue?1:0, clean(b.healthIssueDetails,500), clean(b.travelIssue,30)||'none', clean(b.travelIssueDetails,500), clean(b.goals,1000)).run();
     const row = await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(result.meta.last_row_id).first();
     return { profile: profile(row) };
   } catch (e) {
@@ -121,7 +144,7 @@ async function adminVolunteers(request, env, url) {
   await requireSession(request, env, 'admin');
   const status = url.searchParams.get('status') || '';
   const q = `%${clean(url.searchParams.get('q'), 80)}%`;
-  let sql = `SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,status,created_at
+  let sql = `SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,created_at
              FROM volunteers WHERE (name LIKE ? OR phone LIKE ? OR email LIKE ? OR committee LIKE ?)`;
   const binds = [q,q,q,q];
   if (['pending','approved','rejected'].includes(status)) { sql += ' AND status=?'; binds.push(status); }
@@ -211,4 +234,157 @@ function timingSafeEqual(a,b) {
   let diff = 0;
   for (let i=0;i<a.length;i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
+}
+
+let schemaReady=false;
+async function ensureSchema(env){
+ if(schemaReady) return;
+ const stmts=[
+ `CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,kind TEXT NOT NULL,date TEXT NOT NULL,time TEXT,location TEXT,description TEXT,capacity INTEGER,created_at TEXT NOT NULL DEFAULT(datetime('now')))`,
+ `CREATE TABLE IF NOT EXISTS applications(id INTEGER PRIMARY KEY AUTOINCREMENT,event_id INTEGER NOT NULL,volunteer_id INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT(datetime('now')),UNIQUE(event_id,volunteer_id))`,
+ `CREATE TABLE IF NOT EXISTS announcements(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,body TEXT NOT NULL,audience TEXT NOT NULL DEFAULT 'all',created_at TEXT NOT NULL DEFAULT(datetime('now')))`,
+ `CREATE TABLE IF NOT EXISTS announcement_reads(announcement_id INTEGER NOT NULL,volunteer_id INTEGER NOT NULL,PRIMARY KEY(announcement_id,volunteer_id))`,
+ `CREATE TABLE IF NOT EXISTS polls(id INTEGER PRIMARY KEY AUTOINCREMENT,question TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL DEFAULT(datetime('now')))`,
+ `CREATE TABLE IF NOT EXISTS poll_options(id INTEGER PRIMARY KEY AUTOINCREMENT,poll_id INTEGER NOT NULL,label TEXT NOT NULL)`,
+ `CREATE TABLE IF NOT EXISTS poll_votes(poll_id INTEGER NOT NULL,option_id INTEGER NOT NULL,volunteer_id INTEGER NOT NULL,PRIMARY KEY(poll_id,volunteer_id))`,
+ `CREATE TABLE IF NOT EXISTS feedback(id INTEGER PRIMARY KEY AUTOINCREMENT,volunteer_id INTEGER NOT NULL,kind TEXT NOT NULL DEFAULT 'suggestion',message TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT(datetime('now')))`
+ ];
+ for(const q of stmts) await env.DB.prepare(q).run();
+ const cols=(await env.DB.prepare(`PRAGMA table_info(volunteers)`).all()).results.map(r=>r.name);
+ for(const [n,t] of [['availability','TEXT'],['has_health_issue','INTEGER DEFAULT 0'],['health_issue_details','TEXT'],['travel_issue','TEXT'],['travel_issue_details','TEXT'],['goals','TEXT']])
+   if(!cols.includes(n)) await env.DB.prepare(`ALTER TABLE volunteers ADD COLUMN ${n} ${t}`).run();
+ schemaReady=true;
+}
+async function eventRows(env, volunteerId=null){
+ const {results}=await env.DB.prepare(`SELECT e.*,
+  (SELECT COUNT(*) FROM applications a WHERE a.event_id=e.id AND a.status='pending') pendingCount,
+  (SELECT COUNT(*) FROM applications a WHERE a.event_id=e.id AND a.status='approved') approvedCount,
+  (SELECT status FROM applications a WHERE a.event_id=e.id AND a.volunteer_id=?) myStatus
+  FROM events e ORDER BY e.date ASC,e.id DESC`).bind(volunteerId||0).all();
+ return results;
+}
+async function publicHome(env){
+ const c=await env.DB.prepare(`SELECT COUNT(*) c,COUNT(DISTINCT committee) committees FROM volunteers WHERE status='approved'`).first();
+ const today=new Date().toISOString().slice(0,10);
+ return {volunteerCount:c.c,committeeCount:c.committees,upcomingEvents:(await eventRows(env)).filter(e=>e.date>=today)};
+}
+async function volunteerHome(request,env){
+ const s=await requireSession(request,env,'volunteer');
+ const v=await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(s.subject_id).first();
+ const ann=(await env.DB.prepare(`SELECT a.*,EXISTS(SELECT 1 FROM announcement_reads r WHERE r.announcement_id=a.id AND r.volunteer_id=?) isRead FROM announcements a WHERE a.audience='all' OR a.audience=? ORDER BY a.id DESC`).bind(v.id,v.committee).all()).results;
+ const polls=(await env.DB.prepare(`SELECT * FROM polls ORDER BY id DESC`).all()).results;
+ for(const p of polls){
+   p.options=(await env.DB.prepare(`SELECT o.id,o.label,(SELECT COUNT(*) FROM poll_votes v WHERE v.option_id=o.id) votes FROM poll_options o WHERE o.poll_id=? ORDER BY o.id`).bind(p.id).all()).results;
+   const mine=await env.DB.prepare('SELECT option_id FROM poll_votes WHERE poll_id=? AND volunteer_id=?').bind(p.id,v.id).first();
+   p.myOptionId=mine?.option_id||null;
+ }
+ return {profile:profile(v),events:await eventRows(env,v.id),announcements:ann,unreadCount:ann.filter(a=>!a.isRead).length,polls};
+}
+async function approvedVolunteer(request,env){
+ const s=await requireSession(request,env,'volunteer');
+ const v=await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(s.subject_id).first();
+ if(!v) throw httpError('الجلسة انتهت.',401);
+ return v;
+}
+async function applyEvent(request,env){
+ const v=await approvedVolunteer(request,env); const b=await body(request);
+ if(v.status!=='approved') throw httpError('لازم حسابك يتعتمد الأول قبل التقديم.');
+ const e=await env.DB.prepare('SELECT * FROM events WHERE id=?').bind(Number(b.eventId)).first();
+ if(!e) throw httpError('الفعالية مش موجودة.',404);
+ await env.DB.prepare(`INSERT OR IGNORE INTO applications(event_id,volunteer_id) VALUES(?,?)`).bind(e.id,v.id).run();
+ const a=await env.DB.prepare('SELECT status FROM applications WHERE event_id=? AND volunteer_id=?').bind(e.id,v.id).first();
+ return {status:a.status};
+}
+async function cancelEvent(request,env){
+ const v=await approvedVolunteer(request,env); const b=await body(request);
+ await env.DB.prepare('DELETE FROM applications WHERE event_id=? AND volunteer_id=?').bind(Number(b.eventId),v.id).run();
+ return {cancelled:true};
+}
+async function votePoll(request,env){
+ const v=await approvedVolunteer(request,env); const b=await body(request);
+ const p=await env.DB.prepare(`SELECT * FROM polls WHERE id=? AND status='open'`).bind(Number(b.pollId)).first();
+ const o=await env.DB.prepare('SELECT * FROM poll_options WHERE id=? AND poll_id=?').bind(Number(b.optionId),Number(b.pollId)).first();
+ if(!p||!o) throw httpError('الاستطلاع مش متاح.');
+ await env.DB.prepare(`INSERT INTO poll_votes(poll_id,option_id,volunteer_id) VALUES(?,?,?) ON CONFLICT(poll_id,volunteer_id) DO UPDATE SET option_id=excluded.option_id`).bind(p.id,o.id,v.id).run();
+ return {voted:true};
+}
+async function readAnnouncement(request,env){
+ const v=await approvedVolunteer(request,env); const b=await body(request);
+ await env.DB.prepare('INSERT OR IGNORE INTO announcement_reads VALUES(?,?)').bind(Number(b.announcementId),v.id).run();
+ return {read:true};
+}
+async function sendFeedback(request,env){
+ const v=await approvedVolunteer(request,env); const b=await body(request);
+ const msg=clean(b.message,2000); if(msg.length<3) throw httpError('اكتب اقتراحك أو شكواك.');
+ await env.DB.prepare('INSERT INTO feedback(volunteer_id,kind,message) VALUES(?,?,?)').bind(v.id,clean(b.kind,30)||'suggestion',msg).run();
+ return {sent:true};
+}
+async function adminContent(request,env){
+ await requireSession(request,env,'admin');
+ const announcements=(await env.DB.prepare('SELECT * FROM announcements ORDER BY id DESC').all()).results;
+ const polls=(await env.DB.prepare('SELECT * FROM polls ORDER BY id DESC').all()).results;
+ for(const p of polls) p.options=(await env.DB.prepare(`SELECT o.id,o.label,(SELECT COUNT(*) FROM poll_votes v WHERE v.option_id=o.id) votes FROM poll_options o WHERE o.poll_id=?`).bind(p.id).all()).results;
+ return {events:await eventRows(env),announcements,polls};
+}
+async function adminSaveEvent(request,env){
+ await requireSession(request,env,'admin'); const b=await body(request);
+ const title=clean(b.title,160),kind=clean(b.kind,30),date=clean(b.date,10);
+ if(title.length<2||!['convoy','training','activity','meeting','interview'].includes(kind)||!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw httpError('بيانات الفعالية ناقصة.');
+ const vals=[title,kind,date,clean(b.time,40)||null,clean(b.location,200)||null,clean(b.description,2000)||null,b.capacity?Number(b.capacity):null];
+ if(b.id) await env.DB.prepare('UPDATE events SET title=?,kind=?,date=?,time=?,location=?,description=?,capacity=? WHERE id=?').bind(...vals,Number(b.id)).run();
+ else await env.DB.prepare('INSERT INTO events(title,kind,date,time,location,description,capacity) VALUES(?,?,?,?,?,?,?)').bind(...vals).run();
+ return {saved:true};
+}
+async function adminSaveAnnouncement(request,env){
+ await requireSession(request,env,'admin'); const b=await body(request);
+ if(clean(b.title,160).length<2||clean(b.body,3000).length<2) throw httpError('اكتب عنوان ونص الإعلان.');
+ await env.DB.prepare('INSERT INTO announcements(title,body,audience) VALUES(?,?,?)').bind(clean(b.title,160),clean(b.body,3000),clean(b.audience,80)||'all').run();
+ return {saved:true};
+}
+async function adminCreatePoll(request,env){
+ await requireSession(request,env,'admin'); const b=await body(request);
+ const options=(Array.isArray(b.options)?b.options:[]).map(x=>clean(x,160)).filter(Boolean).slice(0,6);
+ if(clean(b.question,300).length<3||options.length<2) throw httpError('اكتب سؤال واختيارين على الأقل.');
+ const r=await env.DB.prepare('INSERT INTO polls(question) VALUES(?)').bind(clean(b.question,300)).run();
+ for(const o of options) await env.DB.prepare('INSERT INTO poll_options(poll_id,label) VALUES(?,?)').bind(r.meta.last_row_id,o).run();
+ return {saved:true};
+}
+async function adminPollStatus(request,env){
+ await requireSession(request,env,'admin'); const b=await body(request);
+ await env.DB.prepare('UPDATE polls SET status=? WHERE id=?').bind(b.status==='closed'?'closed':'open',Number(b.id)).run(); return {saved:true};
+}
+async function adminDelete(request,env,table){
+ await requireSession(request,env,'admin'); const b=await body(request); const id=Number(b.id);
+ if(table==='events') await env.DB.prepare('DELETE FROM applications WHERE event_id=?').bind(id).run();
+ if(table==='polls'){await env.DB.prepare('DELETE FROM poll_votes WHERE poll_id=?').bind(id).run();await env.DB.prepare('DELETE FROM poll_options WHERE poll_id=?').bind(id).run();}
+ if(table==='announcements') await env.DB.prepare('DELETE FROM announcement_reads WHERE announcement_id=?').bind(id).run();
+ await env.DB.prepare(`DELETE FROM ${table} WHERE id=?`).bind(id).run(); return {deleted:true};
+}
+async function adminApplications(request,env,url){
+ await requireSession(request,env,'admin');
+ const rows=(await env.DB.prepare(`SELECT a.id,a.status,a.created_at,v.name,v.phone,v.email,v.committee FROM applications a JOIN volunteers v ON v.id=a.volunteer_id WHERE a.event_id=? ORDER BY a.id DESC`).bind(Number(url.searchParams.get('eventId'))).all()).results;
+ return {applications:rows};
+}
+async function adminApplicationStatus(request,env){
+ await requireSession(request,env,'admin'); const b=await body(request);
+ if(!['pending','approved','rejected'].includes(b.status)) throw httpError('حالة غير صحيحة.');
+ await env.DB.prepare('UPDATE applications SET status=? WHERE id=?').bind(b.status,Number(b.id)).run(); return {saved:true};
+}
+async function adminResetPassword(request,env){
+ await requireSession(request,env,'admin'); const b=await body(request);
+ if(String(b.password||'').length<6) throw httpError('الباسورد المؤقت 6 على الأقل.');
+ await env.DB.prepare('UPDATE volunteers SET password_hash=? WHERE id=?').bind(await hashPassword(String(b.password)),Number(b.id)).run();
+ await env.DB.prepare(`DELETE FROM sessions WHERE subject_type='volunteer' AND subject_id=?`).bind(Number(b.id)).run();
+ return {saved:true};
+}
+async function adminFeedback(request,env){
+ await requireSession(request,env,'admin');
+ return {feedback:(await env.DB.prepare(`SELECT f.*,v.name,v.phone,v.committee FROM feedback f JOIN volunteers v ON v.id=f.volunteer_id ORDER BY f.id DESC LIMIT 500`).all()).results};
+}
+async function adminExport(request,env){
+ await requireSession(request,env,'admin');
+ const volunteers=(await env.DB.prepare(`SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,created_at FROM volunteers ORDER BY id`).all()).results;
+ return {exportedAt:new Date().toISOString(),volunteers,events:await eventRows(env),
+ announcements:(await env.DB.prepare('SELECT * FROM announcements').all()).results,
+ polls:(await env.DB.prepare('SELECT * FROM polls').all()).results,note:'بدون باسوردات أو هاشات أو صور مستندات'};
 }
