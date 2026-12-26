@@ -16,10 +16,15 @@ export type AdminProfile={id:number;name:string;email:string;role:'board'|'proje
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!API_BASE_URL) throw new Error("ربط قاعدة البيانات لسه ما اتفعّلش. الإدارة بتجهزه دلوقتي.");
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...(init.headers || {}) },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...(init.headers || {}) },
+    });
+  } catch {
+    throw new Error("الاتصال بالسيرفر وقع. اتأكد من النت وجرّب تاني.");
+  }
   const json = await res.json().catch(() => null);
   if (!res.ok || !json?.ok) throw new Error(json?.error || "حصلت مشكلة، جرّب تاني.");
   return json.data as T;

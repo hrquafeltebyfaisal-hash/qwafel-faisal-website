@@ -4,7 +4,7 @@ compatibility_date = "2026-12-26"
 workers_dev = true
 
 [vars]
-ALLOWED_ORIGINS = "https://hrquafeltebyfaisal-hash.github.io"
+ALLOWED_ORIGINS = "https://qwafeltebyfaisal.dpdns.org,https://hrquafeltebyfaisal-hash.github.io"
 EMAIL_FROM = "hr.quafeltebyfaisal@gmail.com"
 EMAIL_FROM_NAME = "قوافل طبية رسالة فيصل"
 

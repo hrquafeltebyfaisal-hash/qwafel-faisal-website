@@ -81,7 +81,8 @@ export default {
 };
 
 function cors(env, origin) {
-  const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+  const defaults = ['https://qwafeltebyfaisal.dpdns.org', 'https://hrquafeltebyfaisal-hash.github.io'];
+  const allowed = [...new Set([...defaults, ...(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean)])];
   const allow = allowed.includes(origin) || origin.startsWith('http://localhost:') ? origin : allowed[0] || '';
   return {
     'Access-Control-Allow-Origin': allow,
