@@ -489,6 +489,7 @@ function HeroSlider() {
 
 function PublicSite() {
   const [eventFilter, setEventFilter] = useState<string>("all");
+  const [selectedEvent,setSelectedEvent]=useState<any>(null);
 
   const [data, setData] = useState<any>(STATIC_PUBLIC_HOME);
   useEffect(()=>{fetchPublicHome().then(setData).catch(()=>{});},[]);
@@ -821,9 +822,10 @@ function PublicSite() {
               </a>
             </div>
           ) : (
+            selectedEvent ? <div className="mt-7"><EventDetails event={selectedEvent} onBack={()=>setSelectedEvent(null)} actions={<a href="#portal" className={btnPrimary}>قدّم من البوابة</a>}/></div> :
             <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {visibleEvents.map((e:any) => (
-                <PublicEventCard key={e.id} event={e} />
+                <PublicEventCard key={e.id} event={e} onOpen={()=>{setSelectedEvent(e);window.scrollTo({top:0,behavior:"smooth"});}} />
               ))}
             </div>
           )}
@@ -1069,10 +1071,72 @@ function PublicSite() {
 
 
 
-function PublicEventCard({ event }: { event: PublicEvent }) {
+const escHtml=(v:unknown)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] as string));
+function eventStatusLabel(st:string){return st==="approved"?"مقبول":st==="rejected"?"مرفوض":"قيد المراجعة";}
+function downloadEventPdf(event:any,applicants?:any[]){
+ const rows=([
+  ["النوع",KIND_LABELS[event.kind]??event.kind],
+  ["التاريخ",formatDateRangeAr(event.date,event.end_date)],
+  ["الوقت",event.time],["المكان",event.location],["الوصف",event.description],
+  ["العدد المطلوب",event.capacity],["المقبولون",event.approvedCount],["قيد المراجعة",event.pendingCount],
+  ["حالة تقديمي",event.myStatus?eventStatusLabel(event.myStatus):""],
+  ["تاريخ الإنشاء",event.created_at],
+ ] as [string,unknown][]).filter(([,v])=>v!==undefined&&v!==null&&v!=="");
+ const apps=applicants?.length?`<h2>المتقدمون (${applicants.length})</h2><table><thead><tr><th>الاسم</th><th>اللجنة</th><th>الموبايل</th><th>الإيميل</th><th>الحالة</th><th>تاريخ التقديم</th></tr></thead><tbody>${applicants.map(a=>`<tr><td>${escHtml(a.name)}</td><td>${escHtml(a.committee)}</td><td dir="ltr">${escHtml(a.phone)}</td><td dir="ltr">${escHtml(a.email)}</td><td>${escHtml(eventStatusLabel(a.status))}</td><td>${escHtml(a.created_at)}</td></tr>`).join("")}</tbody></table>`:"";
+ const html=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escHtml(event.title)} - قوافل رسالة فيصل</title><style>
+ @page{size:A4;margin:16mm}body{font-family:Arial,Tahoma,sans-serif;color:#17212b;line-height:1.7}header{background:#013a75;color:#fff;padding:22px;border-radius:14px}h1{margin:0;font-size:28px}header p{margin:4px 0 0;opacity:.9}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}.item{background:#eef5fb;border-radius:12px;padding:14px}.item b{display:block;color:#013a75}.wide{grid-column:1/-1}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #ccd6df;padding:8px;text-align:right}th{background:#013a75;color:#fff}footer{margin-top:24px;color:#667;font-size:12px}</style></head><body>
+ <header><h1>${escHtml(event.title)}</h1><p>قوافل طبية رسالة فيصل — جمعية رسالة، فرع فيصل</p></header>
+ <div class="grid">${rows.map(([k,v])=>`<div class="item ${k==="الوصف"?"wide":""}"><b>${escHtml(k)}</b>${escHtml(v)}</div>`).join("")}</div>${apps}
+ <footer>تم إنشاء هذا الملف من موقع قوافل طبية رسالة فيصل.</footer>
+ <script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`;
+ const w=window.open("","_blank");
+ if(!w){alert("المتصفح منع نافذة الـPDF. اسمح بالنوافذ المنبثقة وحاول تاني.");return;}
+ w.document.open();w.document.write(html);w.document.close();
+}
+
+function EventDetails({event,onBack,actions,applicants,applicantActions}:{event:any;onBack:()=>void;actions?:ReactNode;applicants?:any[];applicantActions?:(a:any)=>ReactNode}){
+ const rows=([
+  ["النوع",KIND_LABELS[event.kind]??event.kind],
+  ["التاريخ",formatDateRangeAr(event.date,event.end_date)],
+  ["الوقت",event.time],["المكان",event.location],
+  ["العدد المطلوب",event.capacity],["المقبولون",event.approvedCount],["قيد المراجعة",event.pendingCount],
+  ["حالة تقديمي",event.myStatus?eventStatusLabel(event.myStatus):""],
+  ["تاريخ الإنشاء",event.created_at],
+ ] as [string,unknown][]).filter(([,v])=>v!==undefined&&v!==null&&v!=="");
+ return <section aria-label={`تفاصيل ${event.title}`} className="grid gap-4">
+  <div className="flex flex-wrap gap-2">
+   <button type="button" className={btnGhost} onClick={onBack}>← رجوع للفعاليات</button>
+   <button type="button" className={btnPrimary} onClick={()=>downloadEventPdf(event,applicants)}><Icon d={ICONS.download}/> تنزيل PDF</button>
+  </div>
+  <article className="overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]">
+   <div className="hero-brand p-6 text-white sm:p-8">
+    <span className="rounded-full bg-white/15 px-3 py-1 text-sm font-bold">{KIND_LABELS[event.kind]??event.kind}</span>
+    <h2 className="mt-3 font-[family-name:var(--font-display)] text-3xl font-bold sm:text-4xl">{event.title}</h2>
+    <p className="mt-2 text-white/85">{formatDateRangeAr(event.date,event.end_date)}{event.time?` · ${event.time}`:""}{event.location?` · ${event.location}`:""}</p>
+   </div>
+   <div className="grid gap-3 p-5 sm:grid-cols-2 sm:p-7">
+    {rows.map(([k,v])=><div key={k} className="rounded-2xl bg-[var(--surface-alt)] p-4"><strong className="block text-[var(--accent)]">{k}</strong><span>{String(v)}</span></div>)}
+    {event.description&&<div className="rounded-2xl bg-[var(--surface-alt)] p-4 sm:col-span-2"><strong className="block text-[var(--accent)]">الوصف</strong><p className="whitespace-pre-wrap leading-relaxed">{event.description}</p></div>}
+    {actions&&<div className="flex flex-wrap gap-2 sm:col-span-2">{actions}</div>}
+   </div>
+  </article>
+  {applicants&&<article className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 sm:p-7">
+   <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">المتقدمون ({applicants.length})</h3>
+   {applicants.length===0?<p className="mt-2 text-sm text-[var(--dim)]">مفيش متقدمين لسه.</p>:<div className="mt-4 grid gap-2">
+    {applicants.map((a:any)=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
+     <span><strong>{a.name}</strong> · {a.committee} · <span dir="ltr">{a.phone}</span>{a.email?<> · <span dir="ltr">{a.email}</span></>:""} · {eventStatusLabel(a.status)}{a.created_at?` · ${a.created_at}`:""}</span>
+     {applicantActions&&<span className="flex gap-1">{applicantActions(a)}</span>}
+    </div>)}
+   </div>}
+  </article>}
+ </section>;
+}
+
+
+function PublicEventCard({ event,onOpen }: { event: PublicEvent;onOpen?:()=>void }) {
   const full = event.capacity != null && event.approvedCount >= event.capacity;
   return (
-    <article className="flex flex-col rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 shadow-[0_1px_2px_rgba(1,42,85,0.06)] transition hover:-translate-y-0.5 hover:border-[var(--brand-500)]/50 hover:shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]">
+    <article role="button" tabIndex={0} onClick={onOpen} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onOpen?.();}}} className="flex cursor-pointer flex-col rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 shadow-[0_1px_2px_rgba(1,42,85,0.06)] transition hover:-translate-y-0.5 hover:border-[var(--brand-500)]/50 hover:shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`${chipCls} bg-[var(--brand-50)] text-[var(--brand-700)]`}>
           {KIND_LABELS[event.kind] ?? event.kind}
@@ -1119,8 +1183,10 @@ function PublicEventCard({ event }: { event: PublicEvent }) {
             ? `${arNum(event.approvedCount)} / ${arNum(event.capacity)} مقبولين`
             : `${arNum(event.approvedCount)} مقبولين`}
         </span>
+        <button type="button" onClick={e=>{e.stopPropagation();onOpen?.();}} className={`${btnGhost} !min-h-10 !px-4 !py-1.5 text-sm`}>التفاصيل</button>
         <a
           href="#portal"
+          onClick={e=>e.stopPropagation()}
           className={`${btnPrimary} !min-h-10 !px-4 !py-1.5 text-sm`}
         >
           قدّم من البوابة
@@ -1332,7 +1398,7 @@ function BottomNav({items,tab,onChange}:{items:[string,string,string,(number|str
 function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;notice:string;onLogout:()=>void}){
  const token=localStorage.getItem("qwafel-session-token")||"";
  const [home,setHome]=useState<VolunteerHome|null>(null);
- const [tab,setTab]=useState("home"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||"");
+ const [tab,setTab]=useState("home"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||""); const [selectedEventId,setSelectedEventId]=useState<number|null>(null);
  const load=()=>fetchHome(token).then(setHome).catch(e=>setError(e.message));
  useEffect(()=>{if(token)void load();},[]);
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}};
@@ -1345,7 +1411,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
   {profile.status==="pending"&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">طلبك قيد المراجعة عند الإدارة. أول ما يتعتمد هتقدر تقدم في القوافل والفعاليات.</p>}
   {msg&&<p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
   {error&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
-  <BottomNav tab={tab} onChange={setTab} items={[["home","الرئيسية",ICONS.home],["events","الفعاليات",ICONS.calendar],["announcements","الإعلانات",ICONS.bell,home?.unreadCount||0],["polls","الاستطلاعات",ICONS.chart],["feedback","اقتراح",ICONS.message],["profile","ملفي",ICONS.user]]}/>
+  <BottomNav tab={tab} onChange={k=>{setTab(k);setSelectedEventId(null);}} items={[["home","الرئيسية",ICONS.home],["events","الفعاليات",ICONS.calendar],["announcements","الإعلانات",ICONS.bell,home?.unreadCount||0],["polls","الاستطلاعات",ICONS.chart],["feedback","اقتراح",ICONS.message],["profile","ملفي",ICONS.user]]}/>
   {!home?<Loading/>:<>
   {tab==="home"&&<div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
     {[[home.events.length,"قافلة وفعالية"],[home.announcements.length,"إعلان"],[home.polls.length,"استطلاع"],[home.unreadCount,"إشعار جديد"]].map(([n,t]:any)=>(
@@ -1361,15 +1427,16 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{a.body}</p>
      {!a.isRead&&<button className={`${btnGhost} mt-2`} onClick={()=>void act(()=>readAnnouncement(token,a.id),"اتعلم كمقروء.")}>علّم كمقروء</button>}
     </article>))}
-   {(tab==="home"||tab==="events")&&home.events.map(e=>(
-    <article key={e.id} className="rounded-2xl border border-[var(--border)] p-4">
+   {(tab==="home"||tab==="events")&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span><button className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.")}>إلغاء التقديم</button></>:<button className={btnPrimary} disabled={profile.status!=="approved"} onClick={()=>void act(()=>applyEvent(token,e.id),"تم التقديم، وطلبك قيد المراجعة.")}>قدّم</button>}/>:null;})()}
+   {(tab==="home"||tab==="events")&&selectedEventId===null&&home.events.map(e=>(
+    <article key={e.id} role="button" tabIndex={0} onClick={()=>{setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}} onKeyDown={ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();setSelectedEventId(e.id);}}} className="cursor-pointer rounded-2xl border border-[var(--border)] p-4 transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
      <div className="flex flex-wrap justify-between gap-2"><strong>{e.title}</strong><span className="text-sm font-bold">{KIND_LABELS[e.kind]??e.kind}</span></div>
      <p className="mt-1 text-sm text-[var(--dim)]">{formatDateRangeAr(e.date,e.end_date)}{e.time?` · ${e.time}`:""}{e.location?` · ${e.location}`:""}</p>
      {e.description&&<p className="mt-1 text-sm text-[var(--dim)]">{e.description}</p>}
      <p className="mt-1 text-sm font-semibold">{e.approvedCount} مقبول{e.capacity?` من ${e.capacity}`:""} · {e.pendingCount} قيد المراجعة</p>
      {e.myStatus?<div className="mt-2 flex items-center gap-2"><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span>
-       <button className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.")}>إلغاء التقديم</button></div>
-      :<button className={`${btnPrimary} mt-2`} disabled={profile.status!=="approved"} onClick={()=>void act(()=>applyEvent(token,e.id),"تم التقديم، وطلبك قيد المراجعة.")}>قدّم</button>}
+       <button className={btnGhost} onClick={ev=>{ev.stopPropagation();void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.");}}>إلغاء التقديم</button></div>
+      :<button className={`${btnPrimary} mt-2`} disabled={profile.status!=="approved"} onClick={ev=>{ev.stopPropagation();void act(()=>applyEvent(token,e.id),"تم التقديم، وطلبك قيد المراجعة.");}}>قدّم</button>}
     </article>))}
    {tab==="polls"&&home.polls.map(p=>{const total=p.options.reduce((a,o)=>a+o.votes,0);return(
     <article key={p.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{p.question}</strong>
@@ -1408,7 +1475,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const [tab,setTab]=useState("volunteers"); const [error,setError]=useState(""); const [msg,setMsg]=useState(""); const [busy,setBusy]=useState(false);
  const [volunteers,setVolunteers]=useState<AdminVolunteer[]>([]); const [status,setStatus]=useState(""); const [q,setQ]=useState(""); const [committee,setCommittee]=useState(""); const [committeeCounts,setCommitteeCounts]=useState<Record<string,number>>({}); const [admin,setAdmin]=useState<any>(()=>{try{return JSON.parse(localStorage.getItem("qwafel-admin-profile")||"null")}catch{return null}}); const [cadre,setCadre]=useState<any[]>([]); const [editCadre,setEditCadre]=useState<any>(null);
  const [content,setContent]=useState<any>({events:[],announcements:[],polls:[]}); const [feedback,setFeedback]=useState<any[]>([]);
- const [apps,setApps]=useState<Record<number,any[]>>({}); const [editEvent,setEditEvent]=useState<any>(null); const [selectedVolunteerId,setSelectedVolunteerId]=useState<number|null>(null);
+ const [apps,setApps]=useState<Record<number,any[]>>({}); const [editEvent,setEditEvent]=useState<any>(null); const [selectedVolunteerId,setSelectedVolunteerId]=useState<number|null>(null); const [selectedEventId,setSelectedEventId]=useState<number|null>(null);
  async function load(t=token){if(!t)return;setBusy(true);try{
    const me=await fetchAdminMe(t); setAdmin(me.admin); localStorage.setItem('qwafel-admin-profile',JSON.stringify(me.admin));
    const [v,c,f]=await Promise.all([fetchAdminVolunteers(t,status,q,committee),fetchAdminContent(t),fetchFeedback(t)]);
@@ -1431,7 +1498,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
    <button className={btnGhost} onClick={()=>{localStorage.removeItem("qwafel-admin-token");localStorage.removeItem("qwafel-admin-profile");setAdmin(null);setToken("");onLogout?.();}}>خروج</button></div>
   {msg&&<p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
   {error&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
-  <BottomNav tab={tab} onChange={(k)=>{setTab(k);setSelectedVolunteerId(null);}} items={[["volunteers","المتطوعين",ICONS.users,volunteers.length],["events","الفعاليات",ICONS.calendar],["announcements","الإعلانات",ICONS.bell],["polls","الاستطلاعات",ICONS.chart],["feedback","الاقتراحات",ICONS.message,feedback.length],...(admin?.role==="board"?[["cadre","الكادر",ICONS.shield,cadre.length] as [string,string,string,number]]:[]),["export","تصدير",ICONS.download]]}/>
+  <BottomNav tab={tab} onChange={(k)=>{setTab(k);setSelectedVolunteerId(null);setSelectedEventId(null);}} items={[["volunteers","المتطوعين",ICONS.users,volunteers.length],["events","الفعاليات",ICONS.calendar],["announcements","الإعلانات",ICONS.bell],["polls","الاستطلاعات",ICONS.chart],["feedback","الاقتراحات",ICONS.message,feedback.length],...(admin?.role==="board"?[["cadre","الكادر",ICONS.shield,cadre.length] as [string,string,string,number]]:[]),["export","تصدير",ICONS.download]]}/>
   <div className="mt-5 grid gap-3">
   {tab==="volunteers"&&(()=>{const selected=volunteers.find((v:any)=>v.id===selectedVolunteerId); return selected?<>
    <button className={btnGhost} onClick={()=>setSelectedVolunteerId(null)}>← رجوع لقائمة المتطوعين</button>
@@ -1459,7 +1526,11 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <span className="mt-1 block text-sm text-[var(--dim)]">{v.committee} · <span dir="ltr">{v.phone}</span></span>
    </button>)}
   </>;})()}
-  {tab==="events"&&<>
+  {tab==="events"&&selectedEventId!==null&&(()=>{const e=content.events.find((x:any)=>x.id===selectedEventId);return e?<EventDetails event={e} applicants={apps[e.id]||[]} onBack={()=>setSelectedEventId(null)}
+    actions={<><button className={btnGhost} onClick={()=>{setEditEvent(e);setSelectedEventId(null);}}>تعديل</button><button className={btnGhost} onClick={()=>{if(confirm("حذف الفعالية وطلباتها؟"))void act(async()=>{await adminDelete(token,"events",e.id);setSelectedEventId(null);},"اتحذفت.");}}>حذف</button></>}
+    applicantActions={(a:any)=><>{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحدثت الحالة.")}>{st==="approved"?"اعتماد":st==="rejected"?"رفض":"مراجعة"}</button>)}</>}
+   />:null;})()}
+  {tab==="events"&&selectedEventId===null&&<>
    <form key={editEvent?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const d:any=Object.fromEntries(fd.entries());void act(()=>adminSaveEvent(token,{...d,id:editEvent?.id,capacity:d.capacity?Number(d.capacity):null}),"اتحفظت الفعالية.");setEditEvent(null);e.currentTarget.reset();}}>
     <strong className="sm:col-span-2">{editEvent?"تعديل فعالية":"فعالية أو قافلة جديدة"}</strong>
     <input name="title" required defaultValue={editEvent?.title||""} className={inputCls} placeholder="العنوان"/>
@@ -1472,12 +1543,12 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <textarea name="description" defaultValue={editEvent?.description||""} className={`${inputCls} sm:col-span-2`} placeholder="الوصف"/>
     <button className={btnPrimary}>حفظ</button>{editEvent&&<button type="button" className={btnGhost} onClick={()=>setEditEvent(null)}>إلغاء التعديل</button>}
    </form>
-   {content.events.map((e:any)=><article key={e.id} className="rounded-2xl border border-[var(--border)] p-4">
+   {content.events.map((e:any)=><article key={e.id} role="button" tabIndex={0} onClick={async()=>{const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}} onKeyDown={ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();(ev.currentTarget as HTMLElement).click();}}} className="cursor-pointer rounded-2xl border border-[var(--border)] p-4 transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
     <strong>{e.title}</strong><p className="text-sm text-[var(--dim)]">{KIND_LABELS[e.kind]??e.kind} · {formatDateRangeAr(e.date,e.end_date)} · {e.approvedCount} مقبول · {e.pendingCount} قيد المراجعة</p>
     <div className="mt-2 flex flex-wrap gap-2">
-     <button className={btnGhost} onClick={()=>setEditEvent(e)}>تعديل</button>
-     <button className={btnGhost} onClick={async()=>{const r=await fetchApplications(token,e.id);setApps({...apps,[e.id]:r.applications});}}>المتقدمين</button>
-     <button className={btnGhost} onClick={()=>{if(confirm("حذف الفعالية وطلباتها؟"))void act(()=>adminDelete(token,"events",e.id),"اتحذفت.");}}>حذف</button></div>
+     <button className={btnGhost} onClick={ev=>{ev.stopPropagation();setEditEvent(e);}}>تعديل</button>
+     <button className={btnGhost} onClick={async ev=>{ev.stopPropagation();const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));setSelectedEventId(e.id);}}>المتقدمين</button>
+     <button className={btnGhost} onClick={ev=>{ev.stopPropagation();if(confirm("حذف الفعالية وطلباتها؟"))void act(()=>adminDelete(token,"events",e.id),"اتحذفت.");}}>حذف</button></div>
     {(apps[e.id]||[]).map((a:any)=><div key={a.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
       <span>{a.name} · {a.committee} · <span dir="ltr">{a.phone}</span> · {a.status}</span>
       <span className="flex gap-1">{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps({...apps,[e.id]:r.applications});},"اتحدثت الحالة.")}>{st==="approved"?"اعتماد":st==="rejected"?"رفض":"مراجعة"}</button>)}</span></div>)}
