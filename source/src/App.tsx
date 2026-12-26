@@ -575,6 +575,25 @@ function PublicSite() {
 
   const [data, setData] = useState<any>(STATIC_PUBLIC_HOME);
   useEffect(()=>{fetchPublicHome().then(setData).catch(()=>{});},[]);
+  useEffect(()=>{
+    const events=(data?.upcomingEvents??[]).filter((e:any)=>e?.title&&e?.date);
+    let el=document.getElementById("qwafel-events-schema") as HTMLScriptElement|null;
+    if(!events.length){el?.remove();return;}
+    if(!el){el=document.createElement("script");el.id="qwafel-events-schema";el.type="application/ld+json";document.head.appendChild(el);}
+    el.textContent=JSON.stringify({"@context":"https://schema.org","@type":"ItemList","itemListElement":events.map((e:any,i:number)=>({
+      "@type":"ListItem","position":i+1,"item":{
+        "@type":"Event","name":e.title,
+        "startDate":e.time&&/^\d{1,2}:\d{2}/.test(e.time)?`${e.date}T${e.time}`:e.date,
+        ...(e.end_date&&e.end_date!==e.date?{"endDate":e.end_date}:{}),
+        "eventStatus":"https://schema.org/EventScheduled",
+        "eventAttendanceMode":"https://schema.org/OfflineEventAttendanceMode",
+        "isAccessibleForFree":true,
+        ...(e.description?{"description":e.description}:{}),
+        "location":{"@type":"Place","name":e.location||"قوافل طبية رسالة فيصل",...(e.location?{"address":e.location}:{})},
+        "organizer":{"@id":"https://qwafeltebyfaisal.dpdns.org/#organization"},
+        "url":"https://qwafeltebyfaisal.dpdns.org/"
+      }}))});
+  },[data]);
   const upcoming = data?.upcomingEvents ?? [];
   const nextEvent = upcoming[0];
   const eventKinds = [...new Set(upcoming.map((e:any) => e.kind))];
@@ -1378,17 +1397,32 @@ async function compressPhoto(file:File,maxSide:number,targetBytes=170000):Promis
 }
 
 
+const REG_DRAFT_KEY = "qwafel-register-draft";
+type RegDraft = { fields: Record<string, string>; committee?: string; step?: number; savedAt: number };
+function loadRegDraft(): RegDraft | null {
+  try {
+    const raw = localStorage.getItem(REG_DRAFT_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw) as RegDraft;
+    if (!d?.fields || Date.now() - (d.savedAt || 0) > 7 * 24 * 60 * 60 * 1000) { localStorage.removeItem(REG_DRAFT_KEY); return null; }
+    return d;
+  } catch { return null; }
+}
+
 function PortalAccess() {
+  const [draft, setDraft] = useState<RegDraft | null>(() => loadRegDraft());
+  const [formKey, setFormKey] = useState(0);
+  const [draftRestored, setDraftRestored] = useState(() => !!draft && Object.keys(draft.fields).length > 0);
   const [mode, setMode] = useState<"login" | "register" | "admin">("login");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [profile, setProfile] = useState<VolunteerProfile | null>(null);
-  const [regStep, setRegStep] = useState(1);
+  const [regStep, setRegStep] = useState(() => Math.min(3, Math.max(1, draft?.step || 1)));
   const [idPhoto,setIdPhoto]=useState(""); const [personalPhoto,setPersonalPhoto]=useState(""); const [photoBusy,setPhotoBusy]=useState("");
   const [committee, setCommittee] = useState(
-    () => localStorage.getItem("qwafel-selected-committee") || (COMMITTEES[0] ?? "تنظيم"),
+    () => draft?.committee || localStorage.getItem("qwafel-selected-committee") || (COMMITTEES[0] ?? "تنظيم"),
   );
 
   useEffect(() => {
@@ -1442,6 +1476,7 @@ function PortalAccess() {
         hasHealthIssue: String(get("hasHealthIssue")==="yes"), healthIssueDetails: get("healthIssueDetails"),
         travelIssue: get("travelIssue"), travelIssueDetails: get("travelIssueDetails"), goals: get("goals"), idPhoto, personalPhoto,
       });
+      localStorage.removeItem(REG_DRAFT_KEY); setDraft(null);
       if ((r as any).token) localStorage.setItem("qwafel-session-token", (r as any).token);
       setNotice("تم التسجيل، وطلبك قيد المراجعة عند الإدارة.");
       setProfile(r.profile);
@@ -1454,10 +1489,21 @@ function PortalAccess() {
     return <Loading text="بنفتح بوابة المتطوعين…" />;
   }
 
+  const saveDraft = (form: HTMLFormElement, step = regStep, comm = committee) => {
+    const fields: Record<string, string> = {};
+    new FormData(form).forEach((v, k) => {
+      if (k === "password" || k === "passwordConfirm") return; // never store passwords
+      if (typeof v === "string" && v) fields[k] = v;
+    });
+    const d: RegDraft = { fields, committee: comm, step, savedAt: Date.now() };
+    try { localStorage.setItem(REG_DRAFT_KEY, JSON.stringify(d)); } catch {}
+    setDraft(d);
+  };
+
   const field = (label: string, name: string, props: Record<string, unknown> = {}) => (
     <div>
       <label htmlFor={`reg-${name}`} className={labelCls}>{label}</label>
-      <input id={`reg-${name}`} name={name} className={inputCls} {...props} />
+      <input id={`reg-${name}`} name={name} className={inputCls} defaultValue={draft?.fields?.[name] || ""} {...props} />
     </div>
   );
 
@@ -1500,9 +1546,15 @@ function PortalAccess() {
           <p className="mt-3 text-center text-sm text-[var(--dim)]">نسيت الباسورد؟ <a className="font-bold text-[var(--accent)]" target="_blank" rel="noreferrer" href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("أهلًا، أنا متطوع في قوافل طبية فيصل ونسيت باسورد بوابة المتطوعين.")}`}>كلمنا واتساب على 01125437834</a></p>
         </form>
       ) : (
-        <form className="pt-6" onSubmit={submitRegister}>
+        <form key={formKey} className="pt-6" onSubmit={submitRegister} onChange={(e) => saveDraft(e.currentTarget)}>
           <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">تسجيل متطوع جديد</h3>
-          <p className="mt-1 text-sm text-[var(--dim)]">بياناتك بتروح للإدارة للمراجعة قبل الاعتماد.</p>
+          <p className="mt-1 text-sm text-[var(--dim)]">بياناتك بتروح للإدارة للمراجعة قبل الاعتماد، ومسودتك بتتحفظ تلقائيًا على جهازك لو قفلت الصفحة.</p>
+          {draftRestored && (
+            <p className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-semibold text-[var(--accent)]">
+              رجّعنا مسودة تسجيلك اللي كنت بدأتها.
+              <button type="button" className="font-bold underline" onClick={() => { localStorage.removeItem(REG_DRAFT_KEY); setDraft(null); setDraftRestored(false); setRegStep(1); setFormKey((k) => k + 1); }}>امسحها وابدأ من جديد</button>
+            </p>
+          )}
           <div className="mt-4 grid grid-cols-3 gap-2 text-center text-sm font-bold">
             {["البيانات الشخصية","اللجنة والتفاصيل","الطوارئ والتأكيد"].map((t,i)=>(
               <div key={t} className={`rounded-xl px-2 py-2 ${regStep===i+1?"bg-[var(--accent)] text-white":"bg-[var(--surface-alt)] text-[var(--dim)]"}`}>{i+1}. {t}</div>
@@ -1517,7 +1569,7 @@ function PortalAccess() {
             {field("الجنسية", "nationality", { placeholder: "مصرية" })}
             <div>
               <label htmlFor="reg-governorate" className={labelCls}>المحافظة *</label>
-              <select id="reg-governorate" name="governorate" required={regStep===1} className={inputCls} defaultValue="">
+              <select id="reg-governorate" name="governorate" required={regStep===1} className={inputCls} defaultValue={draft?.fields?.governorate || ""}>
                 <option value="" disabled>اختار محافظتك</option><option>القاهرة</option><option>الجيزة</option>
               </select>
             </div>
@@ -1528,7 +1580,7 @@ function PortalAccess() {
           <div className={regStep===2?"mt-5 grid gap-4 sm:grid-cols-2":"hidden"}>
             <div>
               <label htmlFor="reg-committee" className={labelCls}>اللجنة *</label>
-              <select id="reg-committee" value={committee} onChange={(e) => setCommittee(e.target.value)} className={inputCls}>
+              <select id="reg-committee" value={committee} onChange={(e) => { setCommittee(e.target.value); if (e.currentTarget.form) saveDraft(e.currentTarget.form, regStep, e.target.value); }} className={inputCls}>
                 {COMMITTEES.map((c) => <option key={c}>{c}</option>)}
               </select>
             </div>
@@ -1536,19 +1588,19 @@ function PortalAccess() {
             {field("خبرة سابقة", "experience", { placeholder: "شاركت معانا أو في عمل تطوعي قبل كده؟" })}
             <div>
               <label htmlFor="reg-tshirt" className={labelCls}>معاك تي شيرت النشاط؟</label>
-              <select id="reg-tshirt" name="tshirt" className={inputCls}><option>لأ</option><option>أيوه</option></select>
+              <select id="reg-tshirt" name="tshirt" className={inputCls} defaultValue={draft?.fields?.tshirt || "لأ"}><option>لأ</option><option>أيوه</option></select>
             </div>
             {field("عايز تتعلم إيه؟", "wantsToLearn", { placeholder: "مهارة أو لجنة عايز تطور نفسك فيها" })}
             {field("أهدافك من التطوع", "goals", { placeholder: "عايز تحقق إيه معانا؟" })}
             {field("عرفت عننا منين؟", "heardFrom", { placeholder: "فيسبوك / صاحب / الجامعة…" })}
             <div>
               <label htmlFor="reg-health" className={labelCls}>عندك مشكلة صحية الإدارة لازم تعرفها؟ *</label>
-              <select id="reg-health" name="hasHealthIssue" className={inputCls} defaultValue="no"><option value="no">لأ</option><option value="yes">أيوه</option></select>
+              <select id="reg-health" name="hasHealthIssue" className={inputCls} defaultValue={draft?.fields?.hasHealthIssue || "no"}><option value="no">لأ</option><option value="yes">أيوه</option></select>
             </div>
             {field("تفاصيل المشكلة الصحية إن وجدت", "healthIssueDetails", { placeholder: "اكتبها باختصار" })}
             <div>
               <label htmlFor="reg-travel" className={labelCls}>عندك مشكلة في السفر للقوافل أو الكامبات؟ *</label>
-              <select id="reg-travel" name="travelIssue" className={inputCls} defaultValue="none">
+              <select id="reg-travel" name="travelIssue" className={inputCls} defaultValue={draft?.fields?.travelIssue || "none"}>
                 <option value="none">لأ، مفيش مشكلة</option><option value="camps_only">الكامبات بس</option><option value="all">القوافل والكامبات</option>
               </select>
             </div>
@@ -1567,9 +1619,9 @@ function PortalAccess() {
           </div>
 
           <div className="mt-5 flex gap-3">
-            {regStep>1 && <button type="button" className={btnGhost} onClick={()=>setRegStep(regStep-1)}>رجوع</button>}
+            {regStep>1 && <button type="button" className={btnGhost} onClick={(e)=>{const n=regStep-1; setRegStep(n); if(e.currentTarget.form) saveDraft(e.currentTarget.form,n);}}>رجوع</button>}
             {regStep<3
-              ? <button type="button" className={`${btnPrimary} flex-1`} onClick={(e)=>{const f=e.currentTarget.form; if(f?.reportValidity()) setRegStep(regStep+1);}}>التالي</button>
+              ? <button type="button" className={`${btnPrimary} flex-1`} onClick={(e)=>{const f=e.currentTarget.form; if(f?.reportValidity()){const n=regStep+1; setRegStep(n); if(f) saveDraft(f,n);}}}>التالي</button>
               : <button type="submit" disabled={busy||!!photoBusy} className={`${btnPrimary} flex-1`}>{busy ? "بنبعت…" : photoBusy ? "بنضغط الصورة…" : "سجّل"}</button>}
           </div>
         </form>

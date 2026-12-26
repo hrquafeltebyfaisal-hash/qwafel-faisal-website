@@ -1,3 +1,4 @@
+import { OG_IMAGE_B64 } from './og-image.js';
 const COMMITTEES = ['استكشاف وتغذية','الدعايا','العيادات','الانفكشن','دكاترة','تنظيم','المعمل','الصيدلية','التوعية والسكريننج','الميديا','حفلة الأطفال (كيدزينيا)','الورشة','الأسنان','HR','أخرى'];
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -8,6 +9,11 @@ export default {
   async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin') || '';
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors(env, origin) });
+    if (request.method === 'GET' && new URL(request.url).pathname === '/og.jpg') {
+      const bin = atob(OG_IMAGE_B64); const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Response(bytes, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' } });
+    }
     try {
       await ensureSchema(env);
       const url = new URL(request.url);
