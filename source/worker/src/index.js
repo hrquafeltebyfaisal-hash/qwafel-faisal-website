@@ -1,7 +1,9 @@
 import { OG_IMAGE_B64 } from './og-image.js';
 import { PWA_ICONS } from './icons.js';
 import { SITE_IMAGES, BRANCH_LOGO_B64 } from './images.js';
-const COMMITTEES = ['استكشاف وتغذية','الدعايا','العيادات','الانفكشن','دكاترة','تنظيم','المعمل','الصيدلية','التوعية والسكريننج','الميديا','حفلة الأطفال (كيدزينيا)','الورشة','الأسنان','HR','أخرى'];
+const COMMITTEES = ['استكشاف وتغذية','الدعاية','العيادات','مكافحة العدوى (الانفكشن)','دكاترة','تنظيم','المعمل','الصيدلية','التوعية والفحص المبدئي','الميديا','حفلة الأطفال (كيدزينيا)','الورشة','الأسنان','الموارد البشرية (HR)','أخرى'];
+const LEGACY_COMMITTEES = {'الدعايا':'الدعاية','الانفكشن':'مكافحة العدوى (الانفكشن)','التوعية والسكريننج':'التوعية والفحص المبدئي','HR':'الموارد البشرية (HR)'};
+const canonicalCommittee = (c) => LEGACY_COMMITTEES[c] || c;
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 
 export default {
@@ -26,7 +28,7 @@ export default {
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       return new Response(request.method === 'HEAD' ? null : bytes, { headers: {
         'Content-Type': 'image/png', 'Content-Length': String(bytes.length),
-        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
         'Access-Control-Allow-Origin': '*', ...securityHeaders() } });
     }
     const imgMatch = (request.method === 'GET' || request.method === 'HEAD')
@@ -36,11 +38,10 @@ export default {
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       return new Response(request.method === 'HEAD' ? null : bytes, { headers: {
         'Content-Type': 'image/webp', 'Content-Length': String(bytes.length),
-        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
         'Access-Control-Allow-Origin': '*', ...securityHeaders() } });
     }
     try {
-      await ensureSchema(env);
       const url = new URL(request.url);
       const route = `${request.method} ${url.pathname}`;
       let data;
@@ -96,9 +97,12 @@ export default {
       else if (route === 'GET /api/admin/feedback') data = await adminFeedback(request, env);
       else if (route === 'GET /api/admin/export') data = await adminExport(request, env);
       else if (route === 'POST /api/logout') data = await logout(request, env);
+      else if (route === 'POST /api/session/cookie') data = await sessionCookieExchange(request, env);
       else return json(env, origin, { ok: false, error: 'غير موجود.' }, 404);
       const publicCache = route.startsWith('GET /api/public/') || route === 'GET /api/push/public-key';
-      return json(env, origin, { ok: true, data }, 200, publicCache ? 'public, max-age=60' : 'no-store');
+      const extraHeaders = data && data.__headers ? data.__headers : {};
+      if (data && data.__headers) delete data.__headers;
+      return json(env, origin, { ok: true, data }, 200, publicCache ? 'public, max-age=60' : 'no-store', extraHeaders);
     } catch (err) {
       if (!err.status) { console.error('unhandled', err && err.message); return json(env, origin, { ok: false, error: 'حصلت مشكلة، جرّب تاني.' }, 500); }
       return json(env, origin, { ok: false, error: err.message || 'حصلت مشكلة.' }, err.status);
@@ -119,6 +123,7 @@ function cors(env, origin) {
     'Access-Control-Allow-Origin': allowed ? origin : 'https://qwafeltebyfaisal.dpdns.org',
     'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type,Authorization',
+    'Access-Control-Allow-Credentials': 'true',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin'
   };
@@ -134,11 +139,11 @@ function securityHeaders() {
     'Cross-Origin-Resource-Policy': 'cross-origin',
   };
 }
-function json(env, origin, body, status = 200, cache = 'no-store') {
+function json(env, origin, body, status = 200, cache = 'no-store', extraHeaders = {}) {
   return new Response(JSON.stringify(body), { status, headers: {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': cache,
-    ...securityHeaders(), ...cors(env, origin) } });
+    ...securityHeaders(), ...cors(env, origin), ...extraHeaders } });
 }
 async function body(request) {
   const len = Number(request.headers.get('Content-Length') || 0);
@@ -162,7 +167,7 @@ async function register(request, env) {
   await rateLimit(env, `register:${clientIp(request)}`, 8);
   const b = await body(request);
   const name = clean(b.name, 120), phone = normalizePhone(b.phone), email = clean(b.email, 160).toLowerCase();
-  const password = String(b.password || ''), committee = clean(b.committee, 80);
+  const password = String(b.password || ''), committee = canonicalCommittee(clean(b.committee, 80));
   const emergencyPhone = normalizePhone(b.emergencyPhone);
   if (name.length < 3) throw httpError('اكتب الاسم بالكامل.');
   if (!/^01\d{9}$/.test(phone)) throw httpError('رقم الموبايل مش صحيح.');
@@ -193,7 +198,7 @@ async function register(request, env) {
       .bind(name, birthDate, phone, email, hash, clean(b.nationality,80)||'مصرية', governorate, clean(b.address), clean(b.college,160), committee, clean(b.experience,500), clean(b.tshirt,20), clean(b.wantsToLearn,500), clean(b.heardFrom), clean(b.emergencyName,120), clean(b.emergencyRelation,80), emergencyPhone, clean(b.availability,300), b.hasHealthIssue?1:0, clean(b.healthIssueDetails,500), clean(b.travelIssue,30)||'none', clean(b.travelIssueDetails,500), clean(b.goals,1000), idPhoto, personalPhoto, isReturning?1:0, interviewStatus).run();
     const row = await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(result.meta.last_row_id).first();
     const token = await createSession(env, 'volunteer', row.id);
-    return { token, profile: profile(row) };
+    return { token, profile: profile(row), __headers: { 'Set-Cookie': sessionCookie(token) } };
   } catch (e) {
     if (String(e.message).includes('UNIQUE')) throw httpError('الرقم أو الإيميل مسجل قبل كده. جرّب تسجيل الدخول أو كلّم الإدارة.');
     throw e;
@@ -225,8 +230,8 @@ async function login(request, env, type) {
   }
   const token = await createSession(env, type, row.id);
   return type === 'admin'
-    ? { token, admin: adminProfile(row) }
-    : { token, profile: profile(await withPenaltyInfo(env,row)) };
+    ? { token, admin: adminProfile(row), __headers: { 'Set-Cookie': sessionCookie(token) } }
+    : { token, profile: profile(await withPenaltyInfo(env,row)), __headers: { 'Set-Cookie': sessionCookie(token) } };
 }
 
 async function me(request, env) {
@@ -266,18 +271,19 @@ async function adminVolunteerPhotos(request, env, url) {
 async function adminVolunteers(request, env, url) {
   await requireAdmin(request, env);
   const status = url.searchParams.get('status') || '';
-  const committee = url.searchParams.get('committee') || '';
+  const committee = canonicalCommittee(url.searchParams.get('committee') || '');
   const q = `%${clean(url.searchParams.get('q'), 80)}%`;
   let sql = `SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,rating,admin_note,absence_count,ban_events_remaining,ban_after_date,ban_after_event_id,suspended_reason,is_returning_volunteer,interview_status,created_at,(SELECT COUNT(*) FROM applications a WHERE a.volunteer_id=volunteers.id AND a.status='approved' AND COALESCE(a.attendance,'')<>'absent') participation_count,(SELECT role FROM admins WHERE lower(admins.email)=lower(volunteers.email) LIMIT 1) admin_role
              FROM volunteers WHERE (name LIKE ? OR phone LIKE ? OR email LIKE ? OR committee LIKE ?)`;
   const binds = [q,q,q,q];
   if (['pending','approved','rejected','suspended'].includes(status)) { sql += ' AND status=?'; binds.push(status); }
-  if (COMMITTEES.includes(committee)) { sql += ' AND committee=?'; binds.push(committee); }
+  if (COMMITTEES.includes(committee)) { const legacy = Object.keys(LEGACY_COMMITTEES).find(k => LEGACY_COMMITTEES[k] === committee); sql += legacy ? ' AND committee IN (?,?)' : ' AND committee=?'; binds.push(committee); if (legacy) binds.push(legacy); }
   sql += ' ORDER BY created_at DESC LIMIT 1000';
   const { results } = await env.DB.prepare(sql).bind(...binds).all();
   for(let i=0;i<results.length;i++) results[i]=await withPenaltyInfo(env,results[i]);
   const counts = (await env.DB.prepare('SELECT committee,COUNT(*) c FROM volunteers GROUP BY committee').all()).results;
-  return { volunteers: results, committeeCounts: Object.fromEntries(counts.map(r=>[r.committee,r.c])) };
+  const committeeCounts = {}; for (const r of counts) committeeCounts[canonicalCommittee(r.committee)] = (committeeCounts[canonicalCommittee(r.committee)] || 0) + r.c;
+  return { volunteers: results.map(v => ({ ...v, committee: canonicalCommittee(v.committee) })), committeeCounts };
 }
 
 async function adminSetVolunteerRole(request, env) {
@@ -361,7 +367,7 @@ function lastSaturdayOfMonth(year, monthIndex) {
 // لأنه آخر يوم شغل في الكامب، فلا يظهر ولا يُنشأ تلقائيًا.
 const INTERVIEW_DATE_OVERRIDES = { '2026-12-26': '2027-01-22' };
 const INTERVIEW_SKIPPED_DATES = new Set(['2027-01-30']);
-const INTERVIEW_EXCEPTION_DESCRIPTION = 'انترفيو المتطوعين الجدد بيكون آخر سبت من كل شهر، لكن انترفيو الجمعة 22 يناير 2027 استثناء مقصود قبل كامب الوادي. مفيش انترفيو يوم السبت 30 يناير 2027 لأنه آخر يوم شغل في الكامب. المتطوع الجديد لازم يسجل في الانترفيو ويحضره قبل ما يقدر يقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابه بيتعتمد.';
+const INTERVIEW_EXCEPTION_DESCRIPTION = 'الانترفيو الجمعة 22 يناير 2027 من 1 لـ5 مساءً في فرع فيصل. انترفيو المتطوعين الجدد بيكون آخر سبت من كل شهر، لكن انترفيو الجمعة 22 يناير 2027 استثناء مقصود قبل كامب الوادي. مفيش انترفيو يوم السبت 30 يناير 2027 لأنه آخر يوم شغل في الكامب. المتطوع الجديد لازم يسجل في الانترفيو ويحضره قبل ما يقدر يقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابه بيتعتمد.';
 const WADI_CAMP_TIME = 'التحرك الأربعاء 27 يناير 2027 مساءً، والرجوع الأحد 31 يناير 2027 صباحًا';
 const WADI_CAMP_DESCRIPTION = 'كامب الوادي: هنتحرك الأربعاء 27 يناير 2027 بالليل، الشغل 28–30 يناير، ونرجع الأحد 31 يناير الصبح. هدف تبرعاته 10000 جنيه والسهم 50، ولسه ما اتجمعش منه حاجة، والدفع دلوقتي مركز على حملة «أثر نرى» الأول.';
 function nextInterviewDate(from = cairoToday()) {
@@ -398,7 +404,7 @@ async function ensureInterviewEvents(env) {
     await env.DB.prepare('DELETE FROM applications WHERE event_id=?').bind(event.id).run();
     await env.DB.prepare('DELETE FROM events WHERE id=?').bind(event.id).run();
   }
-  await env.DB.prepare("UPDATE events SET description=? WHERE kind='interview' AND date='2027-01-22'")
+  await env.DB.prepare("UPDATE events SET time='1:00–5:00 مساءً',description=? WHERE kind='interview' AND date='2027-01-22'")
     .bind(INTERVIEW_EXCEPTION_DESCRIPTION).run();
   await env.DB.prepare("UPDATE events SET time=?,description=? WHERE kind='camp' AND date='2027-01-28' AND title LIKE '%وادي%'")
     .bind(WADI_CAMP_TIME, WADI_CAMP_DESCRIPTION).run();
@@ -440,7 +446,7 @@ async function adminSetNote(request, env) {
 }
 
 
-function adminProfile(row){return {id:row.id,name:row.name,email:row.email,role:row.role||'board',roleLabel:(row.role||'board')==='board'?'مسؤول بورد':'مسؤول مشروع',committee:row.committee||null,mfaEnabled:!!row.mfa_enabled};}
+function adminProfile(row){return {id:row.id,name:row.name,email:row.email,role:row.role||'board',roleLabel:(row.role||'board')==='board'?'مسؤول بورد':'مسؤول مشروع',committee:canonicalCommittee(row.committee)||null,mfaEnabled:!!row.mfa_enabled};}
 async function requireAdmin(request,env){
  const session=await requireSession(request,env,'admin');
  const row=await env.DB.prepare('SELECT * FROM admins WHERE id=?').bind(session.subject_id).first();
@@ -515,7 +521,7 @@ async function adminCadre(request,env){
 async function adminSaveCadre(request,env){
  await requireBoard(request,env); const b=await body(request);
  const name=clean(b.name,120),email=clean(b.email,160).toLowerCase(),role=b.role==='project'?'project':'board';
- const committee=COMMITTEES.includes(clean(b.committee,80))?clean(b.committee,80):null;
+ const committeeInput=canonicalCommittee(clean(b.committee,80));const committee=COMMITTEES.includes(committeeInput)?committeeInput:null;
  if(name.length<3||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError('اكتب اسم وإيميل صحيح للكادر.');
  try{
   if(b.id){
@@ -553,12 +559,20 @@ async function adminDeleteCadre(request,env){
 async function logout(request, env) {
   const token = bearer(request);
   if (token) await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await sha256(token)).run();
-  return { loggedOut: true };
+  return { loggedOut: true, __headers: { 'Set-Cookie': clearSessionCookie } };
+}
+async function sessionCookieExchange(request, env) {
+  const token = bearer(request);
+  if (!token) throw httpError('سجّل دخول الأول.', 401);
+  const row = await env.DB.prepare('SELECT * FROM sessions WHERE token_hash=? AND expires_at>?')
+    .bind(await sha256(token), Date.now()).first();
+  if (!row) throw httpError('الجلسة انتهت، سجّل دخول تاني.', 401);
+  return { ok: true, type: row.subject_type, __headers: { 'Set-Cookie': sessionCookie(token) } };
 }
 
 function profile(row) {
   return {
-    name: row.name, phone: row.phone, email: row.email, committee: row.committee,
+    name: row.name, phone: row.phone, email: row.email, committee: canonicalCommittee(row.committee),
     birthDate: row.birth_date, nationality: row.nationality, governorate: row.governorate,
     address: row.address, college: row.college, experience: row.experience, tshirt: row.tshirt,
     wantsToLearn: row.wants_to_learn, heardFrom: row.heard_from, availability: row.availability,
@@ -645,8 +659,13 @@ async function createSession(env, type, id) {
 }
 function bearer(request) {
   const h = request.headers.get('Authorization') || '';
-  return h.startsWith('Bearer ') ? h.slice(7) : '';
+  if (h.startsWith('Bearer ') && h.slice(7)) return h.slice(7);
+  const cookie = request.headers.get('Cookie') || '';
+  const m = cookie.match(/(?:^|;\s*)qwafel_session=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : '';
 }
+const sessionCookie = (token) => `qwafel_session=${encodeURIComponent(token)}; HttpOnly; Secure; SameSite=None; Partitioned; Path=/; Max-Age=${SESSION_MS / 1000}`;
+const clearSessionCookie = 'qwafel_session=; HttpOnly; Secure; SameSite=None; Partitioned; Path=/; Max-Age=0';
 async function requireSession(request, env, type) {
   const token = bearer(request);
   if (!token) throw httpError('سجّل دخول الأول.', 401);
@@ -733,6 +752,11 @@ async function ensureSchema(env){
  const ecols=(await env.DB.prepare(`PRAGMA table_info(events)`).all()).results.map(r=>r.name);
  if(!ecols.includes('end_date')) await env.DB.prepare(`ALTER TABLE events ADD COLUMN end_date TEXT`).run();
  await env.DB.prepare(`UPDATE events SET end_date=date WHERE end_date IS NULL OR end_date=''`).run();
+ for (const [oldName, newName] of Object.entries(LEGACY_COMMITTEES)) {
+   await env.DB.prepare('UPDATE volunteers SET committee=? WHERE committee=?').bind(newName, oldName).run();
+   await env.DB.prepare('UPDATE admins SET committee=? WHERE committee=?').bind(newName, oldName).run().catch(() => {});
+   await env.DB.prepare('UPDATE announcements SET audience=? WHERE audience=?').bind(newName, oldName).run().catch(() => {});
+ }
  await ensureInterviewEvents(env);
  schemaReady=true;
 }
@@ -958,7 +982,7 @@ async function volunteerHome(request,env){
  const s=await requireSession(request,env,'volunteer');
  let v=await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(s.subject_id).first();
  v=await withPenaltyInfo(env,v);
- const ann=(await env.DB.prepare(`SELECT a.*,EXISTS(SELECT 1 FROM announcement_reads r WHERE r.announcement_id=a.id AND r.volunteer_id=?) isRead FROM announcements a WHERE a.audience='all' OR a.audience=? ORDER BY a.id DESC`).bind(v.id,v.committee).all()).results;
+ const ann=(await env.DB.prepare(`SELECT a.*,EXISTS(SELECT 1 FROM announcement_reads r WHERE r.announcement_id=a.id AND r.volunteer_id=?) isRead FROM announcements a WHERE a.audience='all' OR a.audience=? OR a.audience=? ORDER BY a.id DESC`).bind(v.id,canonicalCommittee(v.committee),Object.keys(LEGACY_COMMITTEES).find(k=>LEGACY_COMMITTEES[k]===canonicalCommittee(v.committee))||'').all()).results;
  const polls=(await env.DB.prepare(`SELECT * FROM polls ORDER BY id DESC`).all()).results;
  for(const p of polls){
    p.options=(await env.DB.prepare(`SELECT o.id,o.label,(SELECT COUNT(*) FROM poll_votes v WHERE v.option_id=o.id) votes FROM poll_options o WHERE o.poll_id=? ORDER BY o.id`).bind(p.id).all()).results;

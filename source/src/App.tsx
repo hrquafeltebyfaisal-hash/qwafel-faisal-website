@@ -1,32 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { sliderDeparture, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
-import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, askAi, processEmailOutbox, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
-const sliderDeparture = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-departure.webp?v=1";
-const sliderOrganization = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-organization.webp?v=1";
-const sliderLab = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-lab.webp?v=1";
-const sliderPharmacyWindow = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-pharmacy-window.webp?v=1";
-const committeeExplore = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-explore.webp?v=1";
-const committeePublicity = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-publicity.webp?v=1";
-const committeeClinics = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-clinics.webp?v=1";
-const committeeInfection = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-infection.webp?v=1";
-const committeeDoctors = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-doctors.webp?v=1";
-const committeeOrganization = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-organization.webp?v=1";
-const committeeLab = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-lab.webp?v=1";
-const committeePharmacy = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-pharmacy.webp?v=1";
-const committeeAwareness = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-awareness.webp?v=1";
-const committeeMedia = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-media.webp?v=1";
-const committeeChildren = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-children.webp?v=1";
-const committeeWorkshop = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-workshop.webp?v=1";
-const committeeDental = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-dental.webp?v=1";
-const committeeHr = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-hr.webp?v=1";
-const aboutConvoy = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/about-convoy.webp?v=1";
-const helpVolunteer = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/help-volunteer.webp?v=1";
-const helpDonate = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/help-donate.webp?v=1";
-const helpSponsor = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/help-sponsor.webp?v=1";
-const newsCampAila = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/news-camp-aila.webp?v=1";
-const newsWadiCamp = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/news-wadi-camp.webp?v=1";
-const branchLogo = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/logo.png?v=1";
-const sameeLogo = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/samee-alqawafel.webp?v=1";
+import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, askAi, processEmailOutbox, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 
 import {
   COMMITTEES,
@@ -45,6 +20,26 @@ import {
   labelCls,
   type PublicEvent,
 } from "./shared";
+
+// Session token lives in memory + httpOnly cookie (set by Worker).
+// localStorage is only a fallback where the browser blocks cross-site cookies.
+type Row = Record<string, any>;
+type Pair = any[];
+type SessionWindow = Window & { __qwafelToken?: string; __qwafelAdminToken?: string };
+const sessionWindow = () => window as SessionWindow;
+async function persistSession(token: string, kind: "volunteer" | "admin") {
+  if (kind === "admin") sessionWindow().__qwafelAdminToken = token; else sessionWindow().__qwafelToken = token;
+  const key = kind === "admin" ? "qwafel-admin-token" : "qwafel-session-token";
+  try {
+    if (kind === "admin") await fetchAdminMe(""); else await fetchMe("");
+    localStorage.removeItem(key); // cookie works: no token in localStorage
+  } catch {
+    localStorage.setItem(key, token); // cookie blocked (e.g. Safari cross-site): keep session
+  }
+}
+const currentToken = (kind: "volunteer" | "admin") =>
+  (kind === "admin" ? sessionWindow().__qwafelAdminToken : sessionWindow().__qwafelToken) ||
+  localStorage.getItem(kind === "admin" ? "qwafel-admin-token" : "qwafel-session-token") || "";
 
 // ---------------------------------------------------------------------------
 // Icons (inline stroke SVGs)
@@ -68,30 +63,6 @@ function Icon({ d, children }: { d?: string; children?: ReactNode }) {
   );
 }
 
-const ICONS = {
-  home: "M3 10.5 12 3l9 7.5M5 9.8V21h14V9.8",
-  calendar:
-    "M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM4 10h16M8 3v4M16 3v4",
-  chart: "M4 20V10M10 20V4M16 20v-7M22 20H2",
-  message:
-    "M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5Z",
-  user: "M19 20v-1.5c0-2.2-2-4-4.5-4h-5C7 14.5 5 16.3 5 18.5V20M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
-  logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
-  bell: "M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 21a2 2 0 0 0 3.4 0",
-  check: "M4 12.5 9.5 18 20 6.5",
-  heart:
-    "M19.5 12.6 12 20l-7.5-7.4A5 5 0 1 1 12 6.2a5 5 0 1 1 7.5 6.4Z",
-  shield: "M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3Z",
-  users:
-    "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
-  sparkles:
-    "M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1",
-  arrow: "M19 12H5M11 6l-6 6 6 6",
-  phone:
-    "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z",
-  download: "M12 3v12M7 10l5 5 5-5M4 21h16",
-  mail: "M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Zm1 1 7 6 7-6",
-};
 
 function PinIcon() {
   return (
@@ -242,20 +213,36 @@ export function App() {
 
   useEffect(() => {
     const onAuth = (e: Event) => {
-      const d = (e as CustomEvent<any>).detail || {};
+      const d = (e as CustomEvent<Row>).detail || {};
       if (d.type === "volunteer") { setProfile(d.profile); setNotice(d.notice || ""); setView("volunteer"); location.hash = "portal-app"; }
       if (d.type === "admin") { setView("admin"); location.hash = "admin-app"; }
       if (d.type === "public") { setView("public"); location.hash = "home"; }
       window.scrollTo({ top: 0 });
     };
     window.addEventListener("qwafel-auth", onAuth);
-    const token = localStorage.getItem("qwafel-session-token");
-    if (token) {
-      fetchMe(token).then((r) => { setProfile(r.profile); setView("volunteer"); })
-        .catch(() => localStorage.removeItem("qwafel-session-token"));
-    } else if (localStorage.getItem("qwafel-admin-token")) {
-      setView("admin");
-    }
+    void (async () => {
+      try { const r = await fetchMe(""); setProfile(r.profile); setView("volunteer"); return; } catch {}
+      const legacy = localStorage.getItem("qwafel-session-token");
+      if (legacy) {
+        try {
+          await exchangeSessionCookie(legacy);
+          const r = await fetchMe("");
+          localStorage.removeItem("qwafel-session-token");
+          sessionWindow().__qwafelToken = legacy;
+          setProfile(r.profile); setView("volunteer"); return;
+        } catch { /* cookie blocked: keep legacy token as fallback */ 
+          try { const r = await fetchMe(legacy); sessionWindow().__qwafelToken = legacy; setProfile(r.profile); setView("volunteer"); return; }
+          catch { localStorage.removeItem("qwafel-session-token"); }
+        }
+      }
+      try { await fetchAdminMe(""); setView("admin"); return; } catch {}
+      const legacyAdmin = localStorage.getItem("qwafel-admin-token");
+      if (legacyAdmin) {
+        try { await exchangeSessionCookie(legacyAdmin); await fetchAdminMe(""); localStorage.removeItem("qwafel-admin-token"); sessionWindow().__qwafelAdminToken = legacyAdmin; }
+        catch { sessionWindow().__qwafelAdminToken = legacyAdmin; }
+        setView("admin");
+      }
+    })();
     return () => window.removeEventListener("qwafel-auth", onAuth);
   }, []);
 
@@ -267,9 +254,10 @@ export function App() {
       {view === "volunteer" && profile ? (
         <AppShell title="بوابة المتطوعين" subtitle="قوافلك وإعلاناتك وملفك في مكان واحد" onBack={backToSite}>
           <VolunteerPortal profile={profile} notice={notice} onLogout={() => {
-            const t = localStorage.getItem("qwafel-session-token") || "";
+            const t = currentToken("volunteer");
             void logoutApi(t).catch(() => {});
             localStorage.removeItem("qwafel-session-token");
+            sessionWindow().__qwafelToken = "";
             setProfile(null); backToSite();
           }} />
         </AppShell>
@@ -311,56 +299,8 @@ function AppShell({ title, subtitle, onBack, children }: { title: string; subtit
 
 const arNum = (n: number) => n.toLocaleString("en-US");
 
-const COMMITTEE_LABELS: Record<string,string> = {
-  "الدعايا": "الدعاية",
-  "الانفكشن": "مكافحة العدوى (الانفكشن)",
-  "التوعية والسكريننج": "التوعية والفحص المبدئي",
-  "حفلة الأطفال (كيدزينيا)": "حفلة الأطفال (كيدزينيا — أنشطة أطفال)",
-  "HR": "الموارد البشرية (HR)",
-};
-const committeeLabel = (c:string)=>COMMITTEE_LABELS[c]??c;
-const COMMITTEE_DESCRIPTIONS: Record<string, string> = {
-  "استكشاف وتغذية":
-    "بتزور القرية قبل القافلة عشان تعرف احتياجها، وبتتابع تغذية الحالات والأطفال",
-  "الدعايا": "بتعرّف أهل القرية بالقافلة وميعادها قبل النزول",
-  "العيادات": "بتجهز أماكن الكشف وبتساعد الدكاترة وقت الشغل",
-  "الانفكشن": "بتتابع إجراءات منع العدوى وسلامة الشغل جوه القافلة",
-  "دكاترة": "بيكشفوا على الحالات في عيادات القافلة وبيتابعوها",
-  "تنظيم": "بيستقبلوا الحالات وبينظموا التذاكر وحركة اليوم",
-  "المعمل": "بيعمل التحاليل في القافلة وبيطلع نتايجها",
-  "الصيدلية": "بتجهز العلاج وبتصرفه للحالات بعد الكشف",
-  "التوعية والسكريننج": "بتقدم رسائل صحية وقياسات وفحص مبدئي للأهالي",
-  "الميديا": "بتصور اليوم وبتوثقه وبتنشر أخبار الفرع",
-  "حفلة الأطفال (كيدزينيا)": "بتعمل أنشطة ولعب وتوعية للأطفال وقت القافلة",
-  "الورشة": "بتجهز معدات القافلة قبل النزول وبعده",
-  "الأسنان": "بتشغّل عيادة الأسنان في القافلة",
-  "HR": "بتتابع المتطوعين الجدد والمقابلات والتنظيم الداخلي",
-};
 
-const COMMITTEE_ICONS: Record<string, string> = {
-  "استكشاف وتغذية": "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM21 21l-4.3-4.3",
-  "الدعايا": "M3 11l14-6v14L3 13v-2ZM7 13v6a2 2 0 0 0 4 0v-4.5M17 8a4 4 0 0 1 0 8",
-  "العيادات": "M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M2 21h20M12 7v6M9 10h6M18 13h2a1 1 0 0 1 1 1v7",
-  "الانفكشن": ICONS.shield,
-  "دكاترة": "M5 3v5a5 5 0 0 0 10 0V3M5 3H3m2 0h2m6 0h2m-2 0h-2M10 13v3a5 5 0 0 0 5 5h1a4 4 0 0 0 4-4v-1M20 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
-  "تنظيم": "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",
-  "المعمل": "M9 3h6M10 3v6L4.5 19a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 9V3M7.5 15h9",
-  "الصيدلية": "M10.5 3.5a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7l7-7ZM8.5 8.5l7 7",
-  "التوعية والسكريننج": "M11 5 6 9H3v6h3l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13",
-  "الميديا": "M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1ZM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
-  "حفلة الأطفال (كيدزينيا)": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8.5 14a5 5 0 0 0 7 0M9 9h.01M15 9h.01",
-  "الورشة": "M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18v3h3l5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7Z",
-  "الأسنان": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8 10h8M9 10v4M12 10v5M15 10v4",
-  "HR": ICONS.users,
-};
 
-const NAV_LINKS = [
-  { href: "#about", label: "عن القوافل" },
-  { href: "#committees", label: "اللجان" },
-  { href: "#events", label: "الفعاليات" },
-  { href: "#portal", label: "بوابة المتطوعين" },
-  { href: "#branch", label: "الفرع والتواصل" },
-];
 
 function LogoMark({ light = false }: { light?: boolean }) {
   return (
@@ -419,106 +359,10 @@ function SectionHeading({
   );
 }
 
-const FEATURES = [
-  {
-    icon: "M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9",
-    title: "تسجيل وانترفيو واعتماد",
-    text: "سجل بياناتك مرة واحدة، واحضر انترفيو آخر سبت من الشهر، وبعده حسابك بيتعتمد قبل أول قافلة.",
-  },
-  {
-    icon: ICONS.calendar,
-    title: "قوافل وفعاليات",
-    text: "شوف القوافل القادمة وسجل نفسك بضغطة، بدل روابط واتساب المتفرقة.",
-  },
-  {
-    icon: ICONS.bell,
-    title: "إشعارات",
-    text: "تنبيهات القوافل الجديدة واعتماد الحساب تصلك داخل حسابك.",
-  },
-  {
-    icon: ICONS.user,
-    title: "ملفك وسجل تقديمك",
-    text: "بياناتك وحالة حسابك وتقديمك على كل قافلة محفوظة في مكان واحد.",
-  },
-  {
-    icon: ICONS.message,
-    title: "اقتراحات وشكاوى",
-    text: "رسالتك توصل للإدارة مسجلة ومنظمة، مع متابعة ورد.",
-  },
-  {
-    icon: ICONS.chart,
-    title: "استطلاعات رأي",
-    text: "صوتك في قرارات الفرع، والنتائج تظهر للإدارة بالأرقام.",
-  },
-];
 
-const STEPS = [
-  {
-    n: "1",
-    title: "سجّل بياناتك",
-    text: "الاسم، تاريخ الميلاد، الكلية، واللجنة اللي تحب تنضم لها.",
-  },
-  {
-    n: "2",
-    title: "احضر الانترفيو",
-    text: "الانترفيو آخر سبت من كل شهر. سجّل فيه من بوابة المتطوعين واحضره، وقبل الحضور مش هتقدر تقدم على قافلة أو كامب أو إيفنت. المتطوع القديم اللي حضر قبل كده يقدر يطلب تخطي الانترفيو، والتخطي باعتماد الإدارة.",
-  },
-  {
-    n: "3",
-    title: "سجّل في القافلة",
-    text: "اختار القافلة أو الفعالية القادمة، وسجّل نفسك بضغطة واحدة.",
-  },
-];
 
-const SLIDES = [
-  {
-    src: sliderDeparture,
-    alt: "متطوعو قوافل طبية رسالة فيصل متجمعين قبل تحرك القافلة",
-    caption: "تحرك القافلة من الفرع",
-  },
-  {
-    src: sliderOrganization,
-    alt: "لجنة التنظيم بتستقبل الأهالي وتنظم التذاكر في القافلة",
-    caption: "استقبال وتنظيم الحالات",
-  },
-  {
-    src: sliderLab,
-    alt: "سحب عينة تحليل لطفل في معمل القافلة",
-    caption: "تحاليل في معمل القافلة",
-  },
-  {
-    src: sliderPharmacyWindow,
-    alt: "صرف العلاج للحالات من شباك صيدلية القافلة",
-    caption: "صرف العلاج من الصيدلية",
-  },
-];
 
-const COMMITTEE_IMAGES: Record<string, string> = {
-  "استكشاف وتغذية": committeeExplore,
-  "الدعايا": committeePublicity,
-  "العيادات": committeeClinics,
-  "الانفكشن": committeeInfection,
-  "دكاترة": committeeDoctors,
-  "تنظيم": committeeOrganization,
-  "المعمل": committeeLab,
-  "الصيدلية": committeePharmacy,
-  "التوعية والسكريننج": committeeAwareness,
-  "الميديا": committeeMedia,
-  "حفلة الأطفال (كيدزينيا)": committeeChildren,
-  "الورشة": committeeWorkshop,
-  "الأسنان": committeeDental,
-  "HR": committeeHr,
-};
 
-const WHATSAPP_NUMBER = "201125437834";
-const donateHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-  "أهلًا، عايز أتبرع لقوافل طبية رسالة فيصل",
-)}`;
-const sponsorHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-  "أهلًا، عايز أرعى قافلة طبية مع رسالة فيصل",
-)}`;
-const FACEBOOK_PAGE = "https://www.facebook.com/QwafTbytRsaltFysl";
-const INSTAGRAM_PAGE = "https://www.instagram.com/qawafel_tebyah_fa/";
 
 function HeroSlider() {
   const [index, setIndex] = useState(0);
@@ -575,6 +419,7 @@ function HeroSlider() {
             <span className={`block h-3.5 rounded-full transition-all ${i === index ? "w-10 bg-white" : "w-3.5 bg-white/60 hover:bg-white/85"}`} />
           </button>
         ))}
+        <button type="button" aria-pressed={paused} aria-label={paused ? "تشغيل صور الهيرو" : "إيقاف صور الهيرو"} onClick={() => setPaused(v => !v)} className="flex h-12 min-w-11 items-center justify-center rounded-full bg-black/40 px-3 text-sm font-bold text-white backdrop-blur">{paused ? "▶" : "⏸"}</button>
       </div>
       <p className="absolute bottom-4 right-4 z-10 hidden rounded-full bg-black/35 px-3.5 py-1 text-sm font-semibold text-white backdrop-blur sm:block">
         {slide.caption} — من قوافلنا
@@ -586,16 +431,16 @@ function HeroSlider() {
 function PublicSite() {
   const [menuOpen,setMenuOpen]=useState(false);
   const [eventFilter, setEventFilter] = useState<string>("all");
-  const [selectedEvent,setSelectedEvent]=useState<any>(null);
+  const [selectedEvent,setSelectedEvent]=useState<Row|null>(null);
 
-  const [data, setData] = useState<any>(STATIC_PUBLIC_HOME);
-  useEffect(()=>{fetchPublicHome().then(setData).catch(()=>{});},[]);
+  const [data, setData] = useState<Row>(STATIC_PUBLIC_HOME as Row);
+  useEffect(()=>{fetchPublicHome().then(d=>setData(d as Row)).catch(()=>{});},[]);
   useEffect(()=>{
-    const events=(data?.upcomingEvents??[]).filter((e:any)=>e?.title&&e?.date);
+    const events=(data?.upcomingEvents??[]).filter((e:Row)=>e?.title&&e?.date);
     let el=document.getElementById("qwafel-events-schema") as HTMLScriptElement|null;
     if(!events.length){el?.remove();return;}
     if(!el){el=document.createElement("script");el.id="qwafel-events-schema";el.type="application/ld+json";document.head.appendChild(el);}
-    el.textContent=JSON.stringify({"@context":"https://schema.org","@type":"ItemList","itemListElement":events.map((e:any,i:number)=>({
+    el.textContent=JSON.stringify({"@context":"https://schema.org","@type":"ItemList","itemListElement":events.map((e:Row,i:number)=>({
       "@type":"ListItem","position":i+1,"item":{
         "@type":"Event","name":e.title,
         "startDate":e.time&&/^\d{1,2}:\d{2}/.test(e.time)?`${e.date}T${e.time}`:e.date,
@@ -611,11 +456,11 @@ function PublicSite() {
   },[data]);
   const upcoming = data?.upcomingEvents ?? [];
   const nextEvent = upcoming[0];
-  const eventKinds = [...new Set(upcoming.map((e:any) => e.kind))];
+  const eventKinds = [...new Set(upcoming.map((e:Row) => e.kind))];
   const visibleEvents =
     eventFilter === "all"
       ? upcoming
-      : upcoming.filter((e:any) => e.kind === eventFilter);
+      : upcoming.filter((e:Row) => e.kind === eventFilter);
   const committees = COMMITTEES.filter((c) => c !== "أخرى");
 
   const news = [
@@ -735,7 +580,7 @@ function PublicSite() {
             قوافل طبية رسالة فيصل
           </span>
           <h1 className="mt-4 max-w-2xl font-[family-name:var(--font-display)] text-4xl font-bold leading-[1.3] sm:text-5xl">
-            مستشفى متنقلة متكاملة ليوم واحد… في قلب القرى المحتاجة
+            مستشفى متنقلة طبية متكاملة ليوم واحد… في قلب القرى المحتاجة
           </h1>
           <p className="mt-3.5 max-w-xl text-lg leading-relaxed text-white">
             بنساعد أهالينا في القرى الضعيفة اللي مفيهاش خدمات طبية،
@@ -810,7 +655,7 @@ function PublicSite() {
           <div>
             <SectionHeading
               title="عن القوافل الطبية"
-              sub="القافلة الطبية مستشفى متنقلة متكاملة بتتنقل للقرية ليوم واحد: بنساعد الناس اللي في القرى الضعيفة اللي مفيهاش خدمات طبية، وبنقدم لهم كشف في عيادات تخصصات مختلفة، ومعمل تحاليل، وصيدلية بتصرف العلاج، وفرق توعية وتنظيم بتستقبل الأهالي من أول اليوم لآخره."
+              sub="القافلة الطبية مستشفى متنقلة طبية متكاملة بتتنقل للقرية ليوم واحد: بنساعد الناس اللي في القرى الضعيفة اللي مفيهاش خدمات طبية، وبنقدم لهم كشف في عيادات تخصصات مختلفة، ومعمل تحاليل، وصيدلية بتصرف العلاج، وفرق توعية وتنظيم بتستقبل الأهالي من أول اليوم لآخره."
             />
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               {[
@@ -900,7 +745,7 @@ function PublicSite() {
             />
             {data && upcoming.length > 0 && (
               <p className="text-sm font-semibold text-[var(--dim)]">
-                عندنا {arNum(upcoming.length)} فعالية جاية
+                عندنا {arNum(upcoming.length)} فعاليات جاية
               </p>
             )}
           </div>
@@ -945,8 +790,8 @@ function PublicSite() {
           ) : (
             selectedEvent ? <div className="mt-7"><EventDetails event={selectedEvent} onBack={()=>setSelectedEvent(null)} actions={<a href="#portal" className={btnPrimary}>قدّم من البوابة</a>}/></div> :
             <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {visibleEvents.map((e:any) => (
-                <PublicEventCard key={e.id} event={e} onOpen={()=>{setSelectedEvent(e);window.scrollTo({top:0,behavior:"smooth"});}} />
+              {visibleEvents.map((e:Row) => (
+                <PublicEventCard key={e.id} event={e as never} onOpen={()=>{setSelectedEvent(e);window.scrollTo({top:0,behavior:"smooth"});}} />
               ))}
             </div>
           )}
@@ -1207,9 +1052,9 @@ const escHtml=(v:unknown)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<"
 function eventStatusLabel(st:string){return st==="approved"?"مقبول":st==="rejected"?"مرفوض":"قيد المراجعة";}
 
 function ageFromBirthDate(v:unknown){const d=new Date(`${String(v||"")}T00:00:00`);if(!v||Number.isNaN(d.getTime()))return "";const now=new Date();let age=now.getFullYear()-d.getFullYear();if(now.getMonth()<d.getMonth()||(now.getMonth()===d.getMonth()&&now.getDate()<d.getDate()))age--;return age>=0&&age<130?age:"";}
-const housingOf=(a:any)=>[a.address,a.governorate].filter(Boolean).join("، ");
+const housingOf=(a:Row)=>[a.address,a.governorate].filter(Boolean).join("، ");
 const ratingLabel=(v:unknown)=>v===null||v===undefined||v===""?"—":`${Number(v).toLocaleString("en-US")} / ٥`;
-function AdminRating({value,onRate}:{value:any;onRate:(rating:number|null)=>void}){
+function AdminRating({value,onRate}:{value:number|null|undefined;onRate:(rating:number|null)=>void}){
  const current=Number(value)||0;
  return <span className="inline-flex items-center gap-1" aria-label="تقييم المتطوع من 5">
   <strong className="text-sm">التقييم:</strong>
@@ -1218,9 +1063,9 @@ function AdminRating({value,onRate}:{value:any;onRate:(rating:number|null)=>void
   {current>0&&<button type="button" className="text-xs font-bold text-[var(--accent)] underline" onClick={()=>onRate(null)}>مسح</button>}
  </span>;
 }
-const attendanceLabel=(a:any)=>a.attendance==="present"?"جه":a.attendance==="absent"?"ما جاش":"لسه ما اتسجلش";
-const penaltyText=(a:any)=>a.volunteer_status==="suspended"||a.status==="suspended"?"الحساب موقوف بسبب تكرار الغياب":(a.ban_events_remaining||0)>0?`محظور فعاليتين (متبقي ${a.ban_events_remaining})`:"لا يوجد حظر أو إيقاف";
-function downloadEventExcel(event:any,applicants:any[]){
+const attendanceLabel=(a:Row)=>a.attendance==="present"?"جه":a.attendance==="absent"?"ما جاش":"لسه ما اتسجلش";
+const penaltyText=(a:Row)=>a.volunteer_status==="suspended"||a.status==="suspended"?"الحساب موقوف بسبب تكرار الغياب":(a.ban_events_remaining||0)>0?`محظور فعاليتين (متبقي ${a.ban_events_remaining})`:"لا يوجد حظر أو إيقاف";
+function downloadEventExcel(event:Row,applicants:Row[]){
  const headers=["الاسم","رقم الفون","السكن","اللجنة","السن","الكلية","عدد المشاركات","التقييم من 5","الحضور","عدد مرات الغياب","الحظر/الإيقاف"];
  const rows=[headers,...applicants.map(a=>[a.name??"",a.phone??"",housingOf(a),a.committee??"",ageFromBirthDate(a.birth_date),a.college??"",a.participation_count??0,a.rating??"",attendanceLabel(a),a.absence_count??0,penaltyText(a)])];
  const col=(i:number)=>String.fromCharCode(65+i);
@@ -1258,7 +1103,7 @@ function downloadEventExcel(event:any,applicants:any[]){
  a.download=`${String(event.title||"الفعالية").replace(/[\\/:*?"<>|]/g,"-")}-المتقدمون.xlsx`;a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
-function downloadEventPdf(event:any,applicants?:any[]){
+function downloadEventPdf(event:Row,applicants?:Row[]){
  const rows=([
   ["النوع",KIND_LABELS[event.kind]??event.kind],
   ["التاريخ",formatDateRangeAr(event.date,event.end_date)],
@@ -1279,14 +1124,14 @@ function downloadEventPdf(event:any,applicants?:any[]){
  w.document.open();w.document.write(html);w.document.close();
 }
 
-function downloadCertificate(event:any,profile:any){
+function downloadCertificate(event:Row,profile:Row){
  const when=formatDateRangeAr(event.date,event.end_date);
  const html=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>شهادة حضور ${escHtml(event.title)}</title><style>@page{size:A4 landscape;margin:14mm}body{font-family:Arial,Tahoma,sans-serif;color:#17212b}.cert{border:4px solid #013a75;border-radius:22px;padding:48px;text-align:center;background:#fbfdff}h1{color:#013a75;font-size:44px}.name{font-size:36px;font-weight:bold;color:#013a75}.event{font-size:28px;font-weight:bold}.small{color:#667}</style></head><body><div class="cert"><p style="color:#0aa58a;font-weight:bold">جمعية رسالة — فرع فيصل</p><h1>شهادة حضور</h1><p>تشهد قوافل طبية رسالة فيصل بأن</p><p class="name">${escHtml(profile.name)}</p><p>قد حضر/ت فعالية</p><p class="event">${escHtml(event.title)}</p><p>بتاريخ ${escHtml(when)}${event.location?` في ${escHtml(event.location)}`:''}</p><p>شكرًا لمشاركتك وتطوعك معانا.</p><p class="small">تصميم مبدئي قابل للتعديل باتفاق الإدارة.</p></div><script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`;
  const w=window.open("","_blank");if(!w){alert("المتصفح منع نافذة الشهادة. اسمح بالنوافذ المنبثقة.");return;}
  w.document.open();w.document.write(html);w.document.close();
 }
-const emailStatusLabel=(m:any)=>!m?"لسه ما اتجهزش":m.status==="sent"?"اتبعت":m.status==="not_configured"?"مستني تفعيل خدمة الإيميل":m.status==="failed"?"فشل الإرسال وهيتحاول تاني":"في قائمة الإرسال";
-function EventDetails({event,onBack,actions,applicants,applicantActions,attendanceActions}:{event:any;onBack:()=>void;actions?:ReactNode;applicants?:any[];applicantActions?:(a:any)=>ReactNode;attendanceActions?:(a:any,started:boolean)=>ReactNode}){
+const emailStatusLabel=(m:Row|null)=>!m?"لسه ما اتجهزش":m.status==="sent"?"اتبعت":m.status==="not_configured"?"مستني تفعيل خدمة الإيميل":m.status==="failed"?"فشل الإرسال وهيتحاول تاني":"في قائمة الإرسال";
+function EventDetails({event,onBack,actions,applicants,applicantActions,attendanceActions}:{event:Row;onBack:()=>void;actions?:ReactNode;applicants?:Row[];applicantActions?:(a:Row)=>ReactNode;attendanceActions?:(a:Row,started:boolean)=>ReactNode}){
  const rows=([
   ["النوع",KIND_LABELS[event.kind]??event.kind],
   ["التاريخ",formatDateRangeAr(event.date,event.end_date)],
@@ -1314,12 +1159,12 @@ function EventDetails({event,onBack,actions,applicants,applicantActions,attendan
     {event.description&&<div className="rounded-2xl bg-[var(--surface-alt)] p-4 sm:col-span-2"><strong className="block text-[var(--accent)]">الوصف</strong><p className="whitespace-pre-wrap leading-relaxed">{event.description}</p></div>}
    </div>
   </article>
-  {applicants&&attendanceActions&&(()=>{const approved=applicants.filter((a:any)=>a.status==="approved");const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());const started=today>=event.date;const present=approved.filter((a:any)=>a.attendance==="present").length;const absent=approved.filter((a:any)=>a.attendance==="absent").length;return <article className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 sm:p-7">
+  {applicants&&attendanceActions&&(()=>{const approved=applicants.filter((a:Row)=>a.status==="approved");const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());const started=today>=event.date;const present=approved.filter((a:Row)=>a.attendance==="present").length;const absent=approved.filter((a:Row)=>a.attendance==="absent").length;return <article className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 sm:p-7">
    <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">حضور الفعالية</h3>
    <p className="mt-1 text-sm font-semibold text-[var(--dim)]">المقبولون: {approved.length} · جه: {present} · ما جاش: {absent} · لسه: {approved.length-present-absent}</p>
    <p className="mt-1 text-sm text-[var(--dim)]">{started?"علّم جنب كل متطوع مقبول جه ولا ما جاش. الغياب أول مرة بيحظر فعاليتين، وتكراره بيوقف الحساب تلقائيًا.":"قائمة الحضور هتتفعّل من يوم الفعالية. الغياب أول مرة بيحظر فعاليتين، وتكراره بيوقف الحساب تلقائيًا."}</p>
    {approved.length===0?<p className="mt-3 text-sm text-[var(--dim)]">مفيش متقدمين مقبولين لسه.</p>:<div className="mt-4 grid gap-2">
-    {approved.map((a:any)=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
+    {approved.map((a:Row)=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
      <span><strong>{a.name}</strong> · {a.committee} · <span dir="ltr">{a.phone}</span><span className="block font-bold">{a.attendance==="present"?"✓ جه":a.attendance==="absent"?"✕ ما جاش":"لسه ما اتسجلش"} · مرات الغياب: {a.absence_count??0} · {penaltyText(a)}</span></span>
      <span className="flex flex-wrap gap-1">{attendanceActions(a,started)}</span>
     </div>)}
@@ -1328,7 +1173,7 @@ function EventDetails({event,onBack,actions,applicants,applicantActions,attendan
   {applicants&&<article className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 sm:p-7">
    <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">المتقدمون ({applicants.length})</h3>
    {applicants.length===0?<p className="mt-2 text-sm text-[var(--dim)]">مفيش متقدمين لسه.</p>:<div className="mt-4 grid gap-2">
-    {applicants.map((a:any)=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
+    {applicants.map((a:Row)=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
      <span><strong>{a.name}</strong> · {a.committee} · <span dir="ltr">{a.phone}</span> · {eventStatusLabel(a.status)} · الحضور: {attendanceLabel(a)} · المشاركات: {a.participation_count??0} · التقييم: {ratingLabel(a.rating)} · الغياب: {a.absence_count??0} · {penaltyText(a)}<span className="block">إيميل الموافقة: {emailStatusLabel(a.approval_email)} · إيميل الشهادة: {emailStatusLabel(a.certificate_email)}</span></span>
      {applicantActions&&<span className="flex gap-1">{applicantActions(a)}</span>}
     </div>)}
@@ -1384,7 +1229,7 @@ function PublicEventCard({ event,onOpen }: { event: PublicEvent;onOpen?:()=>void
       {event.capacity != null && event.capacity > 0 && (
         <div className="mt-3.5">
           <div className="goal-progress" role="progressbar" aria-label={`اكتمال أماكن ${event.title}`} aria-valuemin={0} aria-valuemax={event.capacity} aria-valuenow={Math.min(event.approvedCount, event.capacity)}>
-            <div className="goal-progress__fill" style={{ ["--value" as any]: Math.min(event.approvedCount, event.capacity), ["--max" as any]: event.capacity }} />
+            <div className="goal-progress__fill" style={{ ["--value" as string]: Math.min(event.approvedCount, event.capacity), ["--max" as string]: event.capacity }} />
           </div>
           <p className="mt-1 text-xs font-bold text-[var(--dim)]">{arNum(Math.round(Math.min(100, (event.approvedCount / event.capacity) * 100)))}٪ من الأماكن اكتملت{event.approvedCount < event.capacity ? ` · فاضل ${arNum(event.capacity - event.approvedCount)} مكان` : ""}</p>
         </div>
@@ -1474,12 +1319,10 @@ function PortalAccess() {
       setMode("register");
     };
     window.addEventListener("qwafel-committee", onCommittee);
-    const token = localStorage.getItem("qwafel-session-token");
-    if (token) {
-      fetchMe(token)
-        .then((r) => setProfile(r.profile))
-        .catch(() => localStorage.removeItem("qwafel-session-token"));
-    }
+    fetchMe("").then((r) => setProfile(r.profile)).catch(() => {
+      const token = localStorage.getItem("qwafel-session-token");
+      if (token) fetchMe(token).then((r) => setProfile(r.profile)).catch(() => localStorage.removeItem("qwafel-session-token"));
+    });
     return () => window.removeEventListener("qwafel-committee", onCommittee);
   }, []);
 
@@ -1489,7 +1332,7 @@ function PortalAccess() {
     const fd = new FormData(e.currentTarget);
     try {
       const r = await loginVolunteer(String(fd.get("identifier") || ""), String(fd.get("password") || ""));
-      localStorage.setItem("qwafel-session-token", r.token);
+      await persistSession(r.token, "volunteer");
       setProfile(r.profile);
     } catch (err) {
       setError(err instanceof Error ? err.message : "حصلت مشكلة، جرّب تاني.");
@@ -1519,7 +1362,7 @@ function PortalAccess() {
         travelIssue: get("travelIssue"), travelIssueDetails: get("travelIssueDetails"), goals: get("goals"), isReturningVolunteer: get("isReturningVolunteer"), idPhoto, personalPhoto,
       });
       localStorage.removeItem(REG_DRAFT_KEY); setDraft(null);
-      if ((r as any).token) localStorage.setItem("qwafel-session-token", (r as any).token);
+      if (r.token) await persistSession(r.token, "volunteer");
       setNotice(r.profile.interviewStatus==="skip_pending" ? "تم التسجيل. طلبت تخطي الانترفيو كمتطوع قديم، والتخطي مستني اعتماد الأدمن، ولحد ما يتعتمد مش هتقدر تقدم على قافلة أو كامب أو إيفنت." : `تم التسجيل. لازم تسجل في انترفيو المتطوعين الجدد وتحضره، وهو آخر سبت من كل شهر${r.profile.nextInterviewDate?` والجاي ${formatDateAr(r.profile.nextInterviewDate)}`:""}. قبل حضور الانترفيو مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت.`);
       setProfile(r.profile);
     } catch (err) {
@@ -1544,10 +1387,11 @@ function PortalAccess() {
     setDraft(d);
   };
 
+  const AUTO_COMPLETE: Record<string,string> = { name:"name", phone:"tel", email:"email", nationality:"country-name", address:"street-address", emergencyName:"name", emergencyPhone:"tel" };
   const field = (label: string, name: string, props: Record<string, unknown> = {}) => (
     <div>
       <label htmlFor={`reg-${name}`} className={labelCls}>{label}</label>
-      <input id={`reg-${name}`} name={name} className={inputCls} defaultValue={draft?.fields?.[name] || ""} {...props} />
+      <input id={`reg-${name}`} name={name} autoComplete={AUTO_COMPLETE[name]} className={inputCls} defaultValue={draft?.fields?.[name] || ""} {...props} />
     </div>
   );
 
@@ -1708,11 +1552,11 @@ function BottomNav({items,tab,onChange}:{items:[string,string,string,(number|str
 }
 
 function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;notice:string;onLogout:()=>void}){
- const token=localStorage.getItem("qwafel-session-token")||"";
+ const token=currentToken("volunteer");
  const [home,setHome]=useState<VolunteerHome|null>(null);
- const [tab,setTab]=useState("home"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||""); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<any>(null);
+ const [tab,setTab]=useState("home"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||""); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
  const load=()=>fetchHome(token).then(setHome).catch(e=>setError(e.message));
- useEffect(()=>{if(token)void load();},[]);
+ useEffect(()=>{void load();},[]);
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}};
  return <section className="pb-28 pt-2" aria-label="بوابة المتطوع">
   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1723,14 +1567,14 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
   {(()=>{const me=home?.profile||profile;const iv=(home?.events||[]).find(e=>e.kind==="interview"&&(e.end_date||e.date)>=todayCairo());if(me.interviewStatus==="skip_pending")return <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">طلبت تخطي الانترفيو كمتطوع قديم، والتخطي مستني اعتماد الأدمن. لحد ما يتعتمد مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت.</p>;if(me.interviewRequired)return <div className="mt-3 rounded-xl bg-amber-50 p-4 text-sm font-bold text-amber-900"><p>لازم تسجل في انترفيو المتطوعين الجدد وتحضره الأول. الانترفيو آخر سبت من كل شهر{me.nextInterviewDate?`، والجاي ${formatDateAr(me.nextInterviewDate)}`:""} في فرع فيصل. قبل حضور الانترفيو مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابك هيتعتمد.</p>{iv?(iv.myStatus?<p className="mt-2">إنت مسجل في الانترفيو الجاي ✓ متنساش تحضر.</p>:<button className={`${btnPrimary} mt-3`} onClick={()=>void act(()=>applyEvent(token,iv.id),"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.")}>سجّل في الانترفيو الجاي</button>):null}</div>;return null;})()}
   {profile.status==="pending"&&!(home?.profile||profile).interviewRequired&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">طلبك قيد المراجعة عند الإدارة. أول ما يتعتمد هتقدر تقدم في القوافل والفعاليات.</p>}
   {(home?.profile||profile).status==="suspended"&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-800">حسابك موقوف بسبب تكرار الغياب بعد القبول في فعالية. مش هتقدر تقدم في فعاليات، كلّم الإدارة.</p>}
-  {(home?.profile||profile).status!=="suspended"&&((home?.profile||profile).banEventsRemaining||0)>0&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">إنت محظور من التقديم في {(home?.profile||profile).banEventsRemaining===1?"فعالية واحدة جاية":"فعاليتين جايين"} بسبب الغياب{((home?.profile||profile).bannedEvents||[]).length?`: ${((home?.profile||profile).bannedEvents||[]).map((e:any)=>`${e.title} (${formatDateRangeAr(e.date,e.end_date)})`).join("، ")}`:""}. لو الغياب اتكرر حسابك هيتوقف تلقائيًا.</p>}
+  {(home?.profile||profile).status!=="suspended"&&((home?.profile||profile).banEventsRemaining||0)>0&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">إنت محظور من التقديم في {(home?.profile||profile).banEventsRemaining===1?"فعالية واحدة جاية":"فعاليتين جايين"} بسبب الغياب{((home?.profile||profile).bannedEvents||[]).length?`: ${((home?.profile||profile).bannedEvents||[]).map((e:Row)=>`${e.title} (${formatDateRangeAr(e.date,e.end_date)})`).join("، ")}`:""}. لو الغياب اتكرر حسابك هيتوقف تلقائيًا.</p>}
   <PushButton token={token}/>
   {msg&&<p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
   {error&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
   <BottomNav tab={tab} onChange={k=>{setTab(k);setSelectedEventId(null);}} items={[["home","الرئيسية",ICONS.home],["events","الفعاليات",ICONS.calendar],["announcements","الإعلانات",ICONS.bell,home?.unreadCount||0],["polls","الاستطلاعات",ICONS.chart],["feedback","اقتراح",ICONS.message],["profile","ملفي",ICONS.user]]}/>
   {!home?<Loading/>:<>
   {tab==="home"&&<div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-    {[[home.events.length,"قافلة وفعالية"],[home.announcements.length,"إعلان"],[home.polls.length,"استطلاع"],[home.unreadCount,"إشعار جديد"]].map(([n,t]:any)=>(
+    {[[home.events.length,"قافلة وفعالية"],[home.announcements.length,"إعلان"],[home.polls.length,"استطلاع"],[home.unreadCount,"إشعار جديد"]].map(([n,t]:Pair)=>(
       <div key={t} className="rounded-2xl bg-[var(--surface-alt)] p-4 text-center">
         <p className="font-[family-name:var(--font-display)] text-3xl font-bold text-[var(--accent)]">{n}</p>
         <p className="mt-1 text-sm font-semibold text-[var(--dim)]">{t}</p>
@@ -1775,10 +1619,10 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
       ["التطوع",[["الإتاحة",profile.availability],["الخبرة السابقة",profile.experience],["مقاس التيشيرت",profile.tshirt],["عايز يتعلم",profile.wantsToLearn],["الأهداف",profile.goals],["عرف عننا منين",profile.heardFrom]]],
       ["الصحة والسفر",[["مشكلة صحية",profile.hasHealthIssue?"أيوه":"لا"],["تفاصيل المشكلة الصحية",profile.healthIssueDetails],["مشكلة سفر للقوافل/الكامبات",profile.travelIssue==="none"?"مفيش":profile.travelIssue],["تفاصيل مشكلة السفر",profile.travelIssueDetails]]],
       ["الطوارئ",[["اسم قريب الطوارئ",profile.emergencyName],["صلة القرابة",profile.emergencyRelation],["رقم الطوارئ",profile.emergencyPhone]]],
-     ].map(([title,rows]:any)=>(
+     ].map(([title,rows]:Pair)=>(
       <div key={title} className="rounded-2xl border border-[var(--border)] p-4 text-sm leading-loose">
        <h3 className="mb-2 font-bold text-[var(--accent)]">{title}</h3>
-       {rows.filter(([,v]:any)=>v).map(([k,v]:any)=><p key={k}>{k}: <strong>{v}</strong></p>)}
+       {rows.filter(([,v]:Pair)=>v).map(([k,v]:Pair)=><p key={k}>{k}: <strong>{v}</strong></p>)}
       </div>))}
      <p className="text-sm text-[var(--dim)]">سجل تقديمك بيظهر في تبويب القوافل والفعاليات جنب كل فعالية قدمت فيها.</p></div>}
    {tab==="home"&&home.announcements.length===0&&home.events.length===0&&<p className="text-sm text-[var(--dim)]">مفيش إعلانات أو فعاليات معلنة دلوقتي.</p>}
@@ -1786,8 +1630,8 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
  </section>;
 }
 
-function MfaCard({token,admin,onChange}:{token:string;admin:any;onChange:()=>void}){
- const [setup,setSetup]=useState<any>(null);const [code,setCode]=useState("");const [recovery,setRecovery]=useState<string[]>([]);const [err,setErr]=useState("");const [password,setPassword]=useState("");
+function MfaCard({token,admin,onChange}:{token:string;admin:Row|null;onChange:()=>void}){
+ const [setup,setSetup]=useState<Row|null>(null);const [code,setCode]=useState("");const [recovery,setRecovery]=useState<string[]>([]);const [err,setErr]=useState("");const [password,setPassword]=useState("");
  const run=async(fn:()=>Promise<void>)=>{try{setErr("");await fn();}catch(e){setErr(e instanceof Error?e.message:"حصلت مشكلة.");}};
  return <div className="grid gap-3 rounded-2xl border border-[var(--border)] p-4">
   <strong>التحقق بخطوتين لحسابك {admin?.mfaEnabled?"✅ مفعّل":""}</strong>
@@ -1812,22 +1656,22 @@ function MfaCard({token,admin,onChange}:{token:string;admin:any;onChange:()=>voi
 }
 
 function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
- const [token,setToken]=useState(()=>localStorage.getItem("qwafel-admin-token")||"");
+ const [token,setToken]=useState(()=>currentToken("admin")||"cookie");
  const [tab,setTab]=useState("volunteers"); const [error,setError]=useState(""); const [msg,setMsg]=useState(""); const [busy,setBusy]=useState(false);
- const [volunteers,setVolunteers]=useState<AdminVolunteer[]>([]); const [status,setStatus]=useState(""); const [q,setQ]=useState(""); const [committee,setCommittee]=useState(""); const [committeeCounts,setCommitteeCounts]=useState<Record<string,number>>({}); const [admin,setAdmin]=useState<any>(()=>{try{return JSON.parse(localStorage.getItem("qwafel-admin-profile")||"null")}catch{return null}}); const [cadre,setCadre]=useState<any[]>([]); const [editCadre,setEditCadre]=useState<any>(null);
- const [content,setContent]=useState<any>({events:[],announcements:[],polls:[]}); const [feedback,setFeedback]=useState<any[]>([]);
- const [apps,setApps]=useState<Record<number,any[]>>({}); const [editEvent,setEditEvent]=useState<any>(null); const [selectedVolunteerId,setSelectedVolunteerId]=useState<number|null>(null); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<any>(null);
+ const [volunteers,setVolunteers]=useState<AdminVolunteer[]>([]); const [status,setStatus]=useState(""); const [q,setQ]=useState(""); const [committee,setCommittee]=useState(""); const [committeeCounts,setCommitteeCounts]=useState<Record<string,number>>({}); const [admin,setAdmin]=useState<Row|null>(()=>{try{return JSON.parse(localStorage.getItem("qwafel-admin-profile")||"null")}catch{return null}}); const [cadre,setCadre]=useState<Row[]>([]); const [editCadre,setEditCadre]=useState<Row|null>(null);
+ const [content,setContent]=useState<{events:Row[];announcements:Row[];polls:Row[]}>({events:[],announcements:[],polls:[]}); const [feedback,setFeedback]=useState<Row[]>([]);
+ const [apps,setApps]=useState<Record<number,Row[]>>({}); const [editEvent,setEditEvent]=useState<Row|null>(null); const [selectedVolunteerId,setSelectedVolunteerId]=useState<number|null>(null); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
  const [statusChoice,setStatusChoice]=useState<Record<number,string>>(()=>{try{return JSON.parse(localStorage.getItem("qwafel-admin-status-choice")||"{}")}catch{return {}}});
- async function load(t=token){if(!t)return;setBusy(true);try{
+ async function load(t=token){setBusy(true);try{
    const me=await fetchAdminMe(t); setAdmin(me.admin); localStorage.setItem('qwafel-admin-profile',JSON.stringify(me.admin));
    const [v,c,f]=await Promise.all([fetchAdminVolunteers(t,status,q,committee),fetchAdminContent(t),fetchFeedback(t)]);
    setVolunteers(v.volunteers);setCommitteeCounts(v.committeeCounts||{});setContent(c);setFeedback(f.feedback);
    if(me.admin.role==='board'){const cd=await fetchCadre(t);setCadre(cd.cadre);}else setCadre([]);
- }catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}finally{setBusy(false);}}
- useEffect(()=>{if(token)void load(token);},[]);
+ }catch(e){if(t==="cookie")setToken("");setError(e instanceof Error?e.message:"حصلت مشكلة.");}finally{setBusy(false);}}
+ useEffect(()=>{void load(token);},[]);
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}};
  if(!token)return <form className="grid gap-4 pt-6" onSubmit={async e=>{e.preventDefault();setBusy(true);const fd=new FormData(e.currentTarget);
-   try{const r=await loginAdmin(String(fd.get("email")),String(fd.get("password")),String(fd.get("mfaCode")||""));localStorage.setItem("qwafel-admin-token",r.token);localStorage.setItem("qwafel-admin-profile",JSON.stringify(r.admin));setAdmin(r.admin);setToken(r.token);window.dispatchEvent(new CustomEvent("qwafel-auth",{detail:{type:"admin"}}));await load(r.token);}
+   try{const r=await loginAdmin(String(fd.get("email")),String(fd.get("password")),String(fd.get("mfaCode")||""));await persistSession(r.token,"admin");localStorage.setItem("qwafel-admin-profile",JSON.stringify(r.admin));setAdmin(r.admin);setToken(r.token);window.dispatchEvent(new CustomEvent("qwafel-auth",{detail:{type:"admin"}}));await load(r.token);}
    catch(err){setError(err instanceof Error?err.message:"بيانات الدخول مش صحيحة.");}finally{setBusy(false);}}}>
   <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">دخول الإدارة</h3>
   <p className="mt-1 text-sm text-[var(--dim)]">للإدارة ومسؤولي البورد والمشروع بس، مش للمتطوعين.</p>
@@ -1839,18 +1683,18 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const download=(name:string,text:string,type:string)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();};
  return <section className="pb-28 pt-6" aria-label="لوحة الأدمن">
   <div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">لوحة الإدارة</h2>{admin&&<p className="mt-1 text-sm font-bold text-[var(--dim)]">{admin.name} · {admin.roleLabel}{admin.committee?` · ${admin.committee}`:""}</p>}</div>
-   <button className={btnGhost} onClick={()=>{localStorage.removeItem("qwafel-admin-token");localStorage.removeItem("qwafel-admin-profile");setAdmin(null);setToken("");onLogout?.();}}>خروج</button></div>
+   <button className={btnGhost} onClick={()=>{void logoutApi(token).catch(()=>{});localStorage.removeItem("qwafel-admin-token");sessionWindow().__qwafelAdminToken="";localStorage.removeItem("qwafel-admin-profile");setAdmin(null);setToken("");onLogout?.();}}>خروج</button></div>
   {msg&&<p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
   {error&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
   <BottomNav tab={tab} onChange={(k)=>{setTab(k);setSelectedVolunteerId(null);setSelectedEventId(null);setSelectedPhotos(null);}} items={[["volunteers","المتطوعين",ICONS.users,volunteers.length],["events","الفعاليات",ICONS.calendar],["announcements","الإعلانات",ICONS.bell],["polls","الاستطلاعات",ICONS.chart],["feedback","الاقتراحات",ICONS.message,feedback.length],...(admin?.role==="board"?[["cadre","الكادر",ICONS.shield,cadre.length] as [string,string,string,number]]:[]),["export","تصدير",ICONS.download]]}/>
   <div className="mt-5 grid gap-3">
-  {tab==="volunteers"&&(()=>{const selected=volunteers.find((v:any)=>v.id===selectedVolunteerId); const decided=selected?(statusChoice[selected.id]||(selected.status==="approved"||selected.status==="rejected"?selected.status:null)):null; const rememberChoice=(st:string)=>{if(!selected)return;const next={...statusChoice,[selected.id]:st};setStatusChoice(next);try{localStorage.setItem("qwafel-admin-status-choice",JSON.stringify(next));}catch{}}; const chooseStatus=(st:string,ok:string)=>{if(!selected)return;void act(async()=>{await setVolunteerStatus(token,selected.id,st);rememberChoice(st);},ok);}; return selected?<>
+  {tab==="volunteers"&&(()=>{const selected=volunteers.find((v:Row)=>v.id===selectedVolunteerId); const decided=selected?(statusChoice[selected.id]||(selected.status==="approved"||selected.status==="rejected"?selected.status:null)):null; const rememberChoice=(st:string)=>{if(!selected)return;const next={...statusChoice,[selected.id]:st};setStatusChoice(next);try{localStorage.setItem("qwafel-admin-status-choice",JSON.stringify(next));}catch{}}; const chooseStatus=(st:string,ok:string)=>{if(!selected)return;void act(async()=>{await setVolunteerStatus(token,selected.id,st);rememberChoice(st);},ok);}; return selected?<>
    <button className={btnGhost} onClick={()=>{setSelectedVolunteerId(null);setSelectedPhotos(null);}}>← رجوع لقائمة المتطوعين</button>
    <article className="rounded-2xl border border-[var(--border)] p-5">
     <div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">{selected.name}</h3>
     <p className="mt-1 text-sm text-[var(--dim)]">{selected.committee} · <span dir="ltr">{selected.phone}</span></p></div>
     <span className="text-sm font-bold">{selected.status==="approved"?"مقبول":selected.status==="suspended"?"موقوف":selected.status==="rejected"?"مرفوض":"قيد المراجعة"}</span></div>
-    <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">{[["الإيميل",selected.email],["تاريخ الميلاد",selected.birth_date],["الجنسية",selected.nationality],["المحافظة",selected.governorate],["العنوان",selected.address],["الكلية والفرقة",selected.college],["التيشيرت",selected.tshirt],["الإتاحة",selected.availability],["الخبرة",selected.experience],["عايز يتعلم",selected.wants_to_learn],["الأهداف",selected.goals],["عرف عننا منين",selected.heard_from],["مشكلة صحية",selected.has_health_issue?"أيوه":"لا"],["تفاصيل الصحة",selected.health_issue_details],["مشكلة سفر",selected.travel_issue],["تفاصيل السفر",selected.travel_issue_details],["قريب الطوارئ",selected.emergency_name],["صلة القرابة",selected.emergency_relation],["رقم الطوارئ",selected.emergency_phone],["تاريخ التسجيل",selected.created_at]].filter(([,x]:any)=>x).map(([k,x]:any)=><p key={k} className="rounded-xl bg-[var(--surface-alt)] p-3"><strong>{k}:</strong> {String(x)}</p>)}</div>
+    <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">{[["الإيميل",selected.email],["تاريخ الميلاد",selected.birth_date],["الجنسية",selected.nationality],["المحافظة",selected.governorate],["العنوان",selected.address],["الكلية والفرقة",selected.college],["التيشيرت",selected.tshirt],["الإتاحة",selected.availability],["الخبرة",selected.experience],["عايز يتعلم",selected.wants_to_learn],["الأهداف",selected.goals],["عرف عننا منين",selected.heard_from],["مشكلة صحية",selected.has_health_issue?"أيوه":"لا"],["تفاصيل الصحة",selected.health_issue_details],["مشكلة سفر",selected.travel_issue],["تفاصيل السفر",selected.travel_issue_details],["قريب الطوارئ",selected.emergency_name],["صلة القرابة",selected.emergency_relation],["رقم الطوارئ",selected.emergency_phone],["تاريخ التسجيل",selected.created_at]].filter(([,x]:Pair)=>x).map(([k,x]:Pair)=><p key={k} className="rounded-xl bg-[var(--surface-alt)] p-3"><strong>{k}:</strong> {String(x)}</p>)}</div>
     <div className="mt-4 grid gap-3 rounded-2xl bg-[var(--surface-alt)] p-4">
      <div className="flex flex-wrap items-center gap-3"><AdminRating value={selected.rating} onRate={rating=>void act(()=>setVolunteerRating(token,selected.id,rating),"اتحفظ التقييم.")}/><span className="text-sm font-bold">عدد المشاركات: {selected.participation_count??0}</span></div>
      <form key={`${selected.id}-${selected.admin_note||""}`} className="grid gap-2" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void act(()=>setVolunteerNote(token,selected.id,String(fd.get("note")||"")),"اتحفظ الموقف.");}}>
@@ -1858,13 +1702,13 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
       <textarea id="admin-volunteer-note" name="note" rows={3} defaultValue={selected.admin_note||""} className={inputCls} placeholder="اكتب موقف عن المتطوع…"/>
       <button className={btnPrimary}>حفظ الموقف</button>
      </form>
-     <div className="rounded-xl bg-[var(--surface)] p-3 text-sm"><strong>الحضور والعقوبة:</strong> مرات الغياب {selected.absence_count??0} · {penaltyText(selected)}{selected.bannedEvents?.length?` · الفعاليات المحظورة: ${selected.bannedEvents.map((e:any)=>e.title).join("، ")}`:""}
+     <div className="rounded-xl bg-[var(--surface)] p-3 text-sm"><strong>الحضور والعقوبة:</strong> مرات الغياب {selected.absence_count??0} · {penaltyText(selected)}{selected.bannedEvents?.length?` · الفعاليات المحظورة: ${selected.bannedEvents.map((e:Row)=>e.title).join("، ")}`:""}
       {((selected.absence_count||0)>0||selected.status==="suspended"||(selected.ban_events_remaining||0)>0)&&<button type="button" className={`${btnGhost} mr-2`} onClick={()=>{if(confirm("رفع الحظر/الإيقاف وتصفير عدّاد الغياب؟"))void act(()=>resetVolunteerPenalty(token,selected.id),"اترفع الحظر/الإيقاف واتصفّر عدّاد الغياب.");}}>رفع الحظر/الإيقاف</button>}
      </div>
      <p className="text-xs text-[var(--dim)]">التقييم والموقف للإدارة بس، ومش بيظهروا للمتطوع. الحظر والإيقاف بيظهروا للمتطوع.</p>
     </div>
     <div className="mt-4 grid gap-3 sm:grid-cols-2">
-     {[["صورة البطاقة",selectedPhotos?.idPhoto],["الصورة الشخصية",selectedPhotos?.personalPhoto]].map(([label,src]:any)=>(
+     {[["صورة البطاقة",selectedPhotos?.idPhoto],["الصورة الشخصية",selectedPhotos?.personalPhoto]].map(([label,src]:Pair)=>(
       <div key={label} className="rounded-2xl border border-[var(--border)] p-3">
        <strong className="mb-2 block">{label}</strong>
        {src?<img src={src} alt={label} className="max-h-80 w-full rounded-xl object-contain bg-[var(--surface-alt)]"/>:<p className="text-sm text-[var(--dim)]">{selectedPhotos?"مفيش صورة مرفوعة.":"بنحمّل الصور…"}</p>}
@@ -1903,24 +1747,24 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <select className={inputCls} value={committee} onChange={e=>setCommittee(e.target.value)}><option value="">كل اللجان</option>{COMMITTEES.map(c=><option key={c} value={c}>{c} ({committeeCounts[c]||0})</option>)}</select>
     <button className={btnPrimary} disabled={busy} onClick={()=>void load()}>بحث</button></div>
    <div className="flex gap-2 overflow-x-auto pb-1"><button className={!committee?btnPrimary:btnGhost} onClick={()=>setCommittee("")}>كل اللجان</button>{COMMITTEES.filter(c=>c!=="أخرى").map(c=><button key={c} className={`${committee===c?btnPrimary:btnGhost} shrink-0 whitespace-nowrap`} onClick={()=>setCommittee(c)}>{c} ({committeeCounts[c]||0})</button>)}</div>
-   {volunteers.map((v:any)=><button key={v.id} type="button" onClick={async()=>{setSelectedVolunteerId(v.id);setSelectedPhotos(null);try{setSelectedPhotos(await fetchAdminVolunteerPhotos(token,v.id));}catch{setSelectedPhotos({});}}} className="w-full rounded-2xl border border-[var(--border)] p-4 text-right transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
+   {volunteers.map((v:Row)=><button key={v.id} type="button" onClick={async()=>{setSelectedVolunteerId(v.id);setSelectedPhotos(null);try{setSelectedPhotos(await fetchAdminVolunteerPhotos(token,v.id));}catch{setSelectedPhotos({});}}} className="w-full rounded-2xl border border-[var(--border)] p-4 text-right transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
     <strong className="block">{v.name}</strong>
     <span className="mt-1 block text-sm text-[var(--dim)]">{v.committee} · <span dir="ltr">{v.phone}</span>{v.admin_role?" · 🛡️ مسؤول":""}{v.interview_status==="required"?" · ⏳ مستني الانترفيو":v.interview_status==="skip_pending"?" · ⏳ طلب تخطي انترفيو":""}</span>
    </button>)}
   </>;})()}
-  {tab==="events"&&selectedEventId!==null&&(()=>{const e=content.events.find((x:any)=>x.id===selectedEventId);return e?<EventDetails event={e} applicants={apps[e.id]||[]} onBack={()=>setSelectedEventId(null)}
+  {tab==="events"&&selectedEventId!==null&&(()=>{const e=content.events.find((x:Row)=>x.id===selectedEventId);return e?<EventDetails event={e} applicants={apps[e.id]||[]} onBack={()=>setSelectedEventId(null)}
     actions={<><button className={btnPrimary} onClick={()=>{setEditEvent(e);setSelectedEventId(null);window.scrollTo({top:0,behavior:"smooth"});}}>✏️ تعديل الفعالية</button><button className={btnGhost} onClick={()=>{if(confirm("حذف الفعالية وطلباتها؟"))void act(async()=>{await adminDelete(token,"events",e.id);setSelectedEventId(null);},"اتحذفت.");}}>حذف</button></>}
-    attendanceActions={(a:any,started:boolean)=><>
+    attendanceActions={(a:Row,started:boolean)=><>
       <button disabled={!started} className={a.attendance==="present"?btnPrimary:btnGhost} onClick={()=>void act(async()=>{await setApplicationAttendance(token,a.id,"present");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتسجل إنه جه.")}>✓ جه</button>
       <button disabled={!started} className={a.attendance==="absent"?btnPrimary:btnGhost} onClick={()=>{if(confirm("تسجيل غياب؟ أول غياب بيحظر فعاليتين، وتكراره بيوقف الحساب."))void act(async()=>{await setApplicationAttendance(token,a.id,"absent");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتسجل إنه ما جاش واتطبقت القاعدة.");}}>✕ ما جاش</button>
       {a.attendance&&<button disabled={!started} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationAttendance(token,a.id,null);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتمسح تسجيل الحضور.")}>مسح</button>}
     </>}
-    applicantActions={(a:any)=><><AdminRating value={a.rating} onRate={rating=>void act(async()=>{await setVolunteerRating(token,a.volunteer_id,rating);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحفظ التقييم.")}/>{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحدثت الحالة.")}>{st==="approved"?"اعتماد":st==="rejected"?"رفض":"مراجعة"}</button>)}</>}
+    applicantActions={(a:Row)=><><AdminRating value={a.rating} onRate={rating=>void act(async()=>{await setVolunteerRating(token,a.volunteer_id,rating);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحفظ التقييم.")}/>{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحدثت الحالة.")}>{st==="approved"?"اعتماد":st==="rejected"?"رفض":"مراجعة"}</button>)}</>}
    />:null;})()}
   {tab==="events"&&selectedEventId===null&&<>
    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] p-4 text-sm"><span><strong>إيميلات الموافقة والشهادات</strong><span className="block text-[var(--dim)]">بتتجهز تلقائيًا. الإرسال الفعلي محتاج مفتاح Brevo المجاني محفوظ سرًا في Cloudflare باسم BREVO_API_KEY.</span></span>
-   <button className={btnGhost} onClick={()=>void act(async()=>{const r:any=await processEmailOutbox(token);if(!r.configured)throw new Error("خدمة الإيميل لسه مش مفعلة: ضيف BREVO_API_KEY في أسرار Cloudflare.");},"اتعالجت قائمة الإيميلات.")}>معالجة الإيميلات دلوقتي</button></div>
-   <form key={editEvent?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;const fd=new FormData(form);const d:any=Object.fromEntries(fd.entries());try{await adminSaveEvent(token,{...d,id:editEvent?.id,capacity:d.capacity?Number(d.capacity):null});setMsg(editEvent?"اتعدلت الفعالية ✓":"اتحفظت الفعالية ✓");setError("");setEditEvent(null);form.reset();await load();}catch(err){setError(err instanceof Error?err.message:"حصلت مشكلة في حفظ الفعالية.");}}}>
+   <button className={btnGhost} onClick={()=>void act(async()=>{const r=await processEmailOutbox(token) as Row;if(!r.configured)throw new Error("خدمة الإيميل لسه مش مفعلة: ضيف BREVO_API_KEY في أسرار Cloudflare.");},"اتعالجت قائمة الإيميلات.")}>معالجة الإيميلات دلوقتي</button></div>
+   <form key={editEvent?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;const fd=new FormData(form);const d:Row=Object.fromEntries(fd.entries());try{await adminSaveEvent(token,{...d,id:editEvent?.id,capacity:d.capacity?Number(d.capacity):null});setMsg(editEvent?"اتعدلت الفعالية ✓":"اتحفظت الفعالية ✓");setError("");setEditEvent(null);form.reset();await load();}catch(err){setError(err instanceof Error?err.message:"حصلت مشكلة في حفظ الفعالية.");}}}>
     <strong className="sm:col-span-2">{editEvent?`✏️ تعديل فعالية: ${editEvent.title}`:"فعالية أو قافلة جديدة"}</strong>
     <input name="title" required defaultValue={editEvent?.title||""} className={inputCls} placeholder="العنوان"/>
     <select name="kind" defaultValue={editEvent?.kind||"convoy"} className={inputCls}>{Object.entries(KIND_LABELS).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select>
@@ -1932,13 +1776,13 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <textarea name="description" defaultValue={editEvent?.description||""} className={`${inputCls} sm:col-span-2`} placeholder="الوصف"/>
     <button className={btnPrimary}>{editEvent?"حفظ التعديل":"حفظ"}</button>{editEvent&&<button type="button" className={btnGhost} onClick={()=>setEditEvent(null)}>إلغاء التعديل</button>}
    </form>
-   {content.events.map((e:any)=><article key={e.id} role="button" tabIndex={0} onClick={async()=>{const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}} onKeyDown={ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();(ev.currentTarget as HTMLElement).click();}}} className="cursor-pointer rounded-2xl border border-[var(--border)] p-4 transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
+   {content.events.map((e:Row)=><article key={e.id} role="button" tabIndex={0} onClick={async()=>{const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}} onKeyDown={ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();(ev.currentTarget as HTMLElement).click();}}} className="cursor-pointer rounded-2xl border border-[var(--border)] p-4 transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
     <strong>{e.title}</strong><p className="text-sm text-[var(--dim)]">{KIND_LABELS[e.kind]??e.kind} · {formatDateRangeAr(e.date,e.end_date)} · {e.approvedCount} مقبول · {e.pendingCount} قيد المراجعة</p>
     <div className="mt-2 flex flex-wrap gap-2">
      <button className={btnPrimary} onClick={ev=>{ev.stopPropagation();setEditEvent(e);window.scrollTo({top:0,behavior:"smooth"});}}>✏️ تعديل الفعالية</button>
      <button className={btnGhost} onClick={async ev=>{ev.stopPropagation();const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));setSelectedEventId(e.id);}}>المتقدمين</button>
      <button className={btnGhost} onClick={ev=>{ev.stopPropagation();if(confirm("حذف الفعالية وطلباتها؟"))void act(()=>adminDelete(token,"events",e.id),"اتحذفت.");}}>حذف</button></div>
-    {(apps[e.id]||[]).map((a:any)=><div key={a.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
+    {(apps[e.id]||[]).map((a:Row)=><div key={a.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
       <span>{a.name} · {a.committee} · <span dir="ltr">{a.phone}</span> · {a.status}</span>
       <span className="flex gap-1">{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps({...apps,[e.id]:r.applications});},"اتحدثت الحالة.")}>{st==="approved"?"اعتماد":st==="rejected"?"رفض":"مراجعة"}</button>)}</span></div>)}
    </article>)}
@@ -1949,7 +1793,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <textarea name="body" required rows={4} className={inputCls} placeholder="نص الإعلان"/>
     <select name="audience" className={inputCls}><option value="all">كل المتطوعين</option>{COMMITTEES.map(c=><option key={c} value={c}>{c}</option>)}</select>
     <button className={btnPrimary}>نشر</button></form>
-   {content.announcements.map((a:any)=><article key={a.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{a.title}</strong>
+   {content.announcements.map((a:Row)=><article key={a.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{a.title}</strong>
     <p className="text-sm text-[var(--dim)]">{a.body} · {a.audience==="all"?"الكل":a.audience}</p>
     <button className={`${btnGhost} mt-2`} onClick={()=>void act(()=>adminDelete(token,"announcements",a.id),"اتحذف.")}>حذف</button></article>)}
   </>}
@@ -1958,16 +1802,16 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <input name="question" required className={inputCls} placeholder="سؤال الاستطلاع"/>
     <textarea name="options" required rows={4} className={inputCls} placeholder={"كل اختيار في سطر\nاختيار 1\nاختيار 2"}/>
     <button className={btnPrimary}>إنشاء</button></form>
-   {content.polls.map((p:any)=><article key={p.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{p.question}</strong>
-    <p className="text-sm text-[var(--dim)]">{p.options.map((o:any)=>`${o.label}: ${o.votes}`).join(" · ")}</p>
+   {content.polls.map((p:Row)=><article key={p.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{p.question}</strong>
+    <p className="text-sm text-[var(--dim)]">{p.options.map((o:Row)=>`${o.label}: ${o.votes}`).join(" · ")}</p>
     <div className="mt-2 flex gap-2"><button className={btnGhost} onClick={()=>void act(()=>adminPollStatus(token,p.id,p.status==="open"?"closed":"open"),"اتحدث.")}>{p.status==="open"?"قفل":"فتح"}</button>
     <button className={btnGhost} onClick={()=>void act(()=>adminDelete(token,"polls",p.id),"اتحذف.")}>حذف</button></div></article>)}
   </>}
-  {tab==="feedback"&&feedback.map((f:any)=><article key={f.id} className="rounded-2xl border border-[var(--border)] p-4">
+  {tab==="feedback"&&feedback.map((f:Row)=><article key={f.id} className="rounded-2xl border border-[var(--border)] p-4">
     <strong>{f.kind==="complaint"?"شكوى":"اقتراح"} — {f.name}</strong><p className="text-sm text-[var(--dim)]">{f.committee} · <span dir="ltr">{f.phone}</span></p><p className="mt-1">{f.message}</p></article>)}
   {tab==="cadre"&&admin?.role==="board"&&<>
    <p className="text-sm text-[var(--dim)]">مسؤول البورد يقدر يدير الكادر. مسؤول المشروع والبورد الاتنين يشوفوا كل بيانات المتطوعين ويفلتروا باللجنة ويديروا الشغل اليومي.</p>
-   <form key={editCadre?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();const d:any=Object.fromEntries(new FormData(e.currentTarget).entries());void act(()=>saveCadre(token,{...d,id:editCadre?.id}),"اتحفظ الكادر.");setEditCadre(null);e.currentTarget.reset();}}>
+   <form key={editCadre?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();const d:Row=Object.fromEntries(new FormData(e.currentTarget).entries());void act(()=>saveCadre(token,{...d,id:editCadre?.id}),"اتحفظ الكادر.");setEditCadre(null);e.currentTarget.reset();}}>
     <strong className="sm:col-span-2">{editCadre?"تعديل كادر":"إضافة كادر"}</strong>
     <input name="name" required defaultValue={editCadre?.name||""} className={inputCls} placeholder="الاسم"/>
     <input name="email" type="email" required defaultValue={editCadre?.email||""} className={inputCls} placeholder="الإيميل"/>
@@ -1976,7 +1820,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <input name="password" type="password" className={inputCls} placeholder={editCadre?"باسورد جديد (اختياري)":"الباسورد"} dir="ltr"/>
     <button className={btnPrimary}>{editEvent?"حفظ التعديل":"حفظ"}</button>{editCadre&&<button type="button" className={btnGhost} onClick={()=>setEditCadre(null)}>إلغاء التعديل</button>}
    </form>
-   {cadre.map((c:any)=><article key={c.id} className="rounded-2xl border border-[var(--border)] p-4">
+   {cadre.map((c:Row)=><article key={c.id} className="rounded-2xl border border-[var(--border)] p-4">
     <div className="flex flex-wrap justify-between gap-2"><strong>{c.name}</strong><span className="text-sm font-bold">{c.roleLabel}</span></div>
     <p className="text-sm text-[var(--dim)]">{c.email}{c.committee?` · ${c.committee}`:" · كل اللجان"}</p>
     <div className="mt-2 flex flex-wrap gap-2"><button className={btnGhost} onClick={()=>setEditCadre(c)}>تعديل</button>
@@ -1986,8 +1830,8 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
   {tab==="export"&&<><MfaCard token={token} admin={admin} onChange={()=>void load()}/><div className="grid gap-3 rounded-2xl border border-[var(--border)] p-4">
     <p className="text-sm text-[var(--dim)]">نسخة احتياطية وقائمة متطوعين، من غير باسوردات أو هاشات أو صور مستندات.</p>
     <button className={btnPrimary} onClick={async()=>download("qwafel-backup.json",JSON.stringify(await fetchExport(token),null,2),"application/json")}>تنزيل نسخة JSON</button>
-    <button className={btnGhost} onClick={()=>{const rows=[["الاسم","الموبايل","الإيميل","اللجنة","الحالة"],...volunteers.map((v:any)=>[v.name,v.phone,v.email,v.committee,v.status])];
-      download("volunteers.csv","\ufeff"+rows.map(r=>r.map((x:any)=>`"${String(x??"").replaceAll('"','""')}"`).join(",")).join("\n"),"text/csv");}}>تنزيل المتطوعين Excel/CSV</button>
+    <button className={btnGhost} onClick={()=>{const rows=[["الاسم","الموبايل","الإيميل","اللجنة","الحالة"],...volunteers.map((v:Row)=>[v.name,v.phone,v.email,v.committee,v.status])];
+      download("volunteers.csv","\ufeff"+rows.map(r=>r.map((x:Row)=>`"${String(x??"").replaceAll('"','""')}"`).join(",")).join("\n"),"text/csv");}}>تنزيل المتطوعين Excel/CSV</button>
   </div></>}
   </div>
  </section>;

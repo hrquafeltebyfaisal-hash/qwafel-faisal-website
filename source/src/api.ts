@@ -21,6 +21,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!API_BASE_URL) throw new Error("ربط قاعدة البيانات لسه ما اتفعّلش. الإدارة بتجهزه دلوقتي.");
   let res: Response;
   const doFetch = () => fetch(`${API_BASE_URL}${path}`, {
+    credentials: 'include',
     ...init,
     headers: { "Content-Type": "application/json", ...(init.headers || {}) },
   });
@@ -39,7 +40,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return json.data as T;
 }
 const post = (path: string, data: unknown) => call(path, { method: "POST", body: JSON.stringify(data) });
-const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+const auth = (token: string): Record<string,string> => token && token !== 'cookie' ? { Authorization: `Bearer ${token}` } : {};
 
 export type RegisterInput = Record<string, string>;
 export const registerVolunteer = (input: RegisterInput) => post("/api/register", input) as Promise<{ token: string; profile: VolunteerProfile }>;
@@ -77,6 +78,7 @@ export const votePoll=(token:string,pollId:number,optionId:number)=>postAuth(tok
 export const readAnnouncement=(token:string,announcementId:number)=>postAuth(token,"/api/announcements/read",{announcementId});
 export const sendFeedback=(token:string,kind:string,message:string)=>postAuth(token,"/api/feedback",{kind,message});
 export const logoutApi=(token:string)=>postAuth(token,"/api/logout",{});
+export const exchangeSessionCookie=(token:string)=>postAuth(token,"/api/session/cookie",{});
 function postAuth(token:string,path:string,data:unknown){return call(path,{method:"POST",headers:auth(token),body:JSON.stringify(data)});}
 export const fetchAdminContent=(token:string)=>call("/api/admin/content",{headers:auth(token)}) as Promise<{events:PortalEvent[];announcements:Announcement[];polls:Poll[]}>;
 export const adminSaveEvent=(token:string,data:Record<string,unknown>)=>call("/api/admin/events",{method:data.id?"PATCH":"POST",headers:auth(token),body:JSON.stringify(data)});
@@ -84,13 +86,13 @@ export const adminDelete=(token:string,kind:string,id:number)=>call(`/api/admin/
 export const adminCreateAnnouncement=(token:string,data:Record<string,unknown>)=>postAuth(token,"/api/admin/announcements",data);
 export const adminCreatePoll=(token:string,data:Record<string,unknown>)=>postAuth(token,"/api/admin/polls",data);
 export const adminPollStatus=(token:string,id:number,status:string)=>call("/api/admin/polls/status",{method:"PATCH",headers:auth(token),body:JSON.stringify({id,status})});
-export const fetchApplications=(token:string,eventId:number)=>call(`/api/admin/applications?eventId=${eventId}`,{headers:auth(token)}) as Promise<{applications:any[]}>;
+export const fetchApplications=(token:string,eventId:number)=>call(`/api/admin/applications?eventId=${eventId}`,{headers:auth(token)}) as Promise<{applications:Record<string,unknown>[]}>;
 export const setApplicationAttendance=(token:string,id:number,attendance:"present"|"absent"|null)=>call("/api/admin/applications/attendance",{method:"PATCH",headers:auth(token),body:JSON.stringify({id,attendance})});
 export const resetVolunteerPenalty=(token:string,id:number)=>call("/api/admin/volunteers/penalty-reset",{method:"PATCH",headers:auth(token),body:JSON.stringify({id})});
 export const setApplicationStatus=(token:string,id:number,status:string)=>call("/api/admin/applications/status",{method:"PATCH",headers:auth(token),body:JSON.stringify({id,status})});
 export const resetVolunteerPassword=(token:string,id:number,password:string)=>postAuth(token,"/api/admin/volunteers/reset-password",{id,password});
-export const fetchFeedback=(token:string)=>call("/api/admin/feedback",{headers:auth(token)}) as Promise<{feedback:any[]}>;
-export const fetchExport=(token:string)=>call("/api/admin/export",{headers:auth(token)}) as Promise<any>;
+export const fetchFeedback=(token:string)=>call("/api/admin/feedback",{headers:auth(token)}) as Promise<{feedback:Record<string,unknown>[]}>;
+export const fetchExport=(token:string)=>call("/api/admin/export",{headers:auth(token)}) as Promise<Record<string,unknown>>;
 export const setVolunteerRating=(token:string,id:number,rating:number|null)=>call("/api/admin/volunteers/rating",{method:"PATCH",headers:auth(token),body:JSON.stringify({id,rating})});
 export const setVolunteerNote=(token:string,id:number,note:string)=>call("/api/admin/volunteers/note",{method:"PATCH",headers:auth(token),body:JSON.stringify({id,note})});
 

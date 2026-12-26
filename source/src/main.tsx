@@ -9,19 +9,6 @@ if (!rootEl) {
   throw new Error("missing generated space root element");
 }
 
-// Microsoft Clarity (heatmaps/session insights, masked by default in Clarity).
-// Dormant until a project is created under the HR account and its ID is put
-// here; no tracker loads and no data leaves the page while this is empty.
-const CLARITY_PROJECT_ID = "";
-if (CLARITY_PROJECT_ID) {
-  const w = window as any;
-  w.clarity = w.clarity || function (...args: any[]) { (w.clarity.q = w.clarity.q || []).push(args); };
-  const tag = document.createElement("script");
-  tag.async = true;
-  tag.src = `https://www.clarity.ms/tag/${CLARITY_PROJECT_ID}`;
-  document.head.appendChild(tag);
-}
-
 // Smooth same-document transitions between sections (View Transitions API),
 // with a plain anchor jump as the fallback and reduced-motion respected.
 document.addEventListener("click", (event) => {

@@ -40,11 +40,11 @@ self.addEventListener("notificationclick", (event) => {
 });
 
 // Offline fallback: network-first for navigations/assets, cache as backup.
-const CACHE = "qwafel-shell-v3";
+const CACHE = "qwafel-shell-v4";
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET") return;
-  // Worker-served photos/logo: immutable, cache-first (repeat visits = 0 network).
+  // Worker-served photos/logo: versioned URLs (?v=), cache-first; bump ?v= when a photo changes.
   if (url.origin === API && (url.pathname.startsWith("/img/") || url.pathname === "/logo.png")) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);

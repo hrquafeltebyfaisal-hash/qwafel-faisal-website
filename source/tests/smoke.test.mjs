@@ -124,8 +124,8 @@ test("performance: JS bundle budget + CSP meta + worker images", async () => {
   const js = await get(SITE + "/" + jsPath);
   const size = (await js.arrayBuffer()).byteLength;
   assert.ok(size < 600_000, `JS bundle ${size} bytes over 600KB budget`);
-  const img = await fetch(API + "/img/slider-departure.webp?v=1", { method: "HEAD" });
+  const img = await fetch(API + "/img/slider-departure.webp?v=20261226", { method: "HEAD" });
   assert.equal(img.status, 200);
   assert.match(img.headers.get("content-type") || "", /image\/webp/);
-  assert.match(img.headers.get("cache-control") || "", /immutable/);
+  assert.match(img.headers.get("cache-control") || "", /max-age=86400/);
 });
