@@ -22,6 +22,7 @@ export default {
       else if (route === 'PATCH /api/admin/cadre') data = await adminSaveCadre(request, env);
       else if (route === 'DELETE /api/admin/cadre') data = await adminDeleteCadre(request, env);
       else if (route === 'GET /api/admin/volunteers') data = await adminVolunteers(request, env, url);
+      else if (route === 'GET /api/admin/volunteers/photos') data = await adminVolunteerPhotos(request, env, url);
       else if (route === 'PATCH /api/admin/volunteers/status') data = await adminSetStatus(request, env);
 
       else if (route === 'GET /api/public/home') data = await publicHome(env);
@@ -91,12 +92,13 @@ async function register(request, env) {
   if (password.length < 6 || password.length > 128) throw httpError('الباسورد لازم يكون 6 حروف أو أرقام على الأقل.');
   if (!COMMITTEES.includes(committee)) throw httpError('اختار لجنة صحيحة.');
   if (!clean(b.emergencyName, 120) || !/^01\d{9}$/.test(emergencyPhone)) throw httpError('اكتب اسم ورقم قريب للطوارئ.');
+  const idPhoto=validPhoto(b.idPhoto,'صورة البطاقة'), personalPhoto=validPhoto(b.personalPhoto,'الصورة الشخصية');
   const hash = await hashPassword(password);
   try {
     const result = await env.DB.prepare(`INSERT INTO volunteers
-      (name,birth_date,phone,email,password_hash,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(name, clean(b.birthDate,20), phone, email, hash, clean(b.nationality,80)||'مصرية', clean(b.governorate,80), clean(b.address), clean(b.college,160), committee, clean(b.experience,500), clean(b.tshirt,20), clean(b.wantsToLearn,500), clean(b.heardFrom), clean(b.emergencyName,120), clean(b.emergencyRelation,80), emergencyPhone, clean(b.availability,300), b.hasHealthIssue?1:0, clean(b.healthIssueDetails,500), clean(b.travelIssue,30)||'none', clean(b.travelIssueDetails,500), clean(b.goals,1000)).run();
+      (name,birth_date,phone,email,password_hash,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,id_photo,personal_photo)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(name, clean(b.birthDate,20), phone, email, hash, clean(b.nationality,80)||'مصرية', clean(b.governorate,80), clean(b.address), clean(b.college,160), committee, clean(b.experience,500), clean(b.tshirt,20), clean(b.wantsToLearn,500), clean(b.heardFrom), clean(b.emergencyName,120), clean(b.emergencyRelation,80), emergencyPhone, clean(b.availability,300), b.hasHealthIssue?1:0, clean(b.healthIssueDetails,500), clean(b.travelIssue,30)||'none', clean(b.travelIssueDetails,500), clean(b.goals,1000), idPhoto, personalPhoto).run();
     const row = await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(result.meta.last_row_id).first();
     const token = await createSession(env, 'volunteer', row.id);
     return { token, profile: profile(row) };
@@ -146,6 +148,18 @@ async function bootstrapAdmin(request, env) {
   return { created: true };
 }
 
+function validPhoto(v,label){
+ const s=String(v||'');
+ if(!s) throw httpError(`ارفع ${label}.`);
+ if(!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s) || s.length>380000) throw httpError(`${label} كبيرة أو صيغتها مش صحيحة. جرّب صورة أصغر.`);
+ return s;
+}
+async function adminVolunteerPhotos(request, env, url) {
+  await requireAdmin(request, env);
+  const row=await env.DB.prepare('SELECT id_photo,personal_photo FROM volunteers WHERE id=?').bind(Number(url.searchParams.get('id'))).first();
+  if(!row) throw httpError('المتطوع مش موجود.',404);
+  return {idPhoto:row.id_photo||null,personalPhoto:row.personal_photo||null};
+}
 async function adminVolunteers(request, env, url) {
   await requireAdmin(request, env);
   const status = url.searchParams.get('status') || '';
@@ -324,7 +338,7 @@ async function ensureSchema(env){
  ];
  for(const q of stmts) await env.DB.prepare(q).run();
  const cols=(await env.DB.prepare(`PRAGMA table_info(volunteers)`).all()).results.map(r=>r.name);
- for(const [n,t] of [['availability','TEXT'],['has_health_issue','INTEGER DEFAULT 0'],['health_issue_details','TEXT'],['travel_issue','TEXT'],['travel_issue_details','TEXT'],['goals','TEXT']])
+ for(const [n,t] of [['availability','TEXT'],['has_health_issue','INTEGER DEFAULT 0'],['health_issue_details','TEXT'],['travel_issue','TEXT'],['travel_issue_details','TEXT'],['goals','TEXT'],['id_photo','TEXT'],['personal_photo','TEXT']])
    if(!cols.includes(n)) await env.DB.prepare(`ALTER TABLE volunteers ADD COLUMN ${n} ${t}`).run();
  const acols=(await env.DB.prepare(`PRAGMA table_info(admins)`).all()).results.map(r=>r.name);
  if(!acols.includes('role')) await env.DB.prepare(`ALTER TABLE admins ADD COLUMN role TEXT NOT NULL DEFAULT 'board'`).run();

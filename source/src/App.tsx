@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { SafeAreaTopScrim } from "./static-ui";
-import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, loginAdmin, loginVolunteer, logoutApi, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationStatus, setVolunteerStatus, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
+import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, loginAdmin, loginVolunteer, logoutApi, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationStatus, setVolunteerStatus, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 import sliderDeparture from "./assets/slider-departure.jpg";
 import sliderOrganization from "./assets/slider-organization.jpg";
 import sliderLab from "./assets/slider-lab.jpg";
@@ -1198,6 +1198,31 @@ function PublicEventCard({ event,onOpen }: { event: PublicEvent;onOpen?:()=>void
 }
 
 
+async function compressPhoto(file:File,maxSide:number,targetBytes=170000):Promise<string>{
+ if(!file.type.startsWith("image/")) throw new Error("اختار صورة صحيحة.");
+ const bitmap=await createImageBitmap(file).catch(async()=>{
+  const url=URL.createObjectURL(file); const img=new Image();
+  await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url;});
+  return img;
+ });
+ let side=maxSide, quality=.82, out="";
+ for(let i=0;i<10;i++){
+  const scale=Math.min(1,side/Math.max(bitmap.width,bitmap.height));
+  const canvas=document.createElement("canvas");
+  canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+  canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+  const ctx=canvas.getContext("2d"); if(!ctx) throw new Error("المتصفح مش قادر يضغط الصورة.");
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(bitmap as CanvasImageSource,0,0,canvas.width,canvas.height);
+  out=canvas.toDataURL("image/jpeg",quality);
+  if(out.length<=targetBytes*1.37) break;
+  if(quality>.45) quality-=.12; else side=Math.round(side*.8);
+ }
+ if(out.length>380000) throw new Error("الصورة لسه كبيرة بعد الضغط. جرّب صورة أصغر.");
+ return out;
+}
+
+
 function PortalAccess() {
   const [mode, setMode] = useState<"login" | "register" | "admin">("login");
   const [showPassword, setShowPassword] = useState(false);
@@ -1206,6 +1231,7 @@ function PortalAccess() {
   const [notice, setNotice] = useState("");
   const [profile, setProfile] = useState<VolunteerProfile | null>(null);
   const [regStep, setRegStep] = useState(1);
+  const [idPhoto,setIdPhoto]=useState(""); const [personalPhoto,setPersonalPhoto]=useState(""); const [photoBusy,setPhotoBusy]=useState("");
   const [committee, setCommittee] = useState(
     () => localStorage.getItem("qwafel-selected-committee") || (COMMITTEES[0] ?? "تنظيم"),
   );
@@ -1249,6 +1275,7 @@ function PortalAccess() {
     const get = (k: string) => String(fd.get(k) || "").trim();
     try {
       if (get("password") !== get("passwordConfirm")) throw new Error("الباسورد وتأكيده مش زي بعض.");
+      if(!idPhoto||!personalPhoto) throw new Error("ارفع صورة البطاقة والصورة الشخصية.");
       const r = await registerVolunteer({
         name: get("name"), birthDate: get("birthDate"), phone: get("phone"),
         email: get("email"), password: get("password"), nationality: get("nationality"),
@@ -1258,7 +1285,7 @@ function PortalAccess() {
         emergencyName: get("emergencyName"), emergencyRelation: get("emergencyRelation"),
         emergencyPhone: get("emergencyPhone"), availability: get("availability"),
         hasHealthIssue: String(get("hasHealthIssue")==="yes"), healthIssueDetails: get("healthIssueDetails"),
-        travelIssue: get("travelIssue"), travelIssueDetails: get("travelIssueDetails"), goals: get("goals"),
+        travelIssue: get("travelIssue"), travelIssueDetails: get("travelIssueDetails"), goals: get("goals"), idPhoto, personalPhoto,
       });
       if ((r as any).token) localStorage.setItem("qwafel-session-token", (r as any).token);
       setNotice("تم التسجيل، وطلبك قيد المراجعة عند الإدارة.");
@@ -1276,6 +1303,18 @@ function PortalAccess() {
     <div>
       <label htmlFor={`reg-${name}`} className={labelCls}>{label}</label>
       <input id={`reg-${name}`} name={name} className={inputCls} {...props} />
+    </div>
+  );
+
+  const photoField=(label:string,key:"id"|"personal",value:string,setter:(v:string)=>void,maxSide:number)=>(
+    <div className="rounded-2xl border border-[var(--border)] p-3">
+      <label htmlFor={`reg-${key}-photo`} className={labelCls}>{label} *</label>
+      <input id={`reg-${key}-photo`} type="file" accept="image/*" required={regStep===3&&!value} className={inputCls}
+        onChange={async e=>{const f=e.target.files?.[0]; if(!f)return; setPhotoBusy(key); setError("");
+          try{setter(await compressPhoto(f,maxSide));}catch(err){setter("");setError(err instanceof Error?err.message:"الصورة مش صحيحة.");}
+          finally{setPhotoBusy("");}}} />
+      <p className="mt-1 text-xs text-[var(--dim)]">{photoBusy===key?"بنضغط الصورة…":value?"اترفعت واتضغطت ✓":"هتتضغط في متصفحك قبل الإرسال، وتظهر للإدارة بس."}</p>
+      {value&&<img src={value} alt={label} className="mt-2 max-h-44 w-full rounded-xl object-contain bg-[var(--surface-alt)]"/>}
     </div>
   );
 
@@ -1366,6 +1405,8 @@ function PortalAccess() {
             {field("صلة القرابة", "emergencyRelation", { placeholder: "أب / أم / أخ" })}
             {field("رقم موبايل الطوارئ *", "emergencyPhone", { required: regStep===3, inputMode: "tel", placeholder: "01xxxxxxxxx" })}
             <div className="rounded-xl bg-[var(--surface-alt)] p-3 text-sm text-[var(--dim)]">راجع بياناتك، واعمل باسورد هتدخل بيه بعد كده برقمك أو اسمك أو إيميلك.</div>
+            {photoField("صورة البطاقة","id",idPhoto,setIdPhoto,1200)}
+            {photoField("الصورة الشخصية","personal",personalPhoto,setPersonalPhoto,800)}
             {field("الباسورد *", "password", { required: regStep===3, type: "password", minLength: 6, autoComplete: "new-password" })}
             {field("تأكيد الباسورد *", "passwordConfirm", { required: regStep===3, type: "password", minLength: 6, autoComplete: "new-password" })}
           </div>
@@ -1374,7 +1415,7 @@ function PortalAccess() {
             {regStep>1 && <button type="button" className={btnGhost} onClick={()=>setRegStep(regStep-1)}>رجوع</button>}
             {regStep<3
               ? <button type="button" className={`${btnPrimary} flex-1`} onClick={(e)=>{const f=e.currentTarget.form; if(f?.reportValidity()) setRegStep(regStep+1);}}>التالي</button>
-              : <button type="submit" disabled={busy} className={`${btnPrimary} flex-1`}>{busy ? "بنبعت…" : "سجّل"}</button>}
+              : <button type="submit" disabled={busy||!!photoBusy} className={`${btnPrimary} flex-1`}>{busy ? "بنبعت…" : photoBusy ? "بنضغط الصورة…" : "سجّل"}</button>}
           </div>
         </form>
       )}
@@ -1398,7 +1439,7 @@ function BottomNav({items,tab,onChange}:{items:[string,string,string,(number|str
 function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;notice:string;onLogout:()=>void}){
  const token=localStorage.getItem("qwafel-session-token")||"";
  const [home,setHome]=useState<VolunteerHome|null>(null);
- const [tab,setTab]=useState("home"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||""); const [selectedEventId,setSelectedEventId]=useState<number|null>(null);
+ const [tab,setTab]=useState("home"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||""); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<any>(null);
  const load=()=>fetchHome(token).then(setHome).catch(e=>setError(e.message));
  useEffect(()=>{if(token)void load();},[]);
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}};
@@ -1475,7 +1516,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const [tab,setTab]=useState("volunteers"); const [error,setError]=useState(""); const [msg,setMsg]=useState(""); const [busy,setBusy]=useState(false);
  const [volunteers,setVolunteers]=useState<AdminVolunteer[]>([]); const [status,setStatus]=useState(""); const [q,setQ]=useState(""); const [committee,setCommittee]=useState(""); const [committeeCounts,setCommitteeCounts]=useState<Record<string,number>>({}); const [admin,setAdmin]=useState<any>(()=>{try{return JSON.parse(localStorage.getItem("qwafel-admin-profile")||"null")}catch{return null}}); const [cadre,setCadre]=useState<any[]>([]); const [editCadre,setEditCadre]=useState<any>(null);
  const [content,setContent]=useState<any>({events:[],announcements:[],polls:[]}); const [feedback,setFeedback]=useState<any[]>([]);
- const [apps,setApps]=useState<Record<number,any[]>>({}); const [editEvent,setEditEvent]=useState<any>(null); const [selectedVolunteerId,setSelectedVolunteerId]=useState<number|null>(null); const [selectedEventId,setSelectedEventId]=useState<number|null>(null);
+ const [apps,setApps]=useState<Record<number,any[]>>({}); const [editEvent,setEditEvent]=useState<any>(null); const [selectedVolunteerId,setSelectedVolunteerId]=useState<number|null>(null); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<any>(null);
  async function load(t=token){if(!t)return;setBusy(true);try{
    const me=await fetchAdminMe(t); setAdmin(me.admin); localStorage.setItem('qwafel-admin-profile',JSON.stringify(me.admin));
    const [v,c,f]=await Promise.all([fetchAdminVolunteers(t,status,q,committee),fetchAdminContent(t),fetchFeedback(t)]);
@@ -1498,15 +1539,22 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
    <button className={btnGhost} onClick={()=>{localStorage.removeItem("qwafel-admin-token");localStorage.removeItem("qwafel-admin-profile");setAdmin(null);setToken("");onLogout?.();}}>خروج</button></div>
   {msg&&<p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
   {error&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
-  <BottomNav tab={tab} onChange={(k)=>{setTab(k);setSelectedVolunteerId(null);setSelectedEventId(null);}} items={[["volunteers","المتطوعين",ICONS.users,volunteers.length],["events","الفعاليات",ICONS.calendar],["announcements","الإعلانات",ICONS.bell],["polls","الاستطلاعات",ICONS.chart],["feedback","الاقتراحات",ICONS.message,feedback.length],...(admin?.role==="board"?[["cadre","الكادر",ICONS.shield,cadre.length] as [string,string,string,number]]:[]),["export","تصدير",ICONS.download]]}/>
+  <BottomNav tab={tab} onChange={(k)=>{setTab(k);setSelectedVolunteerId(null);setSelectedEventId(null);setSelectedPhotos(null);}} items={[["volunteers","المتطوعين",ICONS.users,volunteers.length],["events","الفعاليات",ICONS.calendar],["announcements","الإعلانات",ICONS.bell],["polls","الاستطلاعات",ICONS.chart],["feedback","الاقتراحات",ICONS.message,feedback.length],...(admin?.role==="board"?[["cadre","الكادر",ICONS.shield,cadre.length] as [string,string,string,number]]:[]),["export","تصدير",ICONS.download]]}/>
   <div className="mt-5 grid gap-3">
   {tab==="volunteers"&&(()=>{const selected=volunteers.find((v:any)=>v.id===selectedVolunteerId); return selected?<>
-   <button className={btnGhost} onClick={()=>setSelectedVolunteerId(null)}>← رجوع لقائمة المتطوعين</button>
+   <button className={btnGhost} onClick={()=>{setSelectedVolunteerId(null);setSelectedPhotos(null);}}>← رجوع لقائمة المتطوعين</button>
    <article className="rounded-2xl border border-[var(--border)] p-5">
     <div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">{selected.name}</h3>
     <p className="mt-1 text-sm text-[var(--dim)]">{selected.committee} · <span dir="ltr">{selected.phone}</span></p></div>
     <span className="text-sm font-bold">{selected.status==="approved"?"مقبول":selected.status==="rejected"?"مرفوض":"قيد المراجعة"}</span></div>
     <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">{[["الإيميل",selected.email],["تاريخ الميلاد",selected.birth_date],["الجنسية",selected.nationality],["المحافظة",selected.governorate],["العنوان",selected.address],["الكلية والفرقة",selected.college],["التيشيرت",selected.tshirt],["الإتاحة",selected.availability],["الخبرة",selected.experience],["عايز يتعلم",selected.wants_to_learn],["الأهداف",selected.goals],["عرف عننا منين",selected.heard_from],["مشكلة صحية",selected.has_health_issue?"أيوه":"لا"],["تفاصيل الصحة",selected.health_issue_details],["مشكلة سفر",selected.travel_issue],["تفاصيل السفر",selected.travel_issue_details],["قريب الطوارئ",selected.emergency_name],["صلة القرابة",selected.emergency_relation],["رقم الطوارئ",selected.emergency_phone],["تاريخ التسجيل",selected.created_at]].filter(([,x]:any)=>x).map(([k,x]:any)=><p key={k} className="rounded-xl bg-[var(--surface-alt)] p-3"><strong>{k}:</strong> {String(x)}</p>)}</div>
+    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+     {[["صورة البطاقة",selectedPhotos?.idPhoto],["الصورة الشخصية",selectedPhotos?.personalPhoto]].map(([label,src]:any)=>(
+      <div key={label} className="rounded-2xl border border-[var(--border)] p-3">
+       <strong className="mb-2 block">{label}</strong>
+       {src?<img src={src} alt={label} className="max-h-80 w-full rounded-xl object-contain bg-[var(--surface-alt)]"/>:<p className="text-sm text-[var(--dim)]">{selectedPhotos?"مفيش صورة مرفوعة.":"بنحمّل الصور…"}</p>}
+      </div>))}
+    </div>
     <div className="mt-4 flex flex-wrap gap-2">
      <button className={btnPrimary} onClick={()=>void act(()=>setVolunteerStatus(token,selected.id,"approved"),"اتعتمد.")}>اعتماد</button>
      <button className={btnGhost} onClick={()=>void act(()=>setVolunteerStatus(token,selected.id,"rejected"),"اترفض.")}>رفض</button>
@@ -1521,7 +1569,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <select className={inputCls} value={committee} onChange={e=>setCommittee(e.target.value)}><option value="">كل اللجان</option>{COMMITTEES.map(c=><option key={c} value={c}>{c} ({committeeCounts[c]||0})</option>)}</select>
     <button className={btnPrimary} disabled={busy} onClick={()=>void load()}>بحث</button></div>
    <div className="flex gap-2 overflow-x-auto pb-1"><button className={!committee?btnPrimary:btnGhost} onClick={()=>setCommittee("")}>كل اللجان</button>{COMMITTEES.filter(c=>c!=="أخرى").map(c=><button key={c} className={`${committee===c?btnPrimary:btnGhost} shrink-0 whitespace-nowrap`} onClick={()=>setCommittee(c)}>{c} ({committeeCounts[c]||0})</button>)}</div>
-   {volunteers.map((v:any)=><button key={v.id} type="button" onClick={()=>setSelectedVolunteerId(v.id)} className="w-full rounded-2xl border border-[var(--border)] p-4 text-right transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
+   {volunteers.map((v:any)=><button key={v.id} type="button" onClick={async()=>{setSelectedVolunteerId(v.id);setSelectedPhotos(null);try{setSelectedPhotos(await fetchAdminVolunteerPhotos(token,v.id));}catch{setSelectedPhotos({});}}} className="w-full rounded-2xl border border-[var(--border)] p-4 text-right transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
     <strong className="block">{v.name}</strong>
     <span className="mt-1 block text-sm text-[var(--dim)]">{v.committee} · <span dir="ltr">{v.phone}</span></span>
    </button>)}

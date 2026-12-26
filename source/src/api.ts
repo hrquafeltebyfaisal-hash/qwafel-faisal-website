@@ -36,6 +36,7 @@ export const loginAdmin = (email: string, password: string) =>
 export const fetchAdminMe=(token:string)=>call('/api/admin/me',{headers:auth(token)}) as Promise<{admin:AdminProfile}>;
 export const fetchAdminVolunteers = (token: string, status = "", q = "", committee="") =>
   call(`/api/admin/volunteers?status=${encodeURIComponent(status)}&q=${encodeURIComponent(q)}&committee=${encodeURIComponent(committee)}`, { headers: auth(token) }) as Promise<{ volunteers: AdminVolunteer[]; committeeCounts:Record<string,number> }>;
+export const fetchAdminVolunteerPhotos=(token:string,id:number)=>call(`/api/admin/volunteers/photos?id=${id}`,{headers:auth(token)}) as Promise<{idPhoto:string|null;personalPhoto:string|null}>;
 export const fetchCadre=(token:string)=>call('/api/admin/cadre',{headers:auth(token)}) as Promise<{cadre:AdminProfile[]}>;
 export const saveCadre=(token:string,data:Record<string,unknown>)=>call('/api/admin/cadre',{method:data.id?'PATCH':'POST',headers:auth(token),body:JSON.stringify(data)});
 export const deleteCadre=(token:string,id:number)=>call('/api/admin/cadre',{method:'DELETE',headers:auth(token),body:JSON.stringify({id})});
