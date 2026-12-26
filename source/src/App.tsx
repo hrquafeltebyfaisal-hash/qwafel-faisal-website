@@ -1766,6 +1766,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const [volunteers,setVolunteers]=useState<AdminVolunteer[]>([]); const [status,setStatus]=useState(""); const [q,setQ]=useState(""); const [committee,setCommittee]=useState(""); const [committeeCounts,setCommitteeCounts]=useState<Record<string,number>>({}); const [admin,setAdmin]=useState<any>(()=>{try{return JSON.parse(localStorage.getItem("qwafel-admin-profile")||"null")}catch{return null}}); const [cadre,setCadre]=useState<any[]>([]); const [editCadre,setEditCadre]=useState<any>(null);
  const [content,setContent]=useState<any>({events:[],announcements:[],polls:[]}); const [feedback,setFeedback]=useState<any[]>([]);
  const [apps,setApps]=useState<Record<number,any[]>>({}); const [editEvent,setEditEvent]=useState<any>(null); const [selectedVolunteerId,setSelectedVolunteerId]=useState<number|null>(null); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<any>(null);
+ const [statusChoice,setStatusChoice]=useState<Record<number,string>>(()=>{try{return JSON.parse(localStorage.getItem("qwafel-admin-status-choice")||"{}")}catch{return {}}});
  async function load(t=token){if(!t)return;setBusy(true);try{
    const me=await fetchAdminMe(t); setAdmin(me.admin); localStorage.setItem('qwafel-admin-profile',JSON.stringify(me.admin));
    const [v,c,f]=await Promise.all([fetchAdminVolunteers(t,status,q,committee),fetchAdminContent(t),fetchFeedback(t)]);
@@ -1790,7 +1791,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
   {error&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
   <BottomNav tab={tab} onChange={(k)=>{setTab(k);setSelectedVolunteerId(null);setSelectedEventId(null);setSelectedPhotos(null);}} items={[["volunteers","المتطوعين",ICONS.users,volunteers.length],["events","الفعاليات",ICONS.calendar],["announcements","الإعلانات",ICONS.bell],["polls","الاستطلاعات",ICONS.chart],["feedback","الاقتراحات",ICONS.message,feedback.length],...(admin?.role==="board"?[["cadre","الكادر",ICONS.shield,cadre.length] as [string,string,string,number]]:[]),["export","تصدير",ICONS.download]]}/>
   <div className="mt-5 grid gap-3">
-  {tab==="volunteers"&&(()=>{const selected=volunteers.find((v:any)=>v.id===selectedVolunteerId); return selected?<>
+  {tab==="volunteers"&&(()=>{const selected=volunteers.find((v:any)=>v.id===selectedVolunteerId); const decided=selected?(statusChoice[selected.id]||(selected.status==="approved"||selected.status==="rejected"?selected.status:null)):null; const rememberChoice=(st:string)=>{if(!selected)return;const next={...statusChoice,[selected.id]:st};setStatusChoice(next);try{localStorage.setItem("qwafel-admin-status-choice",JSON.stringify(next));}catch{}}; const chooseStatus=(st:string,ok:string)=>{if(!selected)return;void act(async()=>{await setVolunteerStatus(token,selected.id,st);rememberChoice(st);},ok);}; return selected?<>
    <button className={btnGhost} onClick={()=>{setSelectedVolunteerId(null);setSelectedPhotos(null);}}>← رجوع لقائمة المتطوعين</button>
    <article className="rounded-2xl border border-[var(--border)] p-5">
     <div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">{selected.name}</h3>
@@ -1835,10 +1836,10 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
      <p className="mt-2 text-xs font-normal text-[var(--dim)]">المسؤول بيدخل لوحة الإدارة بنفس إيميله وباسورد حسابه كمتطوع. تغيير الدور صلاحية مسؤول البورد بس.</p>
     </div>}
     <div className="mt-4 flex flex-wrap gap-2">
-     <button className={btnPrimary} onClick={()=>void act(()=>setVolunteerStatus(token,selected.id,"approved"),"اتعتمد.")}>اعتماد</button>
-     <button className={btnGhost} onClick={()=>void act(()=>setVolunteerStatus(token,selected.id,"rejected"),"اترفض.")}>رفض</button>
-     <button className={btnGhost} onClick={()=>void act(()=>setVolunteerStatus(token,selected.id,"pending"),"رجع قيد المراجعة.")}>قيد المراجعة</button>
-     <button className={btnGhost} onClick={()=>void act(()=>setVolunteerStatus(token,selected.id,"suspended"),"اتوقف الحساب.")}>إيقاف الحساب</button>
+     {(!decided||decided==="approved")&&<button className={btnPrimary} disabled={decided==="approved"} onClick={()=>chooseStatus("approved","اتعتمد.")}>اعتماد{decided==="approved"?" ✓":""}</button>}
+     {(!decided||decided==="rejected")&&<button className={btnGhost} disabled={decided==="rejected"} onClick={()=>chooseStatus("rejected","اترفض.")}>رفض{decided==="rejected"?" ✓":""}</button>}
+     {(!decided||decided==="pending")&&<button className={btnGhost} disabled={decided==="pending"} onClick={()=>chooseStatus("pending","رجع قيد المراجعة.")}>قيد المراجعة{decided==="pending"?" ✓":""}</button>}
+     <button className={btnGhost} onClick={()=>void act(async()=>{await setVolunteerStatus(token,selected.id,"suspended");if(decided)rememberChoice(decided);},"اتوقف الحساب.")}>إيقاف الحساب</button>
      <button className={btnGhost} onClick={()=>{const p=prompt("باسورد مؤقت جديد للمتطوع (6 على الأقل)");if(p)void act(()=>resetVolunteerPassword(token,selected.id,p),"اتعمل باسورد مؤقت.");}}>باسورد مؤقت</button>
     </div>
    </article>
