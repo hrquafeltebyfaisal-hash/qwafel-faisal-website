@@ -67,3 +67,5 @@ export const setApplicationStatus=(token:string,id:number,status:string)=>call("
 export const resetVolunteerPassword=(token:string,id:number,password:string)=>postAuth(token,"/api/admin/volunteers/reset-password",{id,password});
 export const fetchFeedback=(token:string)=>call("/api/admin/feedback",{headers:auth(token)}) as Promise<{feedback:any[]}>;
 export const fetchExport=(token:string)=>call("/api/admin/export",{headers:auth(token)}) as Promise<any>;
+export const setVolunteerRating=(token:string,id:number,rating:number|null)=>call("/api/admin/volunteers/rating",{method:"PATCH",headers:auth(token),body:JSON.stringify({id,rating})});
+export const setVolunteerNote=(token:string,id:number,note:string)=>call("/api/admin/volunteers/note",{method:"PATCH",headers:auth(token),body:JSON.stringify({id,note})});

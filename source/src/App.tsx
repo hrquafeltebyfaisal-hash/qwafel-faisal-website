@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { SafeAreaTopScrim } from "./static-ui";
-import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, loginAdmin, loginVolunteer, logoutApi, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationStatus, setVolunteerStatus, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
+import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, loginAdmin, loginVolunteer, logoutApi, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationStatus, setVolunteerNote, setVolunteerRating, setVolunteerStatus, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 import sliderDeparture from "./assets/slider-departure.jpg";
 import sliderOrganization from "./assets/slider-organization.jpg";
 import sliderLab from "./assets/slider-lab.jpg";
@@ -1073,6 +1073,19 @@ function PublicSite() {
 
 const escHtml=(v:unknown)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] as string));
 function eventStatusLabel(st:string){return st==="approved"?"مقبول":st==="rejected"?"مرفوض":"قيد المراجعة";}
+
+function ageFromBirthDate(v:unknown){const d=new Date(`${String(v||"")}T00:00:00`);if(!v||Number.isNaN(d.getTime()))return "";const now=new Date();let age=now.getFullYear()-d.getFullYear();if(now.getMonth()<d.getMonth()||(now.getMonth()===d.getMonth()&&now.getDate()<d.getDate()))age--;return age>=0&&age<130?age:"";}
+const housingOf=(a:any)=>[a.address,a.governorate].filter(Boolean).join("، ");
+const ratingLabel=(v:unknown)=>v===null||v===undefined||v===""?"—":`${Number(v).toLocaleString("ar-EG")} / ٥`;
+function AdminRating({value,onRate}:{value:any;onRate:(rating:number|null)=>void}){
+ const current=Number(value)||0;
+ return <span className="inline-flex items-center gap-1" aria-label="تقييم المتطوع من 5">
+  <strong className="text-sm">التقييم:</strong>
+  {[1,2,3,4,5].map(n=><button key={n} type="button" aria-label={`تقييم ${n} من 5`} title={`${n} من 5`} onClick={()=>onRate(n)} className={`text-2xl leading-none ${n<=current?"text-amber-500":"text-[var(--dim)]"}`}>★</button>)}
+  <span className="text-sm font-bold">{ratingLabel(value)}</span>
+  {current>0&&<button type="button" className="text-xs font-bold text-[var(--accent)] underline" onClick={()=>onRate(null)}>مسح</button>}
+ </span>;
+}
 function downloadEventPdf(event:any,applicants?:any[]){
  const rows=([
   ["النوع",KIND_LABELS[event.kind]??event.kind],
@@ -1082,7 +1095,7 @@ function downloadEventPdf(event:any,applicants?:any[]){
   ["حالة تقديمي",event.myStatus?eventStatusLabel(event.myStatus):""],
   ["تاريخ الإنشاء",event.created_at],
  ] as [string,unknown][]).filter(([,v])=>v!==undefined&&v!==null&&v!=="");
- const apps=applicants?.length?`<h2>المتقدمون (${applicants.length})</h2><table><thead><tr><th>الاسم</th><th>اللجنة</th><th>الموبايل</th><th>الإيميل</th><th>الحالة</th><th>تاريخ التقديم</th></tr></thead><tbody>${applicants.map(a=>`<tr><td>${escHtml(a.name)}</td><td>${escHtml(a.committee)}</td><td dir="ltr">${escHtml(a.phone)}</td><td dir="ltr">${escHtml(a.email)}</td><td>${escHtml(eventStatusLabel(a.status))}</td><td>${escHtml(a.created_at)}</td></tr>`).join("")}</tbody></table>`:"";
+ const apps=applicants?`<h2>قائمة المتقدمين (${applicants.length})</h2><table><thead><tr><th>الاسم</th><th>رقم الفون</th><th>السكن</th><th>اللجنة</th><th>السن</th><th>الكلية</th><th>عدد المشاركات</th><th>التقييم من ٥</th></tr></thead><tbody>${applicants.map(a=>`<tr><td>${escHtml(a.name)}</td><td dir="ltr">${escHtml(a.phone)}</td><td>${escHtml(housingOf(a))}</td><td>${escHtml(a.committee)}</td><td>${escHtml(ageFromBirthDate(a.birth_date))}</td><td>${escHtml(a.college)}</td><td>${escHtml(a.participation_count??0)}</td><td>${escHtml(ratingLabel(a.rating))}</td></tr>`).join("")}</tbody></table>`:"";
  const html=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escHtml(event.title)} - قوافل رسالة فيصل</title><style>
  @page{size:A4;margin:16mm}body{font-family:Arial,Tahoma,sans-serif;color:#17212b;line-height:1.7}header{background:#013a75;color:#fff;padding:22px;border-radius:14px}h1{margin:0;font-size:28px}header p{margin:4px 0 0;opacity:.9}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}.item{background:#eef5fb;border-radius:12px;padding:14px}.item b{display:block;color:#013a75}.wide{grid-column:1/-1}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #ccd6df;padding:8px;text-align:right}th{background:#013a75;color:#fff}footer{margin-top:24px;color:#667;font-size:12px}</style></head><body>
  <header><h1>${escHtml(event.title)}</h1><p>قوافل طبية رسالة فيصل — جمعية رسالة، فرع فيصل</p></header>
@@ -1124,7 +1137,7 @@ function EventDetails({event,onBack,actions,applicants,applicantActions}:{event:
    <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">المتقدمون ({applicants.length})</h3>
    {applicants.length===0?<p className="mt-2 text-sm text-[var(--dim)]">مفيش متقدمين لسه.</p>:<div className="mt-4 grid gap-2">
     {applicants.map((a:any)=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
-     <span><strong>{a.name}</strong> · {a.committee} · <span dir="ltr">{a.phone}</span>{a.email?<> · <span dir="ltr">{a.email}</span></>:""} · {eventStatusLabel(a.status)}{a.created_at?` · ${a.created_at}`:""}</span>
+     <span><strong>{a.name}</strong> · {a.committee} · <span dir="ltr">{a.phone}</span> · {eventStatusLabel(a.status)} · المشاركات: {a.participation_count??0} · التقييم: {ratingLabel(a.rating)}</span>
      {applicantActions&&<span className="flex gap-1">{applicantActions(a)}</span>}
     </div>)}
    </div>}
@@ -1548,6 +1561,15 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <p className="mt-1 text-sm text-[var(--dim)]">{selected.committee} · <span dir="ltr">{selected.phone}</span></p></div>
     <span className="text-sm font-bold">{selected.status==="approved"?"مقبول":selected.status==="rejected"?"مرفوض":"قيد المراجعة"}</span></div>
     <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">{[["الإيميل",selected.email],["تاريخ الميلاد",selected.birth_date],["الجنسية",selected.nationality],["المحافظة",selected.governorate],["العنوان",selected.address],["الكلية والفرقة",selected.college],["التيشيرت",selected.tshirt],["الإتاحة",selected.availability],["الخبرة",selected.experience],["عايز يتعلم",selected.wants_to_learn],["الأهداف",selected.goals],["عرف عننا منين",selected.heard_from],["مشكلة صحية",selected.has_health_issue?"أيوه":"لا"],["تفاصيل الصحة",selected.health_issue_details],["مشكلة سفر",selected.travel_issue],["تفاصيل السفر",selected.travel_issue_details],["قريب الطوارئ",selected.emergency_name],["صلة القرابة",selected.emergency_relation],["رقم الطوارئ",selected.emergency_phone],["تاريخ التسجيل",selected.created_at]].filter(([,x]:any)=>x).map(([k,x]:any)=><p key={k} className="rounded-xl bg-[var(--surface-alt)] p-3"><strong>{k}:</strong> {String(x)}</p>)}</div>
+    <div className="mt-4 grid gap-3 rounded-2xl bg-[var(--surface-alt)] p-4">
+     <div className="flex flex-wrap items-center gap-3"><AdminRating value={selected.rating} onRate={rating=>void act(()=>setVolunteerRating(token,selected.id,rating),"اتحفظ التقييم.")}/><span className="text-sm font-bold">عدد المشاركات: {selected.participation_count??0}</span></div>
+     <form key={`${selected.id}-${selected.admin_note||""}`} className="grid gap-2" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void act(()=>setVolunteerNote(token,selected.id,String(fd.get("note")||"")),"اتحفظ الموقف.");}}>
+      <label className={labelCls} htmlFor="admin-volunteer-note">موقف</label>
+      <textarea id="admin-volunteer-note" name="note" rows={3} defaultValue={selected.admin_note||""} className={inputCls} placeholder="اكتب موقف عن المتطوع…"/>
+      <button className={btnPrimary}>حفظ الموقف</button>
+     </form>
+     <p className="text-xs text-[var(--dim)]">التقييم والموقف للإدارة بس، ومش بيظهروا للمتطوع.</p>
+    </div>
     <div className="mt-4 grid gap-3 sm:grid-cols-2">
      {[["صورة البطاقة",selectedPhotos?.idPhoto],["الصورة الشخصية",selectedPhotos?.personalPhoto]].map(([label,src]:any)=>(
       <div key={label} className="rounded-2xl border border-[var(--border)] p-3">
@@ -1576,7 +1598,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
   </>;})()}
   {tab==="events"&&selectedEventId!==null&&(()=>{const e=content.events.find((x:any)=>x.id===selectedEventId);return e?<EventDetails event={e} applicants={apps[e.id]||[]} onBack={()=>setSelectedEventId(null)}
     actions={<><button className={btnGhost} onClick={()=>{setEditEvent(e);setSelectedEventId(null);}}>تعديل</button><button className={btnGhost} onClick={()=>{if(confirm("حذف الفعالية وطلباتها؟"))void act(async()=>{await adminDelete(token,"events",e.id);setSelectedEventId(null);},"اتحذفت.");}}>حذف</button></>}
-    applicantActions={(a:any)=><>{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحدثت الحالة.")}>{st==="approved"?"اعتماد":st==="rejected"?"رفض":"مراجعة"}</button>)}</>}
+    applicantActions={(a:any)=><><AdminRating value={a.rating} onRate={rating=>void act(async()=>{await setVolunteerRating(token,a.volunteer_id,rating);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحفظ التقييم.")}/>{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحدثت الحالة.")}>{st==="approved"?"اعتماد":st==="rejected"?"رفض":"مراجعة"}</button>)}</>}
    />:null;})()}
   {tab==="events"&&selectedEventId===null&&<>
    <form key={editEvent?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const d:any=Object.fromEntries(fd.entries());void act(()=>adminSaveEvent(token,{...d,id:editEvent?.id,capacity:d.capacity?Number(d.capacity):null}),"اتحفظت الفعالية.");setEditEvent(null);e.currentTarget.reset();}}>

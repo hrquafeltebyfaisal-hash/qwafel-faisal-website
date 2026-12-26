@@ -24,6 +24,8 @@ export default {
       else if (route === 'GET /api/admin/volunteers') data = await adminVolunteers(request, env, url);
       else if (route === 'GET /api/admin/volunteers/photos') data = await adminVolunteerPhotos(request, env, url);
       else if (route === 'PATCH /api/admin/volunteers/status') data = await adminSetStatus(request, env);
+      else if (route === 'PATCH /api/admin/volunteers/rating') data = await adminSetRating(request, env);
+      else if (route === 'PATCH /api/admin/volunteers/note') data = await adminSetNote(request, env);
 
       else if (route === 'GET /api/public/home') data = await publicHome(env);
       else if (route === 'GET /api/home') data = await volunteerHome(request, env);
@@ -165,7 +167,7 @@ async function adminVolunteers(request, env, url) {
   const status = url.searchParams.get('status') || '';
   const committee = url.searchParams.get('committee') || '';
   const q = `%${clean(url.searchParams.get('q'), 80)}%`;
-  let sql = `SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,created_at
+  let sql = `SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,rating,admin_note,created_at,(SELECT COUNT(*) FROM applications a WHERE a.volunteer_id=volunteers.id AND a.status='approved') participation_count
              FROM volunteers WHERE (name LIKE ? OR phone LIKE ? OR email LIKE ? OR committee LIKE ?)`;
   const binds = [q,q,q,q];
   if (['pending','approved','rejected'].includes(status)) { sql += ' AND status=?'; binds.push(status); }
@@ -184,6 +186,29 @@ async function adminSetStatus(request, env) {
     .bind(b.status, Number(b.id)).run();
   if (!result.meta.changes) throw httpError('المتطوع مش موجود.', 404);
   return { updated: true };
+}
+
+async function adminSetRating(request, env) {
+  await requireAdmin(request, env);
+  const b = await body(request);
+  const rating = b.rating === null || b.rating === '' ? null : Number(b.rating);
+  if (rating !== null && (!Number.isFinite(rating) || rating < 1 || rating > 5 || Math.round(rating * 2) !== rating * 2)) {
+    throw httpError('التقييم لازم يكون من 1 لـ5.');
+  }
+  const result = await env.DB.prepare("UPDATE volunteers SET rating=?,updated_at=datetime('now') WHERE id=?")
+    .bind(rating, Number(b.id)).run();
+  if (!result.meta.changes) throw httpError('المتطوع مش موجود.', 404);
+  return { updated: true, rating };
+}
+
+async function adminSetNote(request, env) {
+  await requireAdmin(request, env);
+  const b = await body(request);
+  const note = clean(b.note, 2000) || null;
+  const result = await env.DB.prepare("UPDATE volunteers SET admin_note=?,updated_at=datetime('now') WHERE id=?")
+    .bind(note, Number(b.id)).run();
+  if (!result.meta.changes) throw httpError('المتطوع مش موجود.', 404);
+  return { updated: true, note };
 }
 
 
@@ -338,7 +363,7 @@ async function ensureSchema(env){
  ];
  for(const q of stmts) await env.DB.prepare(q).run();
  const cols=(await env.DB.prepare(`PRAGMA table_info(volunteers)`).all()).results.map(r=>r.name);
- for(const [n,t] of [['availability','TEXT'],['has_health_issue','INTEGER DEFAULT 0'],['health_issue_details','TEXT'],['travel_issue','TEXT'],['travel_issue_details','TEXT'],['goals','TEXT'],['id_photo','TEXT'],['personal_photo','TEXT']])
+ for(const [n,t] of [['availability','TEXT'],['has_health_issue','INTEGER DEFAULT 0'],['health_issue_details','TEXT'],['travel_issue','TEXT'],['travel_issue_details','TEXT'],['goals','TEXT'],['id_photo','TEXT'],['personal_photo','TEXT'],['rating','REAL'],['admin_note','TEXT']])
    if(!cols.includes(n)) await env.DB.prepare(`ALTER TABLE volunteers ADD COLUMN ${n} ${t}`).run();
  const acols=(await env.DB.prepare(`PRAGMA table_info(admins)`).all()).results.map(r=>r.name);
  if(!acols.includes('role')) await env.DB.prepare(`ALTER TABLE admins ADD COLUMN role TEXT NOT NULL DEFAULT 'board'`).run();
@@ -457,7 +482,7 @@ async function adminDelete(request,env,table){
 }
 async function adminApplications(request,env,url){
  await requireAdmin(request,env);
- const rows=(await env.DB.prepare(`SELECT a.id,a.status,a.created_at,v.name,v.phone,v.email,v.committee FROM applications a JOIN volunteers v ON v.id=a.volunteer_id WHERE a.event_id=? ORDER BY a.id DESC`).bind(Number(url.searchParams.get('eventId'))).all()).results;
+ const rows=(await env.DB.prepare(`SELECT a.id,a.status,a.created_at,a.volunteer_id,v.name,v.phone,v.email,v.committee,v.address,v.governorate,v.birth_date,v.college,v.rating,(SELECT COUNT(*) FROM applications pa WHERE pa.volunteer_id=v.id AND pa.status='approved') participation_count FROM applications a JOIN volunteers v ON v.id=a.volunteer_id WHERE a.event_id=? ORDER BY a.id DESC`).bind(Number(url.searchParams.get('eventId'))).all()).results;
  return {applications:rows};
 }
 async function adminApplicationStatus(request,env){
@@ -478,7 +503,7 @@ async function adminFeedback(request,env){
 }
 async function adminExport(request,env){
  await requireAdmin(request,env);
- const volunteers=(await env.DB.prepare(`SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,created_at FROM volunteers ORDER BY id`).all()).results;
+ const volunteers=(await env.DB.prepare(`SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,rating,admin_note,created_at,(SELECT COUNT(*) FROM applications a WHERE a.volunteer_id=volunteers.id AND a.status='approved') participation_count FROM volunteers ORDER BY id`).all()).results;
  return {exportedAt:new Date().toISOString(),volunteers,events:await eventRows(env),
  announcements:(await env.DB.prepare('SELECT * FROM announcements').all()).results,
  polls:(await env.DB.prepare('SELECT * FROM polls').all()).results,note:'بدون باسوردات أو هاشات أو صور مستندات'};
