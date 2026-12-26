@@ -47,11 +47,45 @@ for (const output of result.outputs) {
   if (changed) await Bun.write(output.path, text);
 }
 
+// Inline images as data URIs: the GitHub push route is text-only, so
+// separate .jpg asset files never reach the repo and show as broken.
+{
+  const mime = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+  const imageOutputs = result.outputs.filter((o) => /\.(jpe?g|png|webp)$/.test(o.path));
+  for (const output of result.outputs) {
+    if (!/\.(js|css|html)$/.test(output.path)) continue;
+    let text = await output.text();
+    let changed = false;
+    for (const img of imageOutputs) {
+      const name = basename(img.path);
+      const ref = `./assets/${name}`;
+      if (!text.includes(ref)) continue;
+      const ext = name.split(".").pop();
+      const b64 = Buffer.from(await img.arrayBuffer()).toString("base64");
+      text = text.split(ref).join(`data:${mime[ext]};base64,${b64}`);
+      changed = true;
+    }
+    if (changed) await Bun.write(output.path, text);
+  }
+  for (const img of imageOutputs) await rm(img.path, { force: true });
+}
+
 {
   const indexPath = join(outdir, "index.html");
   let index = await Bun.file(indexPath).text();
   index = index.replace(/\.\/assets\/manifest-[^"']+\.webmanifest/g, "./manifest.webmanifest")
                .replace(/\.\/assets\/icon-[^"']+\.svg/g, "./icon.svg");
+  // Cache-bust JS/CSS: inlining images changes content without changing
+  // Bun's hashed filename, so browsers would keep the old broken bundle.
+  for (const output of result.outputs) {
+    if (!/\.(js|css)$/.test(output.path)) continue;
+    const name = basename(output.path);
+    const hash = new Bun.CryptoHasher("sha256")
+      .update(await Bun.file(output.path).arrayBuffer())
+      .digest("hex")
+      .slice(0, 10);
+    index = index.split(`./assets/${name}`).join(`./assets/${name}?v=${hash}`);
+  }
   await writeFile(indexPath, index);
 }
 for (const name of await readdir(new URL("./public/", import.meta.url))) {
