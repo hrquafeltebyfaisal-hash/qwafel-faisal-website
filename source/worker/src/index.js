@@ -10,15 +10,15 @@ export default {
   async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin') || '';
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors(env, origin) });
-    if (request.method === 'GET' && PWA_ICONS[new URL(request.url).pathname]) {
+    if ((request.method === 'GET' || request.method === 'HEAD') && PWA_ICONS[new URL(request.url).pathname]) {
       const bin = atob(PWA_ICONS[new URL(request.url).pathname]); const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new Response(bytes, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' } });
+      return new Response(request.method === 'HEAD' ? null : bytes, { headers: { 'Content-Type': 'image/png', 'Content-Length': String(bytes.length), 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' } });
     }
-    if (request.method === 'GET' && new URL(request.url).pathname === '/og.jpg') {
+    if ((request.method === 'GET' || request.method === 'HEAD') && ['/og.jpg','/og-preview.jpg'].includes(new URL(request.url).pathname)) {
       const bin = atob(OG_IMAGE_B64); const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new Response(bytes, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' } });
+      return new Response(request.method === 'HEAD' ? null : bytes, { headers: { 'Content-Type': 'image/jpeg', 'Content-Length': String(bytes.length), 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' } });
     }
     try {
       await ensureSchema(env);
