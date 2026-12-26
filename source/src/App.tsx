@@ -26,6 +26,7 @@ import helpSponsor from "./assets/help-sponsor.jpg";
 import newsCampAila from "./assets/news-camp-aila.jpg";
 import newsWadiCamp from "./assets/news-wadi-camp.jpg";
 import { branchLogo } from "./logo-data";
+import sameeLogo from "./assets/samee-alqawafel.jpg";
 
 import {
   COMMITTEES,
@@ -198,7 +199,7 @@ function PushButton({token}:{token:string}){
 }
 function AiAssistant(){
  const [open,setOpen]=useState(false);
- const [messages,setMessages]=useState<{role:string;content:string}[]>([{role:"assistant",content:"أهلًا بيك في قوافل رسالة فيصل. اسألني عن القوافل والتطوع واللجان والفرع بس."}]);
+ const [messages,setMessages]=useState<{role:string;content:string}[]>([{role:"assistant",content:"أهلًا بيك، أنا سميع القوافل 👂🧠 بسمع الخير اللي بيدور في دماغ المتطوعين. اسألني عن القوافل والتطوع واللجان والفرع بس."}]);
  const [input,setInput]=useState("");const [busy,setBusy]=useState(false);const [error,setError]=useState("");
  const send=async()=>{
    const text=input.trim();if(!text||busy)return;
@@ -207,14 +208,14 @@ function AiAssistant(){
    try{
      const r=await askAi(next.slice(-6));
      setMessages([...next,{role:"assistant",content:r.reply}]);
-   }catch(e){setError(e instanceof Error?e.message:"المساعد مش متاح دلوقتي.");}
+   }catch(e){setError(e instanceof Error?e.message:"سميع مش متاح دلوقتي.");}
    finally{setBusy(false);}
  };
  return <>
-  {open&&<section aria-label="مساعد الذكاء الاصطناعي" className="fixed bottom-40 left-3 z-[70] flex max-h-[65vh] w-[min(92vw,390px)] flex-col overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-2xl sm:left-5">
+  {open&&<section aria-label="سميع القوافل، مساعد الذكاء الاصطناعي" className="fixed bottom-40 left-3 z-[70] flex max-h-[65vh] w-[min(92vw,390px)] flex-col overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-2xl sm:left-5">
    <header className="hero-brand flex items-center justify-between p-4 text-white">
-    <div><strong className="block">مساعد قوافل فيصل</strong><span className="text-xs text-white/85">بيساعدك في أسئلة القوافل والتطوع واللجان والفرع بس</span></div>
-    <button type="button" aria-label="قفل المساعد" className="rounded-full bg-white/15 px-3 py-1 font-bold" onClick={()=>setOpen(false)}>×</button>
+    <div className="flex items-center gap-3"><img src={sameeLogo} alt="سميع القوافل" className="h-12 w-12 rounded-full object-cover ring-2 ring-white/70"/><div><strong className="block">سميع القوافل</strong><span className="text-xs text-white/85">بيسمعك ويساعدك في أسئلة القوافل والتطوع واللجان والفرع بس</span></div></div>
+    <button type="button" aria-label="قفل سميع القوافل" className="rounded-full bg-white/15 px-3 py-1 font-bold" onClick={()=>setOpen(false)}>×</button>
    </header>
    <div className="grid flex-1 gap-2 overflow-y-auto p-3 text-sm leading-relaxed">
     {messages.map((m,i)=><p key={i} className={`max-w-[88%] whitespace-pre-wrap rounded-2xl p-3 ${m.role==="user"?"justify-self-start bg-[var(--accent)] text-[var(--on-accent)]":"justify-self-end bg-[var(--surface-alt)]"}`}>{m.content}</p>)}
@@ -222,13 +223,14 @@ function AiAssistant(){
     {error&&<p className="rounded-2xl bg-red-50 p-3 font-semibold text-red-700">{error}</p>}
    </div>
    <form className="flex gap-2 border-t border-[var(--border)] p-3" onSubmit={e=>{e.preventDefault();void send();}}>
-    <input className={inputCls} value={input} maxLength={1000} onChange={e=>setInput(e.target.value)} placeholder="اسأل عن القوافل أو التطوع…"/>
+    <input className={inputCls} value={input} maxLength={1000} onChange={e=>setInput(e.target.value)} placeholder="اسأل سميع عن القوافل أو التطوع…"/>
     <button disabled={busy||!input.trim()} className={btnPrimary}>ابعت</button>
    </form>
-   <p className="px-3 pb-3 text-[11px] text-[var(--dim)]">إجابات المساعد ممكن تغلط. ما تبعتلوش باسورد أو بيانات شخصية أو حساسة، وهو مش للأسئلة الطبية أو الطوارئ — في الطوارئ كلّم الإسعاف 123 فورًا.</p>
+   <p className="px-3 pb-3 text-[11px] text-[var(--dim)]">إجابات سميع ممكن تغلط. ما تبعتلوش باسورد أو بيانات شخصية أو حساسة، وهو مش للأسئلة الطبية أو الطوارئ — في الطوارئ كلّم الإسعاف 123 فورًا.</p>
   </section>}
-  <button type="button" onClick={()=>setOpen(v=>!v)} className="fixed bottom-24 left-3 z-[70] rounded-full bg-[var(--accent)] px-4 py-3 font-bold text-[var(--on-accent)] shadow-2xl sm:left-5">
-   {open?"قفل المساعد":"اسأل المساعد"}
+  <button type="button" onClick={()=>setOpen(v=>!v)} aria-label={open?"قفل سميع القوافل":"اسأل سميع القوافل"} className="fixed bottom-24 left-3 z-[70] flex items-center gap-2 rounded-full bg-[var(--accent)] py-2 pl-4 pr-2 font-bold text-[var(--on-accent)] shadow-2xl sm:left-5">
+   <img src={sameeLogo} alt="" className="h-10 w-10 rounded-full object-cover ring-2 ring-white/70"/>
+   {open?"قفل سميع":"اسأل سميع القوافل"}
   </button>
  </>;
 }
@@ -1113,7 +1115,7 @@ function PublicSite() {
           <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">إيه اللي بنجمعه؟</strong><br/>بيانات التسجيل اللي بتكتبها، وصورة البطاقة والصورة الشخصية، وسجل تقديمك وحضورك في الفعاليات.</p>
           <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">مين بيشوفها؟</strong><br/>إدارة الفرع والكادر المسؤول بس. صورة البطاقة والصورة الشخصية والتقييم وملاحظات الإدارة مش بتظهر للمتطوعين التانيين ولا على الصفحة العامة.</p>
           <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">الباسورد والمسودة</strong><br/>الباسورد بيتحفظ مشفر ومش بيظهر للإدارة. مسودة التسجيل بتتحفظ على جهازك بس، من غير الباسورد أو الصور، وبتتمسح بعد التسجيل أو بعد 7 أيام.</p>
-          <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">المساعد والإشعارات</strong><br/>ما تبعتش للمساعد باسورد أو بيانات حساسة. إشعارات الموبايل اختيارية وتقدر تقفلها في أي وقت. لطلب تصحيح أو حذف بياناتك كلّم HR على hr.quafeltebyfaisal@gmail.com.</p>
+          <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">سميع القوافل والإشعارات</strong><br/>ما تبعتش لسميع باسورد أو بيانات حساسة. إشعارات الموبايل اختيارية وتقدر تقفلها في أي وقت. لطلب تصحيح أو حذف بياناتك كلّم HR على hr.quafeltebyfaisal@gmail.com.</p>
         </div>
       </section>
 

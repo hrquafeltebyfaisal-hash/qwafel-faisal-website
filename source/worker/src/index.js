@@ -530,7 +530,7 @@ async function sendPushToVolunteers(env){
 }
 
 async function aiChat(request,env){
- if(!env.AI?.run) throw httpError('المساعد لسه بيتفعّل. جرّب كمان شوية.',503);
+ if(!env.AI?.run) throw httpError('سميع لسه بيتفعّل. جرّب كمان شوية.',503);
  const b=await body(request);
  const raw=Array.isArray(b.messages)?b.messages:[];
  const messages=raw.slice(-6).map(m=>({role:m?.role==='assistant'?'assistant':'user',content:clean(m?.content,1000)})).filter(m=>m.content);
@@ -546,7 +546,7 @@ async function aiChat(request,env){
  if(ipCount>=20) throw httpError('وصلت لحد الأسئلة النهارده من الجهاز ده. جرّب بكرة.',429);
  const home=await publicHome(env);
  const events=home.upcomingEvents.slice(0,8).map(e=>`- ${e.title} (${e.kind}) ${e.date}${e.end_date&&e.end_date!==e.date?` لحد ${e.end_date}`:''}${e.time?` ${e.time}`:''}${e.location?` في ${e.location}`:''}`).join('\n')||'مفيش فعاليات جاية معلنة دلوقتي.';
- const system=`إنت مساعد موقع قوافل طبية رسالة فيصل. جاوب بالعربية البسيطة، ويفضل لهجة مصرية خفيفة، وباختصار مفيد. نطاقك الوحيد: أسئلة القوافل والتطوع واللجان والفرع والفعاليات والتسجيل وبوابة المتطوعين، واستخدم المعلومات دي بس وما تخترعش مواعيد أو أرقام:
+ const system=`إنت «سميع القوافل»، مساعد موقع قوافل طبية رسالة فيصل، شخصيتك دماغ بتسمع الخير اللي بيدور في دماغ المتطوعين. عرّف نفسك باسم سميع القوافل لو اتسألت إنت مين. جاوب بالعربية البسيطة، ويفضل لهجة مصرية خفيفة، وباختصار مفيد. نطاقك الوحيد: أسئلة القوافل والتطوع واللجان والفرع والفعاليات والتسجيل وبوابة المتطوعين، واستخدم المعلومات دي بس وما تخترعش مواعيد أو أرقام:
 - الفرع: شارع فيصل، الطوابق، قدام بنزينة غازتك، الجيزة.
 - اللجان 14 لجنة: ${COMMITTEES.filter(c=>c!=='أخرى').join('، ')}.
 - التسجيل كمتطوع من الموقع لسكان القاهرة والجيزة، وبعد الاعتماد يقدر يقدم في الفعاليات من بوابة المتطوعين.
@@ -562,10 +562,10 @@ ${events}
      temperature:0.4
    });
  }catch(e){
-   throw httpError('المساعد مش متاح دلوقتي أو وصل لحد النهارده المجاني. جرّب بعد شوية.',503);
+   throw httpError('سميع مش متاح دلوقتي أو وصل لحد النهارده المجاني. جرّب بعد شوية.',503);
  }
  const reply=clean(result?.response||result?.choices?.[0]?.message?.content||'',4000);
- if(!reply) throw httpError('المساعد ما عرفش يجاوب دلوقتي. جرّب تاني.',503);
+ if(!reply) throw httpError('سميع ما عرفش يجاوب دلوقتي. جرّب تاني.',503);
  for(const key of [globalKey,ipKey]){
    await env.DB.prepare(`INSERT INTO ai_usage(day,key,count) VALUES(?,?,1) ON CONFLICT(day,key) DO UPDATE SET count=count+1`).bind(day,key).run();
  }
