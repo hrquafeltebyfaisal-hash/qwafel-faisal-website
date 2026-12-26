@@ -17,13 +17,19 @@ export type AdminProfile={id:number;name:string;email:string;role:'board'|'proje
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!API_BASE_URL) throw new Error("ربط قاعدة البيانات لسه ما اتفعّلش. الإدارة بتجهزه دلوقتي.");
   let res: Response;
+  const doFetch = () => fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...(init.headers || {}) },
+  });
   try {
-    res = await fetch(`${API_BASE_URL}${path}`, {
-      ...init,
-      headers: { "Content-Type": "application/json", ...(init.headers || {}) },
-    });
+    res = await doFetch();
   } catch {
-    throw new Error("الاتصال بالسيرفر وقع. اتأكد من النت وجرّب تاني.");
+    // إعادة محاولة واحدة للطلبات الآمنة (قراءة أو سميع) لو الاتصال وقع لحظيًا
+    const safeRetry = !init.method || init.method === "GET" || path.startsWith("/api/ai/");
+    if (!safeRetry) throw new Error("الاتصال بالسيرفر وقع. اتأكد من النت وجرّب تاني.");
+    await new Promise((r) => setTimeout(r, 800));
+    try { res = await doFetch(); }
+    catch { throw new Error("الاتصال بالسيرفر وقع. اتأكد من النت وجرّب تاني."); }
   }
   const json = await res.json().catch(() => null);
   if (!res.ok || !json?.ok) throw new Error(json?.error || "حصلت مشكلة، جرّب تاني.");
