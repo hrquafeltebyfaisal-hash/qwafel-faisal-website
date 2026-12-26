@@ -10,5 +10,5 @@ ALLOWED_ORIGINS = "https://hrquafeltebyfaisal-hash.github.io"
 binding = "DB"
 database_name = "qwafel-faisal"
 # بعد إنشاء D1، استبدل القيمة دي بالـ database_id الحقيقي.
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "6a6c2402-b9c6-48b3-a681-2a17dfb4b43e"
 migrations_dir = "migrations"
