@@ -570,7 +570,7 @@ function HeroSlider() {
             aria-label={`صورة ${i + 1}: ${s.caption}`}
             aria-current={i === index}
             onClick={() => setIndex(i)}
-            className="flex h-11 shrink-0 items-center justify-center rounded-full px-1.5"
+            className="flex h-12 min-w-11 shrink-0 items-center justify-center rounded-full px-2"
           >
             <span className={`block h-3.5 rounded-full transition-all ${i === index ? "w-10 bg-white" : "w-3.5 bg-white/60 hover:bg-white/85"}`} />
           </button>
@@ -784,9 +784,9 @@ function PublicSite() {
                 القافلة الجاية: {nextEvent.title} · {formatDateRangeAr(nextEvent.date,nextEvent.end_date)}
               </a>
             )}
-            {data && data.volunteerCount > 0 && (
+            {data && (data.branchVolunteerRecords ?? 309) > 0 && (
               <span className="rounded-full bg-black/40 px-3.5 py-1.5 backdrop-blur">
-                {arNum(Math.max(309, data.volunteerCount))} متطوع مسجل في سجلات الفرع
+                {arNum(data.branchVolunteerRecords ?? 309)} متطوع في سجلات الفرع
               </span>
             )}
           </div>
@@ -868,7 +868,7 @@ function PublicSite() {
               >
                 <img
                   src={COMMITTEE_IMAGES[c]}
-                  alt={`لجنة ${c} في القافلة الطبية`}
+                  alt={`لجنة ${committeeLabel(c)} في القافلة الطبية`}
                   loading="lazy"
                   className="committee-card__img aspect-[16/9] w-full object-cover"
                 />
@@ -1012,19 +1012,13 @@ function PublicSite() {
                   dir: "ltr" as const,
                 },
                 {
-                  label: "تليفون الفرع",
-                  value: "+20 2 3789 1400",
-                  href: "tel:+20237891400",
-                  dir: "ltr" as const,
-                },
-                {
                   label: "الخط الساخن لجمعية رسالة",
                   value: "19450",
                   href: "tel:19450",
                   dir: "ltr" as const,
                 },
                 {
-                  label: "إيميل HR",
+                  label: "إيميل الموارد البشرية (HR) — متابعة المتطوعين",
                   value: "hr.quafeltebyfaisal@gmail.com",
                   href: "mailto:hr.quafeltebyfaisal@gmail.com",
                   dir: "ltr" as const,
@@ -1127,7 +1121,7 @@ function PublicSite() {
           <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">إيه اللي بنجمعه؟</strong><br/>بيانات التسجيل اللي بتكتبها، وصورة البطاقة والصورة الشخصية، وسجل تقديمك وحضورك في الفعاليات.</p>
           <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">مين بيشوفها؟</strong><br/>إدارة الفرع والكادر المسؤول بس. صورة البطاقة والصورة الشخصية والتقييم وملاحظات الإدارة مش بتظهر للمتطوعين التانيين ولا على الصفحة العامة.</p>
           <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">الباسورد والمسودة</strong><br/>الباسورد بيتحفظ مشفر ومش بيظهر للإدارة. مسودة التسجيل بتتحفظ على جهازك بس، من غير الباسورد أو الصور، وبتتمسح بعد التسجيل أو بعد 7 أيام.</p>
-          <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">سميع القوافل والإشعارات</strong><br/>ما تبعتش لسميع باسورد أو بيانات حساسة. إشعارات الموبايل اختيارية وتقدر تقفلها في أي وقت. لطلب تصحيح أو حذف بياناتك كلّم HR على hr.quafeltebyfaisal@gmail.com.</p>
+          <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">سميع القوافل والإشعارات</strong><br/>ما تبعتش لسميع باسورد أو بيانات حساسة. إشعارات الموبايل اختيارية وتقدر تقفلها في أي وقت. لطلب تصحيح أو حذف بياناتك كلّم الموارد البشرية (HR) على hr.quafeltebyfaisal@gmail.com.</p>
         </div>
       </section>
 
@@ -1174,17 +1168,13 @@ function PublicSite() {
               </a>
             </p>
             <p>
-              إيميل HR:{" "}
+              إيميل الموارد البشرية (HR):{" "}
               <a href="mailto:hr.quafeltebyfaisal@gmail.com" dir="ltr" className="text-white/90">
                 hr.quafeltebyfaisal@gmail.com
               </a>
             </p>
             <p>
-              تليفون الفرع:{" "}
-              <a href="tel:+20237891400" dir="ltr" className="text-white/90">
-                +20237891400
-              </a>{" "}
-              · الخط الساخن:{" "}
+              الخط الساخن لجمعية رسالة:{" "}
               <a href="tel:19450" dir="ltr" className="text-white/90">
                 19450
               </a>
@@ -1512,10 +1502,13 @@ function PortalAccess() {
     const fd = new FormData(e.currentTarget);
     const get = (k: string) => String(fd.get(k) || "").trim();
     try {
+      const birthDate=`${get("birthYear")}-${get("birthMonth")}-${get("birthDay")}`;
+      const bdCheck=new Date(`${birthDate}T00:00:00Z`);
+      if(!get("birthYear")||isNaN(bdCheck.getTime())||bdCheck.toISOString().slice(0,10)!==birthDate||bdCheck.getTime()>Date.now()) throw new Error("تاريخ الميلاد مش صحيح، راجع اليوم والشهر والسنة.");
       if (get("password") !== get("passwordConfirm")) throw new Error("الباسورد وتأكيده مش زي بعض.");
       if(!idPhoto||!personalPhoto) throw new Error("ارفع صورة البطاقة والصورة الشخصية.");
       const r = await registerVolunteer({
-        name: get("name"), birthDate: get("birthDate"), phone: get("phone"),
+        name: get("name"), birthDate, phone: get("phone"),
         email: get("email"), password: get("password"), nationality: get("nationality"),
         governorate: get("governorate"), address: get("address"), college: get("college"),
         committee, experience: get("experience"), tshirt: get("tshirt"),
@@ -1544,6 +1537,8 @@ function PortalAccess() {
       if (k === "password" || k === "passwordConfirm") return; // never store passwords
       if (typeof v === "string" && v) fields[k] = v;
     });
+    if (fields.birthYear && fields.birthMonth && fields.birthDay) fields.birthDate = `${fields.birthYear}-${fields.birthMonth}-${fields.birthDay}`;
+    delete fields.birthYear; delete fields.birthMonth; delete fields.birthDay;
     const d: RegDraft = { fields, committee: comm, step, savedAt: Date.now() };
     try { localStorage.setItem(REG_DRAFT_KEY, JSON.stringify(d)); } catch {}
     setDraft(d);
@@ -1570,11 +1565,11 @@ function PortalAccess() {
 
   return (
     <div>
-      <div className="grid grid-cols-3 gap-1 rounded-full bg-[var(--surface-alt)] p-1" role="group" aria-label="دخول أو تسجيل جديد أو أدمن">
+      <div className="grid grid-cols-3 gap-1 rounded-full bg-[var(--surface-alt)] p-1" role="group" aria-label="دخول المتطوعين أو تسجيل جديد أو دخول الإدارة">
         {(["login", "register", "admin"] as const).map((m) => (
           <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); setError(""); }}
             className={`min-h-11 rounded-full px-4 py-2 text-sm font-bold transition ${mode === m ? "bg-[var(--surface)] text-[var(--accent)] shadow" : "text-[var(--dim)]"}`}>
-            {m === "login" ? "دخول المتطوعين" : m === "register" ? "تسجيل جديد" : "الأدمنز"}
+            {m === "login" ? "دخول المتطوعين" : m === "register" ? "تسجيل جديد" : "الإدارة"}
           </button>
         ))}
       </div>
@@ -1600,6 +1595,7 @@ function PortalAccess() {
           <p className="mt-1 text-sm text-[var(--dim)]">بياناتك بتروح للإدارة للمراجعة قبل الاعتماد، ومسودتك بتتحفظ تلقائيًا على جهازك لو قفلت الصفحة.</p>
           <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">المتطوع الجديد لازم يسجل في انترفيو آخر سبت من كل شهر ويحضره قبل ما يقدر يقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابه بيتعتمد.</p>
           <p className="mt-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold">الخانات اللي عليها * إجبارية والباقي اختياري. <a href="#privacy" className="text-[var(--accent)] underline">سياسة الخصوصية</a></p>
+          <p className="mt-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-semibold">في آخر خطوة هتعمل باسورد للدخول: لازم يكون 6 حروف أو أرقام على الأقل، وهتكتبه مرتين للتأكيد.</p>
           {draftRestored && (
             <p className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-semibold text-[var(--accent)]">
               رجّعنا مسودة تسجيلك اللي كنت بدأتها.
@@ -1614,7 +1610,16 @@ function PortalAccess() {
 
           <div className={regStep===1?"mt-5 grid gap-4 sm:grid-cols-2":"hidden"}>
             {field("الاسم بالكامل *", "name", { required: regStep===1, minLength: 3, placeholder: "مثال: أحمد محمد علي" })}
-            {field("تاريخ الميلاد * (يوم / شهر / سنة)", "birthDate", { required: regStep===1, type: "date", dir: "ltr", lang: "ar-EG", max: new Date().toISOString().slice(0,10), className: `${inputCls} text-left [direction:ltr]` })}
+            <div>
+              <span className={labelCls}>تاريخ الميلاد * (يوم / شهر / سنة)</span>
+              {(()=>{const bd=(draft?.fields?.birthDate||"").split("-");const y=bd[0]||"",mo=bd[1]||"",d=bd[2]||"";const nowY=new Date().getFullYear();return (
+              <div className="grid grid-cols-3 gap-2" dir="rtl">
+                <select aria-label="يوم الميلاد" name="birthDay" required={regStep===1} className={inputCls} defaultValue={d}><option value="" disabled>اليوم</option>{Array.from({length:31},(_,i)=>String(i+1).padStart(2,"0")).map(v=><option key={v} value={v}>{Number(v)}</option>)}</select>
+                <select aria-label="شهر الميلاد" name="birthMonth" required={regStep===1} className={inputCls} defaultValue={mo}><option value="" disabled>الشهر</option>{["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"].map((n,i)=>{const v=String(i+1).padStart(2,"0");return <option key={v} value={v}>{i+1} — {n}</option>;})}</select>
+                <select aria-label="سنة الميلاد" name="birthYear" required={regStep===1} className={inputCls} defaultValue={y}><option value="" disabled>السنة</option>{Array.from({length:90},(_,i)=>String(nowY-i)).map(v=><option key={v} value={v}>{v}</option>)}</select>
+              </div>);})()}
+              <p className="mt-1 text-xs font-semibold text-[var(--dim)]">اختار اليوم الأول، وبعده الشهر، وبعده السنة.</p>
+            </div>
             {field("رقم الموبايل *", "phone", { required: regStep===1, inputMode: "tel", placeholder: "01xxxxxxxxx" })}
             {field("الإيميل *", "email", { required: regStep===1, type: "email", placeholder: "example@email.com" })}
             {field("الجنسية", "nationality", { placeholder: "مصرية" })}
@@ -1824,7 +1829,8 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  if(!token)return <form className="grid gap-4 pt-6" onSubmit={async e=>{e.preventDefault();setBusy(true);const fd=new FormData(e.currentTarget);
    try{const r=await loginAdmin(String(fd.get("email")),String(fd.get("password")),String(fd.get("mfaCode")||""));localStorage.setItem("qwafel-admin-token",r.token);localStorage.setItem("qwafel-admin-profile",JSON.stringify(r.admin));setAdmin(r.admin);setToken(r.token);window.dispatchEvent(new CustomEvent("qwafel-auth",{detail:{type:"admin"}}));await load(r.token);}
    catch(err){setError(err instanceof Error?err.message:"بيانات الدخول مش صحيحة.");}finally{setBusy(false);}}}>
-  <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">دخول الأدمنز</h3>
+  <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">دخول الإدارة</h3>
+  <p className="mt-1 text-sm text-[var(--dim)]">للإدارة ومسؤولي البورد والمشروع بس، مش للمتطوعين.</p>
   {error&&<p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
   <div><label className={labelCls} htmlFor="admin-email">الإيميل</label><input id="admin-email" name="email" type="email" required className={inputCls} autoComplete="username"/></div>
   <div><label className={labelCls} htmlFor="admin-password">الباسورد</label><input id="admin-password" name="password" type="password" required className={inputCls} autoComplete="current-password" dir="ltr"/></div>

@@ -939,9 +939,11 @@ ${events}
  return {reply,source,remainingToday:Math.max(0,299-globalCount)};
 }
 async function publicHome(env){
- const c=await env.DB.prepare(`SELECT COUNT(*) c,COUNT(DISTINCT committee) committees FROM volunteers WHERE status='approved'`).first();
+ const c=await env.DB.prepare(`SELECT COUNT(*) c FROM volunteers WHERE status='approved'`).first();
  const today=new Date().toISOString().slice(0,10);
- return {volunteerCount:c.c,committeeCount:c.committees,upcomingEvents:(await eventRows(env)).filter(e=>(e.end_date||e.date)>=today)};
+ // 309 = volunteers in branch records (not yet migrated to D1); committeeCount = the branch's 14 committees.
+ // approvedVolunteerCount = approved accounts actually in this database. Keep the three numbers separate.
+ return {volunteerCount:c.c,approvedVolunteerCount:c.c,branchVolunteerRecords:309,committeeCount:COMMITTEES.filter(x=>x!=='أخرى').length,upcomingEvents:(await eventRows(env)).filter(e=>(e.end_date||e.date)>=today)};
 }
 async function volunteerHome(request,env){
  const s=await requireSession(request,env,'volunteer');

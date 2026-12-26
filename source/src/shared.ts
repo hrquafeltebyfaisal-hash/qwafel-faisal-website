@@ -15,6 +15,7 @@ export type PublicEvent = {
 export type PublicHome = {
   committees: string[];
   volunteerCount: number;
+  branchVolunteerRecords?: number;
   upcomingEvents: PublicEvent[];
 };
 
@@ -25,7 +26,8 @@ export type PublicHome = {
  */
 export const STATIC_PUBLIC_HOME: PublicHome = {
   committees: [],
-  volunteerCount: 309,
+  volunteerCount: 0,
+  branchVolunteerRecords: 309,
   upcomingEvents: [],
 };
 
