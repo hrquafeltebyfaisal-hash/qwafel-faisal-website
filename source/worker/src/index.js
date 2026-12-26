@@ -170,6 +170,15 @@ async function register(request, env) {
   if (password.length < 6 || password.length > 128) throw httpError('الباسورد لازم يكون 6 حروف أو أرقام على الأقل.');
   if (/^(123456|12345678|password|qwerty|111111|000000|abcdef|iloveyou|admin123)$/i.test(password)) throw httpError('الباسورد ده سهل زيادة، اختار واحد أصعب.');
   if (!COMMITTEES.includes(committee)) throw httpError('اختار لجنة صحيحة.');
+  const governorate = clean(b.governorate, 80);
+  if (!['القاهرة', 'الجيزة'].includes(governorate)) throw httpError('التسجيل لسكان القاهرة والجيزة بس.');
+  const birthDate = clean(b.birthDate, 20);
+  const todayCairo = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+  const bdCheck = /^\d{4}-\d{2}-\d{2}$/.test(birthDate) ? new Date(`${birthDate}T00:00:00Z`) : null;
+  const birthYear = Number(birthDate.slice(0, 4)), currentYear = Number(todayCairo.slice(0, 4));
+  if (!bdCheck || isNaN(bdCheck.getTime()) || bdCheck.toISOString().slice(0, 10) !== birthDate
+      || birthDate > todayCairo || birthYear < currentYear - 89)
+    throw httpError('تاريخ الميلاد مش صحيح، راجع اليوم والشهر والسنة.');
   if (!clean(b.emergencyName, 120) || !/^01\d{9}$/.test(emergencyPhone)) throw httpError('اكتب اسم ورقم قريب للطوارئ.');
   const idPhoto=validPhoto(b.idPhoto,'صورة البطاقة'), personalPhoto=validPhoto(b.personalPhoto,'الصورة الشخصية');
   const isReturning = b.isReturningVolunteer===true || b.isReturningVolunteer==='yes' || b.isReturningVolunteer==='true' || b.isReturningVolunteer===1;
@@ -181,7 +190,7 @@ async function register(request, env) {
     const result = await env.DB.prepare(`INSERT INTO volunteers
       (name,birth_date,phone,email,password_hash,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,id_photo,personal_photo,is_returning_volunteer,interview_status)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(name, clean(b.birthDate,20), phone, email, hash, clean(b.nationality,80)||'مصرية', clean(b.governorate,80), clean(b.address), clean(b.college,160), committee, clean(b.experience,500), clean(b.tshirt,20), clean(b.wantsToLearn,500), clean(b.heardFrom), clean(b.emergencyName,120), clean(b.emergencyRelation,80), emergencyPhone, clean(b.availability,300), b.hasHealthIssue?1:0, clean(b.healthIssueDetails,500), clean(b.travelIssue,30)||'none', clean(b.travelIssueDetails,500), clean(b.goals,1000), idPhoto, personalPhoto, isReturning?1:0, interviewStatus).run();
+      .bind(name, birthDate, phone, email, hash, clean(b.nationality,80)||'مصرية', governorate, clean(b.address), clean(b.college,160), committee, clean(b.experience,500), clean(b.tshirt,20), clean(b.wantsToLearn,500), clean(b.heardFrom), clean(b.emergencyName,120), clean(b.emergencyRelation,80), emergencyPhone, clean(b.availability,300), b.hasHealthIssue?1:0, clean(b.healthIssueDetails,500), clean(b.travelIssue,30)||'none', clean(b.travelIssueDetails,500), clean(b.goals,1000), idPhoto, personalPhoto, isReturning?1:0, interviewStatus).run();
     const row = await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(result.meta.last_row_id).first();
     const token = await createSession(env, 'volunteer', row.id);
     return { token, profile: profile(row) };
