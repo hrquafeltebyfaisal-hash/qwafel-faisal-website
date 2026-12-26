@@ -518,6 +518,7 @@ const sponsorHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
   "أهلًا، عايز أرعى قافلة طبية مع رسالة فيصل",
 )}`;
 const FACEBOOK_PAGE = "https://www.facebook.com/QwafTbytRsaltFysl";
+const INSTAGRAM_PAGE = "https://www.instagram.com/qawafel_tebyah_fa/";
 
 function HeroSlider() {
   const [index, setIndex] = useState(0);
@@ -1057,7 +1058,15 @@ function PublicSite() {
                 >
                   فيسبوك
                 </a>
-                {["يوتيوب", "تيك توك", "إنستجرام"].map((s) => (
+                <a
+                  href={INSTAGRAM_PAGE}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-10 items-center rounded-full bg-[var(--accent)] px-4 py-1.5 text-sm font-bold text-white transition hover:bg-[var(--brand-700)]"
+                >
+                  إنستجرام
+                </a>
+                {["يوتيوب", "تيك توك"].map((s) => (
                   <span
                     key={s}
                     aria-disabled="true"
@@ -1159,8 +1168,10 @@ function PublicSite() {
                 className="text-white/90"
               >
                 01125437834
-              </a>{" "}
-              (@qwafeltebyfaisal)
+              </a>{" "}· إنستجرام:{" "}
+              <a href={INSTAGRAM_PAGE} target="_blank" rel="noreferrer" dir="ltr" className="text-white/90 underline underline-offset-4">
+                @qawafel_tebyah_fa
+              </a>
             </p>
             <p>
               إيميل HR:{" "}
@@ -1187,7 +1198,7 @@ function PublicSite() {
               >
                 صفحتنا على فيسبوك
               </a>
-              {" "}· يوتيوب وتيك توك وإنستجرام قريبًا
+              {" "}· يوتيوب وتيك توك قريبًا
             </p>
           </div>
           <p className="text-white/55">
