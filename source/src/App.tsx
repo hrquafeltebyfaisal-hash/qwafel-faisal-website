@@ -25,6 +25,7 @@ import helpDonate from "./assets/help-donate.jpg";
 import helpSponsor from "./assets/help-sponsor.jpg";
 import newsCampAila from "./assets/news-camp-aila.jpg";
 import newsWadiCamp from "./assets/news-wadi-camp.jpg";
+import { branchLogo } from "./logo-data";
 
 import {
   COMMITTEES,
@@ -267,20 +268,11 @@ function LogoMark({ light = false }: { light?: boolean }) {
         light ? "bg-white/15" : "logo-grad"
       }`}
     >
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-      >
-        <path d="M19.5 12.6 12 20l-7.5-7.4A5 5 0 1 1 12 6.2a5 5 0 1 1 7.5 6.4Z" />
-        <path d="M4 12h4l2-3 3 6 2-3h5" />
-      </svg>
+      <img
+        src={branchLogo}
+        alt="لوجو قوافل رسالة فيصل"
+        className="h-9 w-9 object-contain"
+      />
     </span>
   );
 }
