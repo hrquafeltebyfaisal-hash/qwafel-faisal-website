@@ -40,6 +40,7 @@ export default {
       else if (route === 'GET /api/admin/volunteers/photos') data = await adminVolunteerPhotos(request, env, url);
       else if (route === 'PATCH /api/admin/volunteers/status') data = await adminSetStatus(request, env);
       else if (route === 'PATCH /api/admin/volunteers/interview') data = await adminSetInterview(request, env);
+      else if (route === 'PATCH /api/admin/volunteers/role') data = await adminSetVolunteerRole(request, env);
       else if (route === 'PATCH /api/admin/volunteers/rating') data = await adminSetRating(request, env);
       else if (route === 'PATCH /api/admin/volunteers/note') data = await adminSetNote(request, env);
 
@@ -196,7 +197,7 @@ async function adminVolunteers(request, env, url) {
   const status = url.searchParams.get('status') || '';
   const committee = url.searchParams.get('committee') || '';
   const q = `%${clean(url.searchParams.get('q'), 80)}%`;
-  let sql = `SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,rating,admin_note,absence_count,ban_events_remaining,ban_after_date,ban_after_event_id,suspended_reason,is_returning_volunteer,interview_status,created_at,(SELECT COUNT(*) FROM applications a WHERE a.volunteer_id=volunteers.id AND a.status='approved' AND COALESCE(a.attendance,'')<>'absent') participation_count
+  let sql = `SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,rating,admin_note,absence_count,ban_events_remaining,ban_after_date,ban_after_event_id,suspended_reason,is_returning_volunteer,interview_status,created_at,(SELECT COUNT(*) FROM applications a WHERE a.volunteer_id=volunteers.id AND a.status='approved' AND COALESCE(a.attendance,'')<>'absent') participation_count,(SELECT role FROM admins WHERE lower(admins.email)=lower(volunteers.email) LIMIT 1) admin_role
              FROM volunteers WHERE (name LIKE ? OR phone LIKE ? OR email LIKE ? OR committee LIKE ?)`;
   const binds = [q,q,q,q];
   if (['pending','approved','rejected','suspended'].includes(status)) { sql += ' AND status=?'; binds.push(status); }
@@ -206,6 +207,41 @@ async function adminVolunteers(request, env, url) {
   for(let i=0;i<results.length;i++) results[i]=await withPenaltyInfo(env,results[i]);
   const counts = (await env.DB.prepare('SELECT committee,COUNT(*) c FROM volunteers GROUP BY committee').all()).results;
   return { volunteers: results, committeeCounts: Object.fromEntries(counts.map(r=>[r.committee,r.c])) };
+}
+
+async function adminSetVolunteerRole(request, env) {
+  const me = await requireBoard(request, env);
+  const b = await body(request);
+  const role = b.role === 'project' ? 'project' : b.role === 'board' ? 'board' : null;
+  if (b.role !== null && b.role !== undefined && !role) throw httpError('دور غير صحيح.');
+  const v = await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(Number(b.id)).first();
+  if (!v) throw httpError('المتطوع مش موجود.', 404);
+  const email = String(v.email || '').toLowerCase();
+  const existing = await env.DB.prepare('SELECT * FROM admins WHERE lower(email)=?').bind(email).first();
+  if (!role) {
+    if (!existing) return { adminRole: null };
+    if (existing.id === me.id) throw httpError('مش هتقدر تشيل مسؤولية نفسك وانت داخل بيها.');
+    if ((existing.role || 'board') === 'board') {
+      const c = await env.DB.prepare("SELECT COUNT(*) c FROM admins WHERE role='board' OR role IS NULL").first();
+      if (c.c <= 1) throw httpError('لازم يفضل مسؤول بورد واحد على الأقل.');
+    }
+    await env.DB.prepare("DELETE FROM sessions WHERE subject_type='admin' AND subject_id=?").bind(existing.id).run();
+    await env.DB.prepare('DELETE FROM admins WHERE id=?').bind(existing.id).run();
+    return { adminRole: null };
+  }
+  if (existing && existing.id === me.id && role !== 'board')
+    throw httpError('مش هتقدر تنزّل دور نفسك وانت داخل بيه.');
+  if (existing && (existing.role || 'board') === 'board' && role !== 'board') {
+    const c = await env.DB.prepare("SELECT COUNT(*) c FROM admins WHERE role='board' OR role IS NULL").first();
+    if (c.c <= 1) throw httpError('لازم يفضل مسؤول بورد واحد على الأقل.');
+  }
+  if (existing)
+    await env.DB.prepare('UPDATE admins SET name=?,role=?,committee=? WHERE id=?').bind(v.name, role, v.committee || null, existing.id).run();
+  else
+    await env.DB.prepare('INSERT INTO admins(name,email,password_hash,role,committee) VALUES(?,?,?,?,?)')
+      .bind(v.name, email, v.password_hash, role, v.committee || null).run();
+  await env.DB.prepare("UPDATE volunteers SET status='approved',updated_at=datetime('now') WHERE id=?").bind(v.id).run();
+  return { adminRole: role };
 }
 
 async function adminSetStatus(request, env) {

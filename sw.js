@@ -38,3 +38,26 @@ self.addEventListener("notificationclick", (event) => {
     return self.clients.openWindow(url);
   })());
 });
+
+// Offline fallback: network-first for navigations/assets, cache as backup.
+const CACHE = "qwafel-shell-v1";
+self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== "GET" || url.origin !== self.location.origin) return;
+  event.respondWith((async () => {
+    try {
+      const res = await fetch(event.request);
+      const cache = await caches.open(CACHE);
+      cache.put(event.request, res.clone()).catch(() => {});
+      return res;
+    } catch {
+      const cached = await caches.match(event.request, { ignoreSearch: true });
+      if (cached) return cached;
+      if (event.request.mode === "navigate") {
+        const shell = await caches.match(new URL("./", self.registration.scope).href, { ignoreSearch: true });
+        if (shell) return shell;
+      }
+      throw new Error("offline");
+    }
+  })());
+});

@@ -57,6 +57,8 @@ export const saveCadre=(token:string,data:Record<string,unknown>)=>call('/api/ad
 export const deleteCadre=(token:string,id:number)=>call('/api/admin/cadre',{method:'DELETE',headers:auth(token),body:JSON.stringify({id})});
 export const setVolunteerStatus = (token: string, id: number, status: string) =>
   call("/api/admin/volunteers/status", { method: "PATCH", headers: auth(token), body: JSON.stringify({ id, status }) });
+export const setVolunteerRole = (token: string, id: number, role: "project" | "board" | null) =>
+  call("/api/admin/volunteers/role", { method: "PATCH", headers: auth(token), body: JSON.stringify({ id, role }) });
 export const setVolunteerInterview = (token: string, id: number, action: "skip_approve" | "attended" | "required") =>
   call("/api/admin/volunteers/interview", { method: "PATCH", headers: auth(token), body: JSON.stringify({ id, action }) });
 
