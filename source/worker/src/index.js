@@ -15,7 +15,7 @@ export default {
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       return new Response(request.method === 'HEAD' ? null : bytes, { headers: { 'Content-Type': 'image/png', 'Content-Length': String(bytes.length), 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' } });
     }
-    if ((request.method === 'GET' || request.method === 'HEAD') && ['/og.jpg','/og-preview.jpg','/og-whatsapp.jpg'].includes(new URL(request.url).pathname)) {
+    if ((request.method === 'GET' || request.method === 'HEAD') && ['/og.jpg','/og-preview.jpg','/og-whatsapp.jpg','/og-logo.jpg'].includes(new URL(request.url).pathname)) {
       const bin = atob(OG_IMAGE_B64); const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       return new Response(request.method === 'HEAD' ? null : bytes, { headers: { 'Content-Type': 'image/jpeg', 'Content-Length': String(bytes.length), 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' } });
