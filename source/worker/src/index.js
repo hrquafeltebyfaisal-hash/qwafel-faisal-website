@@ -16,6 +16,11 @@ export default {
       else if (route === 'GET /api/me') data = await me(request, env);
       else if (route === 'POST /api/admin/bootstrap') data = await bootstrapAdmin(request, env);
       else if (route === 'POST /api/admin/login') data = await login(request, env, 'admin');
+      else if (route === 'GET /api/admin/me') data = await adminMe(request, env);
+      else if (route === 'GET /api/admin/cadre') data = await adminCadre(request, env);
+      else if (route === 'POST /api/admin/cadre') data = await adminSaveCadre(request, env);
+      else if (route === 'PATCH /api/admin/cadre') data = await adminSaveCadre(request, env);
+      else if (route === 'DELETE /api/admin/cadre') data = await adminDeleteCadre(request, env);
       else if (route === 'GET /api/admin/volunteers') data = await adminVolunteers(request, env, url);
       else if (route === 'PATCH /api/admin/volunteers/status') data = await adminSetStatus(request, env);
 
@@ -116,7 +121,7 @@ async function login(request, env, type) {
   if (!row || !(await verifyPassword(password, row.password_hash))) throw httpError('بيانات الدخول مش صحيحة.', 401);
   const token = await createSession(env, type, row.id);
   return type === 'admin'
-    ? { token, admin: { name: row.name, email: row.email } }
+    ? { token, admin: adminProfile(row) }
     : { token, profile: profile(row) };
 }
 
@@ -136,32 +141,92 @@ async function bootstrapAdmin(request, env) {
   if (name.length < 3 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 10) {
     throw httpError('اكتب اسم وإيميل صحيح وباسورد 10 حروف على الأقل.');
   }
-  await env.DB.prepare('INSERT INTO admins(name,email,password_hash) VALUES(?,?,?)')
+  await env.DB.prepare("INSERT INTO admins(name,email,password_hash,role) VALUES(?,?,?,'board')")
     .bind(name, email, await hashPassword(password)).run();
   return { created: true };
 }
 
 async function adminVolunteers(request, env, url) {
-  await requireSession(request, env, 'admin');
+  await requireAdmin(request, env);
   const status = url.searchParams.get('status') || '';
+  const committee = url.searchParams.get('committee') || '';
   const q = `%${clean(url.searchParams.get('q'), 80)}%`;
   let sql = `SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,created_at
              FROM volunteers WHERE (name LIKE ? OR phone LIKE ? OR email LIKE ? OR committee LIKE ?)`;
   const binds = [q,q,q,q];
   if (['pending','approved','rejected'].includes(status)) { sql += ' AND status=?'; binds.push(status); }
-  sql += ' ORDER BY created_at DESC LIMIT 500';
+  if (COMMITTEES.includes(committee)) { sql += ' AND committee=?'; binds.push(committee); }
+  sql += ' ORDER BY created_at DESC LIMIT 1000';
   const { results } = await env.DB.prepare(sql).bind(...binds).all();
-  return { volunteers: results };
+  const counts = (await env.DB.prepare('SELECT committee,COUNT(*) c FROM volunteers GROUP BY committee').all()).results;
+  return { volunteers: results, committeeCounts: Object.fromEntries(counts.map(r=>[r.committee,r.c])) };
 }
 
 async function adminSetStatus(request, env) {
-  await requireSession(request, env, 'admin');
+  await requireAdmin(request, env);
   const b = await body(request);
   if (!['pending','approved','rejected'].includes(b.status)) throw httpError('حالة غير صحيحة.');
   const result = await env.DB.prepare("UPDATE volunteers SET status=?,updated_at=datetime('now') WHERE id=?")
     .bind(b.status, Number(b.id)).run();
   if (!result.meta.changes) throw httpError('المتطوع مش موجود.', 404);
   return { updated: true };
+}
+
+
+function adminProfile(row){return {id:row.id,name:row.name,email:row.email,role:row.role||'board',roleLabel:(row.role||'board')==='board'?'مسؤول بورد':'مسؤول مشروع',committee:row.committee||null};}
+async function requireAdmin(request,env){
+ const session=await requireSession(request,env,'admin');
+ const row=await env.DB.prepare('SELECT * FROM admins WHERE id=?').bind(session.subject_id).first();
+ if(!row) throw httpError('الجلسة انتهت، سجّل دخول تاني.',401);
+ return row;
+}
+async function requireBoard(request,env){
+ const row=await requireAdmin(request,env);
+ if((row.role||'board')!=='board') throw httpError('دي صلاحية مسؤول البورد بس.',403);
+ return row;
+}
+async function adminMe(request,env){return {admin:adminProfile(await requireAdmin(request,env))};}
+async function adminCadre(request,env){
+ await requireBoard(request,env);
+ const rows=(await env.DB.prepare('SELECT id,name,email,role,committee,created_at FROM admins ORDER BY CASE role WHEN \'board\' THEN 0 ELSE 1 END,name').all()).results;
+ return {cadre:rows.map(adminProfile)};
+}
+async function adminSaveCadre(request,env){
+ await requireBoard(request,env); const b=await body(request);
+ const name=clean(b.name,120),email=clean(b.email,160).toLowerCase(),role=b.role==='project'?'project':'board';
+ const committee=COMMITTEES.includes(clean(b.committee,80))?clean(b.committee,80):null;
+ if(name.length<3||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError('اكتب اسم وإيميل صحيح للكادر.');
+ try{
+  if(b.id){
+   const target=await env.DB.prepare('SELECT * FROM admins WHERE id=?').bind(Number(b.id)).first();
+   if(!target) throw httpError('الكادر مش موجود.',404);
+   if((target.role||'board')==='board'&&role!=='board'){
+     const c=await env.DB.prepare("SELECT COUNT(*) c FROM admins WHERE role='board' OR role IS NULL").first();
+     if(c.c<=1) throw httpError('لازم يفضل مسؤول بورد واحد على الأقل.');
+   }
+   if(String(b.password||'').length>=6)
+     await env.DB.prepare('UPDATE admins SET name=?,email=?,role=?,committee=?,password_hash=? WHERE id=?').bind(name,email,role,committee,await hashPassword(String(b.password)),Number(b.id)).run();
+   else if(b.password) throw httpError('الباسورد 6 على الأقل.');
+   else await env.DB.prepare('UPDATE admins SET name=?,email=?,role=?,committee=? WHERE id=?').bind(name,email,role,committee,Number(b.id)).run();
+  }else{
+   if(String(b.password||'').length<6) throw httpError('اكتب باسورد 6 على الأقل للكادر الجديد.');
+   await env.DB.prepare('INSERT INTO admins(name,email,password_hash,role,committee) VALUES(?,?,?,?,?)').bind(name,email,await hashPassword(String(b.password)),role,committee).run();
+  }
+ }catch(e){ if(String(e.message).includes('UNIQUE')) throw httpError('الإيميل مستخدم قبل كده.'); throw e; }
+ return {saved:true};
+}
+async function adminDeleteCadre(request,env){
+ const me=await requireBoard(request,env); const b=await body(request); const id=Number(b.id);
+ if(id===me.id) throw httpError('مش هتقدر تحذف حسابك وانت داخل بيه.');
+ const target=await env.DB.prepare('SELECT * FROM admins WHERE id=?').bind(id).first();
+ if(!target) throw httpError('الكادر مش موجود.',404);
+ if((target.role||'board')==='board'){
+   const c=await env.DB.prepare("SELECT COUNT(*) c FROM admins WHERE role='board' OR role IS NULL").first();
+   if(c.c<=1) throw httpError('لازم يفضل مسؤول بورد واحد على الأقل.');
+ }
+ await env.DB.prepare("DELETE FROM sessions WHERE subject_type='admin' AND subject_id=?").bind(id).run();
+ await env.DB.prepare('DELETE FROM admins WHERE id=?').bind(id).run();
+ return {deleted:true};
 }
 
 async function logout(request, env) {
@@ -261,6 +326,10 @@ async function ensureSchema(env){
  const cols=(await env.DB.prepare(`PRAGMA table_info(volunteers)`).all()).results.map(r=>r.name);
  for(const [n,t] of [['availability','TEXT'],['has_health_issue','INTEGER DEFAULT 0'],['health_issue_details','TEXT'],['travel_issue','TEXT'],['travel_issue_details','TEXT'],['goals','TEXT']])
    if(!cols.includes(n)) await env.DB.prepare(`ALTER TABLE volunteers ADD COLUMN ${n} ${t}`).run();
+ const acols=(await env.DB.prepare(`PRAGMA table_info(admins)`).all()).results.map(r=>r.name);
+ if(!acols.includes('role')) await env.DB.prepare(`ALTER TABLE admins ADD COLUMN role TEXT NOT NULL DEFAULT 'board'`).run();
+ if(!acols.includes('committee')) await env.DB.prepare(`ALTER TABLE admins ADD COLUMN committee TEXT`).run();
+ await env.DB.prepare(`UPDATE admins SET role='board' WHERE role IS NULL OR role=''`).run();
  schemaReady=true;
 }
 async function eventRows(env, volunteerId=null){
@@ -328,14 +397,14 @@ async function sendFeedback(request,env){
  return {sent:true};
 }
 async function adminContent(request,env){
- await requireSession(request,env,'admin');
+ await requireAdmin(request,env);
  const announcements=(await env.DB.prepare('SELECT * FROM announcements ORDER BY id DESC').all()).results;
  const polls=(await env.DB.prepare('SELECT * FROM polls ORDER BY id DESC').all()).results;
  for(const p of polls) p.options=(await env.DB.prepare(`SELECT o.id,o.label,(SELECT COUNT(*) FROM poll_votes v WHERE v.option_id=o.id) votes FROM poll_options o WHERE o.poll_id=?`).bind(p.id).all()).results;
  return {events:await eventRows(env),announcements,polls};
 }
 async function adminSaveEvent(request,env){
- await requireSession(request,env,'admin'); const b=await body(request);
+ await requireAdmin(request,env); const b=await body(request);
  const title=clean(b.title,160),kind=clean(b.kind,30),date=clean(b.date,10);
  if(title.length<2||!['convoy','camp','training','activity','meeting','interview'].includes(kind)||!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw httpError('بيانات الفعالية ناقصة.');
  const vals=[title,kind,date,clean(b.time,40)||null,clean(b.location,200)||null,clean(b.description,2000)||null,b.capacity?Number(b.capacity):null];
@@ -344,13 +413,13 @@ async function adminSaveEvent(request,env){
  return {saved:true};
 }
 async function adminSaveAnnouncement(request,env){
- await requireSession(request,env,'admin'); const b=await body(request);
+ await requireAdmin(request,env); const b=await body(request);
  if(clean(b.title,160).length<2||clean(b.body,3000).length<2) throw httpError('اكتب عنوان ونص الإعلان.');
  await env.DB.prepare('INSERT INTO announcements(title,body,audience) VALUES(?,?,?)').bind(clean(b.title,160),clean(b.body,3000),clean(b.audience,80)||'all').run();
  return {saved:true};
 }
 async function adminCreatePoll(request,env){
- await requireSession(request,env,'admin'); const b=await body(request);
+ await requireAdmin(request,env); const b=await body(request);
  const options=(Array.isArray(b.options)?b.options:[]).map(x=>clean(x,160)).filter(Boolean).slice(0,6);
  if(clean(b.question,300).length<3||options.length<2) throw httpError('اكتب سؤال واختيارين على الأقل.');
  const r=await env.DB.prepare('INSERT INTO polls(question) VALUES(?)').bind(clean(b.question,300)).run();
@@ -358,39 +427,39 @@ async function adminCreatePoll(request,env){
  return {saved:true};
 }
 async function adminPollStatus(request,env){
- await requireSession(request,env,'admin'); const b=await body(request);
+ await requireAdmin(request,env); const b=await body(request);
  await env.DB.prepare('UPDATE polls SET status=? WHERE id=?').bind(b.status==='closed'?'closed':'open',Number(b.id)).run(); return {saved:true};
 }
 async function adminDelete(request,env,table){
- await requireSession(request,env,'admin'); const b=await body(request); const id=Number(b.id);
+ await requireAdmin(request,env); const b=await body(request); const id=Number(b.id);
  if(table==='events') await env.DB.prepare('DELETE FROM applications WHERE event_id=?').bind(id).run();
  if(table==='polls'){await env.DB.prepare('DELETE FROM poll_votes WHERE poll_id=?').bind(id).run();await env.DB.prepare('DELETE FROM poll_options WHERE poll_id=?').bind(id).run();}
  if(table==='announcements') await env.DB.prepare('DELETE FROM announcement_reads WHERE announcement_id=?').bind(id).run();
  await env.DB.prepare(`DELETE FROM ${table} WHERE id=?`).bind(id).run(); return {deleted:true};
 }
 async function adminApplications(request,env,url){
- await requireSession(request,env,'admin');
+ await requireAdmin(request,env);
  const rows=(await env.DB.prepare(`SELECT a.id,a.status,a.created_at,v.name,v.phone,v.email,v.committee FROM applications a JOIN volunteers v ON v.id=a.volunteer_id WHERE a.event_id=? ORDER BY a.id DESC`).bind(Number(url.searchParams.get('eventId'))).all()).results;
  return {applications:rows};
 }
 async function adminApplicationStatus(request,env){
- await requireSession(request,env,'admin'); const b=await body(request);
+ await requireAdmin(request,env); const b=await body(request);
  if(!['pending','approved','rejected'].includes(b.status)) throw httpError('حالة غير صحيحة.');
  await env.DB.prepare('UPDATE applications SET status=? WHERE id=?').bind(b.status,Number(b.id)).run(); return {saved:true};
 }
 async function adminResetPassword(request,env){
- await requireSession(request,env,'admin'); const b=await body(request);
+ await requireAdmin(request,env); const b=await body(request);
  if(String(b.password||'').length<6) throw httpError('الباسورد المؤقت 6 على الأقل.');
  await env.DB.prepare('UPDATE volunteers SET password_hash=? WHERE id=?').bind(await hashPassword(String(b.password)),Number(b.id)).run();
  await env.DB.prepare(`DELETE FROM sessions WHERE subject_type='volunteer' AND subject_id=?`).bind(Number(b.id)).run();
  return {saved:true};
 }
 async function adminFeedback(request,env){
- await requireSession(request,env,'admin');
+ await requireAdmin(request,env);
  return {feedback:(await env.DB.prepare(`SELECT f.*,v.name,v.phone,v.committee FROM feedback f JOIN volunteers v ON v.id=f.volunteer_id ORDER BY f.id DESC LIMIT 500`).all()).results};
 }
 async function adminExport(request,env){
- await requireSession(request,env,'admin');
+ await requireAdmin(request,env);
  const volunteers=(await env.DB.prepare(`SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,created_at FROM volunteers ORDER BY id`).all()).results;
  return {exportedAt:new Date().toISOString(),volunteers,events:await eventRows(env),
  announcements:(await env.DB.prepare('SELECT * FROM announcements').all()).results,

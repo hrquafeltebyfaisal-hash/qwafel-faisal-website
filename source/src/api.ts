@@ -10,11 +10,8 @@ export type VolunteerProfile = {
   emergencyPhone?: string; createdAt?: string;
   status: "pending" | "approved" | "rejected"; statusLabel: string;
 };
-export type AdminVolunteer = {
-  id: number; name: string; phone: string; email: string; committee: string;
-  college?: string; governorate?: string; address?: string; status: string; created_at: string;
-  emergency_name?: string; emergency_phone?: string;
-};
+export type AdminVolunteer = Record<string, any> & { id:number; name:string; phone:string; email:string; committee:string; status:string; created_at:string };
+export type AdminProfile={id:number;name:string;email:string;role:'board'|'project';roleLabel:string;committee?:string|null};
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!API_BASE_URL) throw new Error("ربط قاعدة البيانات لسه ما اتفعّلش. الإدارة بتجهزه دلوقتي.");
@@ -35,9 +32,13 @@ export const loginVolunteer = (identifier: string, password: string) =>
   post("/api/login", { identifier, password }) as Promise<{ token: string; profile: VolunteerProfile }>;
 export const fetchMe = (token: string) => call("/api/me", { headers: auth(token) }) as Promise<{ profile: VolunteerProfile }>;
 export const loginAdmin = (email: string, password: string) =>
-  post("/api/admin/login", { email, password }) as Promise<{ token: string; admin: { name: string; email: string } }>;
-export const fetchAdminVolunteers = (token: string, status = "", q = "") =>
-  call(`/api/admin/volunteers?status=${encodeURIComponent(status)}&q=${encodeURIComponent(q)}`, { headers: auth(token) }) as Promise<{ volunteers: AdminVolunteer[] }>;
+  post("/api/admin/login", { email, password }) as Promise<{ token: string; admin: AdminProfile }>;
+export const fetchAdminMe=(token:string)=>call('/api/admin/me',{headers:auth(token)}) as Promise<{admin:AdminProfile}>;
+export const fetchAdminVolunteers = (token: string, status = "", q = "", committee="") =>
+  call(`/api/admin/volunteers?status=${encodeURIComponent(status)}&q=${encodeURIComponent(q)}&committee=${encodeURIComponent(committee)}`, { headers: auth(token) }) as Promise<{ volunteers: AdminVolunteer[]; committeeCounts:Record<string,number> }>;
+export const fetchCadre=(token:string)=>call('/api/admin/cadre',{headers:auth(token)}) as Promise<{cadre:AdminProfile[]}>;
+export const saveCadre=(token:string,data:Record<string,unknown>)=>call('/api/admin/cadre',{method:data.id?'PATCH':'POST',headers:auth(token),body:JSON.stringify(data)});
+export const deleteCadre=(token:string,id:number)=>call('/api/admin/cadre',{method:'DELETE',headers:auth(token),body:JSON.stringify({id})});
 export const setVolunteerStatus = (token: string, id: number, status: string) =>
   call("/api/admin/volunteers/status", { method: "PATCH", headers: auth(token), body: JSON.stringify({ id, status }) });
 

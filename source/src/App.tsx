@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { SafeAreaTopScrim } from "./static-ui";
-import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, fetchAdminContent, fetchAdminVolunteers, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, loginAdmin, loginVolunteer, logoutApi, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationStatus, setVolunteerStatus, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
+import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, loginAdmin, loginVolunteer, logoutApi, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationStatus, setVolunteerStatus, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 import sliderDeparture from "./assets/slider-departure.jpg";
 import sliderOrganization from "./assets/slider-organization.jpg";
 import sliderLab from "./assets/slider-lab.jpg";
@@ -1394,17 +1394,19 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
 function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const [token,setToken]=useState(()=>localStorage.getItem("qwafel-admin-token")||"");
  const [tab,setTab]=useState("volunteers"); const [error,setError]=useState(""); const [msg,setMsg]=useState(""); const [busy,setBusy]=useState(false);
- const [volunteers,setVolunteers]=useState<AdminVolunteer[]>([]); const [status,setStatus]=useState(""); const [q,setQ]=useState("");
+ const [volunteers,setVolunteers]=useState<AdminVolunteer[]>([]); const [status,setStatus]=useState(""); const [q,setQ]=useState(""); const [committee,setCommittee]=useState(""); const [committeeCounts,setCommitteeCounts]=useState<Record<string,number>>({}); const [admin,setAdmin]=useState<any>(()=>{try{return JSON.parse(localStorage.getItem("qwafel-admin-profile")||"null")}catch{return null}}); const [cadre,setCadre]=useState<any[]>([]); const [editCadre,setEditCadre]=useState<any>(null);
  const [content,setContent]=useState<any>({events:[],announcements:[],polls:[]}); const [feedback,setFeedback]=useState<any[]>([]);
  const [apps,setApps]=useState<Record<number,any[]>>({}); const [editEvent,setEditEvent]=useState<any>(null);
  async function load(t=token){if(!t)return;setBusy(true);try{
-   const [v,c,f]=await Promise.all([fetchAdminVolunteers(t,status,q),fetchAdminContent(t),fetchFeedback(t)]);
-   setVolunteers(v.volunteers);setContent(c);setFeedback(f.feedback);
+   const me=await fetchAdminMe(t); setAdmin(me.admin); localStorage.setItem('qwafel-admin-profile',JSON.stringify(me.admin));
+   const [v,c,f]=await Promise.all([fetchAdminVolunteers(t,status,q,committee),fetchAdminContent(t),fetchFeedback(t)]);
+   setVolunteers(v.volunteers);setCommitteeCounts(v.committeeCounts||{});setContent(c);setFeedback(f.feedback);
+   if(me.admin.role==='board'){const cd=await fetchCadre(t);setCadre(cd.cadre);}else setCadre([]);
  }catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}finally{setBusy(false);}}
  useEffect(()=>{if(token)void load(token);},[]);
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}};
  if(!token)return <form className="grid gap-4 pt-6" onSubmit={async e=>{e.preventDefault();setBusy(true);const fd=new FormData(e.currentTarget);
-   try{const r=await loginAdmin(String(fd.get("email")),String(fd.get("password")));localStorage.setItem("qwafel-admin-token",r.token);setToken(r.token);window.dispatchEvent(new CustomEvent("qwafel-auth",{detail:{type:"admin"}}));await load(r.token);}
+   try{const r=await loginAdmin(String(fd.get("email")),String(fd.get("password")));localStorage.setItem("qwafel-admin-token",r.token);localStorage.setItem("qwafel-admin-profile",JSON.stringify(r.admin));setAdmin(r.admin);setToken(r.token);window.dispatchEvent(new CustomEvent("qwafel-auth",{detail:{type:"admin"}}));await load(r.token);}
    catch(err){setError(err instanceof Error?err.message:"بيانات الدخول مش صحيحة.");}finally{setBusy(false);}}}>
   <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">دخول الأدمنز</h3>
   {error&&<p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
@@ -1413,20 +1415,22 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
   <button disabled={busy} className={btnPrimary}>{busy?"بنراجع…":"دخول الأدمن"}</button></form>;
  const download=(name:string,text:string,type:string)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();};
  return <section className="pt-6" aria-label="لوحة الأدمن">
-  <div className="flex flex-wrap justify-between gap-3"><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">لوحة الإدارة</h2>
-   <button className={btnGhost} onClick={()=>{localStorage.removeItem("qwafel-admin-token");setToken("");onLogout?.();}}>خروج</button></div>
+  <div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">لوحة الإدارة</h2>{admin&&<p className="mt-1 text-sm font-bold text-[var(--dim)]">{admin.name} · {admin.roleLabel}{admin.committee?` · ${admin.committee}`:""}</p>}</div>
+   <button className={btnGhost} onClick={()=>{localStorage.removeItem("qwafel-admin-token");localStorage.removeItem("qwafel-admin-profile");setAdmin(null);setToken("");onLogout?.();}}>خروج</button></div>
   {msg&&<p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
   {error&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
-  <div className="mt-4 flex flex-wrap gap-2">
-   {[["volunteers",`المتطوعين (${volunteers.length})`],["events","الفعاليات"],["announcements","الإعلانات"],["polls","الاستطلاعات"],["feedback",`الاقتراحات (${feedback.length})`],["export","تصدير"]].map(([k,t]:any)=>(
+  <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+   {[["volunteers",`المتطوعين (${volunteers.length})`],["events","الفعاليات"],["announcements","الإعلانات"],["polls","الاستطلاعات"],["feedback",`الاقتراحات (${feedback.length})`],...(admin?.role==="board"?[["cadre",`الكادر (${cadre.length})`]]:[]),["export","تصدير"]].map(([k,t]:any)=>(
     <button key={k} onClick={()=>setTab(k)} className={`${tab===k?btnPrimary:btnGhost} shrink-0 whitespace-nowrap`}>{t}</button>))}
   </div>
   <div className="mt-5 grid gap-3">
   {tab==="volunteers"&&<>
-   <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+   <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
     <input className={inputCls} placeholder="دور بالاسم أو الرقم أو اللجنة" value={q} onChange={e=>setQ(e.target.value)}/>
     <select className={inputCls} value={status} onChange={e=>setStatus(e.target.value)}><option value="">كل الحالات</option><option value="pending">قيد المراجعة</option><option value="approved">مقبول</option><option value="rejected">مرفوض</option></select>
+    <select className={inputCls} value={committee} onChange={e=>setCommittee(e.target.value)}><option value="">كل اللجان</option>{COMMITTEES.map(c=><option key={c} value={c}>{c} ({committeeCounts[c]||0})</option>)}</select>
     <button className={btnPrimary} disabled={busy} onClick={()=>void load()}>بحث</button></div>
+   <div className="flex gap-2 overflow-x-auto pb-1"><button className={!committee?btnPrimary:btnGhost} onClick={()=>setCommittee("")}>كل اللجان</button>{COMMITTEES.filter(c=>c!=="أخرى").map(c=><button key={c} className={`${committee===c?btnPrimary:btnGhost} shrink-0 whitespace-nowrap`} onClick={()=>setCommittee(c)}>{c} ({committeeCounts[c]||0})</button>)}</div>
    {volunteers.map((v:any)=><article key={v.id} className="rounded-2xl border border-[var(--border)] p-4">
     <div className="flex flex-wrap justify-between gap-2"><strong>{v.name}</strong><span className="text-sm font-bold">{v.status==="approved"?"مقبول":v.status==="rejected"?"مرفوض":"قيد المراجعة"}</span></div>
     <p className="mt-1 text-sm text-[var(--dim)]">{v.committee} · <span dir="ltr">{v.phone}</span> · {v.email}</p>
@@ -1434,6 +1438,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <p className="text-sm text-[var(--dim)]">{[v.availability&&`متاح: ${v.availability}`,v.experience,v.goals,v.wants_to_learn].filter(Boolean).join(" · ")}</p>
     {(v.has_health_issue||v.travel_issue!=="none")&&<p className="text-sm font-semibold text-amber-800">{[v.health_issue_details,v.travel_issue_details].filter(Boolean).join(" · ")}</p>}
     <p className="text-sm text-[var(--dim)]">طوارئ: {v.emergency_name} <span dir="ltr">{v.emergency_phone}</span></p>
+    <details className="mt-3 rounded-xl bg-[var(--surface-alt)] p-3"><summary className="cursor-pointer font-bold">كل بيانات المتطوع</summary><div className="mt-2 grid gap-1 text-sm sm:grid-cols-2">{[["تاريخ الميلاد",v.birth_date],["الجنسية",v.nationality],["المحافظة",v.governorate],["العنوان",v.address],["الكلية والفرقة",v.college],["التيشيرت",v.tshirt],["الإتاحة",v.availability],["الخبرة",v.experience],["عايز يتعلم",v.wants_to_learn],["الأهداف",v.goals],["عرف عننا منين",v.heard_from],["مشكلة صحية",v.has_health_issue?"أيوه":"لا"],["تفاصيل الصحة",v.health_issue_details],["مشكلة سفر",v.travel_issue],["تفاصيل السفر",v.travel_issue_details],["قريب الطوارئ",v.emergency_name],["صلة القرابة",v.emergency_relation],["رقم الطوارئ",v.emergency_phone],["تاريخ التسجيل",v.created_at]].filter(([,x]:any)=>x).map(([k,x]:any)=><p key={k}><strong>{k}:</strong> {String(x)}</p>)}</div></details>
     <div className="mt-3 flex flex-wrap gap-2">
      <button className={btnPrimary} onClick={()=>void act(()=>setVolunteerStatus(token,v.id,"approved"),"اتعتمد.")}>اعتماد</button>
      <button className={btnGhost} onClick={()=>void act(()=>setVolunteerStatus(token,v.id,"rejected"),"اترفض.")}>رفض</button>
@@ -1486,6 +1491,24 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
   </>}
   {tab==="feedback"&&feedback.map((f:any)=><article key={f.id} className="rounded-2xl border border-[var(--border)] p-4">
     <strong>{f.kind==="complaint"?"شكوى":"اقتراح"} — {f.name}</strong><p className="text-sm text-[var(--dim)]">{f.committee} · <span dir="ltr">{f.phone}</span></p><p className="mt-1">{f.message}</p></article>)}
+  {tab==="cadre"&&admin?.role==="board"&&<>
+   <p className="text-sm text-[var(--dim)]">مسؤول البورد يقدر يدير الكادر. مسؤول المشروع والبورد الاتنين يشوفوا كل بيانات المتطوعين ويفلتروا باللجنة ويديروا الشغل اليومي.</p>
+   <form key={editCadre?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();const d:any=Object.fromEntries(new FormData(e.currentTarget).entries());void act(()=>saveCadre(token,{...d,id:editCadre?.id}),"اتحفظ الكادر.");setEditCadre(null);e.currentTarget.reset();}}>
+    <strong className="sm:col-span-2">{editCadre?"تعديل كادر":"إضافة كادر"}</strong>
+    <input name="name" required defaultValue={editCadre?.name||""} className={inputCls} placeholder="الاسم"/>
+    <input name="email" type="email" required defaultValue={editCadre?.email||""} className={inputCls} placeholder="الإيميل"/>
+    <select name="role" defaultValue={editCadre?.role||"project"} className={inputCls}><option value="project">مسؤول مشروع</option><option value="board">مسؤول بورد</option></select>
+    <select name="committee" defaultValue={editCadre?.committee||""} className={inputCls}><option value="">كل اللجان</option>{COMMITTEES.map(c=><option key={c} value={c}>{c}</option>)}</select>
+    <input name="password" type="password" className={inputCls} placeholder={editCadre?"باسورد جديد (اختياري)":"الباسورد"} dir="ltr"/>
+    <button className={btnPrimary}>حفظ</button>{editCadre&&<button type="button" className={btnGhost} onClick={()=>setEditCadre(null)}>إلغاء التعديل</button>}
+   </form>
+   {cadre.map((c:any)=><article key={c.id} className="rounded-2xl border border-[var(--border)] p-4">
+    <div className="flex flex-wrap justify-between gap-2"><strong>{c.name}</strong><span className="text-sm font-bold">{c.roleLabel}</span></div>
+    <p className="text-sm text-[var(--dim)]">{c.email}{c.committee?` · ${c.committee}`:" · كل اللجان"}</p>
+    <div className="mt-2 flex flex-wrap gap-2"><button className={btnGhost} onClick={()=>setEditCadre(c)}>تعديل</button>
+    <button className={btnGhost} onClick={()=>{if(confirm("حذف الكادر ده؟"))void act(()=>deleteCadre(token,c.id),"اتحذف الكادر.");}}>حذف</button></div>
+   </article>)}
+  </>}
   {tab==="export"&&<div className="grid gap-3 rounded-2xl border border-[var(--border)] p-4">
     <p className="text-sm text-[var(--dim)]">نسخة احتياطية وقائمة متطوعين، من غير باسوردات أو هاشات أو صور مستندات.</p>
     <button className={btnPrimary} onClick={async()=>download("qwafel-backup.json",JSON.stringify(await fetchExport(token),null,2),"application/json")}>تنزيل نسخة JSON</button>
