@@ -1086,6 +1086,44 @@ function AdminRating({value,onRate}:{value:any;onRate:(rating:number|null)=>void
   {current>0&&<button type="button" className="text-xs font-bold text-[var(--accent)] underline" onClick={()=>onRate(null)}>مسح</button>}
  </span>;
 }
+function downloadEventExcel(event:any,applicants:any[]){
+ const headers=["الاسم","رقم الفون","السكن","اللجنة","السن","الكلية","عدد المشاركات","التقييم من ٥"];
+ const rows=[headers,...applicants.map(a=>[a.name??"",a.phone??"",housingOf(a),a.committee??"",ageFromBirthDate(a.birth_date),a.college??"",a.participation_count??0,a.rating??""])];
+ const col=(i:number)=>String.fromCharCode(65+i);
+ const cell=(v:unknown,r:number,c:number)=>typeof v==="number"
+  ?`<c r="${col(c)}${r}"><v>${v}</v></c>`
+  :`<c r="${col(c)}${r}" t="inlineStr"><is><t xml:space="preserve">${escHtml(v)}</t></is></c>`;
+ const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"/></sheetViews><cols>${[24,16,28,18,10,24,16,14].map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows.map((row,r)=>`<row r="${r+1}">${row.map((v,c)=>cell(v,r+1,c)).join("")}</row>`).join("")}</sheetData></worksheet>`;
+ const files:[string,string][]=[
+  ["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
+  ["_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+  ["xl/workbook.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="المتقدمون" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+  ["xl/_rels/workbook.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],
+  ["xl/worksheets/sheet1.xml",sheet],
+ ];
+ const enc=new TextEncoder(),crcTable=Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;});
+ const crc32=(data:Uint8Array)=>{let c=0xffffffff;for(const b of data)c=crcTable[(c^b)&255]!^(c>>>8);return (c^0xffffffff)>>>0;};
+ const chunks:Uint8Array[]=[],central:Uint8Array[]=[];let offset=0;
+ for(const [name,text] of files){
+  const nameBytes=enc.encode(name),data=enc.encode(text),crc=crc32(data);
+  const local=new DataView(new ArrayBuffer(30));
+  local.setUint32(0,0x04034b50,true);local.setUint16(4,20,true);local.setUint16(6,0x0800,true);
+  local.setUint32(14,crc,true);local.setUint32(18,data.length,true);local.setUint32(22,data.length,true);local.setUint16(26,nameBytes.length,true);
+  chunks.push(new Uint8Array(local.buffer),nameBytes,data);
+  const dir=new DataView(new ArrayBuffer(46));
+  dir.setUint32(0,0x02014b50,true);dir.setUint16(4,20,true);dir.setUint16(6,20,true);dir.setUint16(8,0x0800,true);
+  dir.setUint32(16,crc,true);dir.setUint32(20,data.length,true);dir.setUint32(24,data.length,true);dir.setUint16(28,nameBytes.length,true);dir.setUint32(42,offset,true);
+  central.push(new Uint8Array(dir.buffer),nameBytes);
+  offset+=30+nameBytes.length+data.length;
+ }
+ const centralSize=central.reduce((n,c)=>n+c.length,0),end=new DataView(new ArrayBuffer(22));
+ end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,centralSize,true);end.setUint32(16,offset,true);
+ const blob=new Blob([...chunks,...central,new Uint8Array(end.buffer)] as BlobPart[],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+ a.download=`${String(event.title||"الفعالية").replace(/[\\/:*?"<>|]/g,"-")}-المتقدمون.xlsx`;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
 function downloadEventPdf(event:any,applicants?:any[]){
  const rows=([
   ["النوع",KIND_LABELS[event.kind]??event.kind],
@@ -1119,7 +1157,9 @@ function EventDetails({event,onBack,actions,applicants,applicantActions}:{event:
  return <section aria-label={`تفاصيل ${event.title}`} className="grid gap-4">
   <div className="flex flex-wrap gap-2">
    <button type="button" className={btnGhost} onClick={onBack}>← رجوع للفعاليات</button>
-   <button type="button" className={btnPrimary} onClick={()=>downloadEventPdf(event,applicants)}><Icon d={ICONS.download}/> تنزيل PDF</button>
+   {applicants
+    ?<button type="button" className={btnPrimary} onClick={()=>downloadEventExcel(event,applicants)}><Icon d={ICONS.download}/> تنزيل Excel</button>
+    :<button type="button" className={btnPrimary} onClick={()=>downloadEventPdf(event)}><Icon d={ICONS.download}/> تنزيل PDF</button>}
   </div>
   <article className="overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]">
    <div className="hero-brand p-6 text-white sm:p-8">
