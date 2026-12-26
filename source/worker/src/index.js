@@ -51,6 +51,9 @@ export default {
       else if (route === 'POST /api/admin/bootstrap') data = await bootstrapAdmin(request, env);
       else if (route === 'POST /api/admin/login') data = await login(request, env, 'admin');
       else if (route === 'GET /api/admin/me') data = await adminMe(request, env);
+      else if (route === 'POST /api/admin/mfa/setup') data = await adminMfaSetup(request, env);
+      else if (route === 'POST /api/admin/mfa/confirm') data = await adminMfaConfirm(request, env);
+      else if (route === 'POST /api/admin/mfa/disable') data = await adminMfaDisable(request, env);
       else if (route === 'GET /api/admin/cadre') data = await adminCadre(request, env);
       else if (route === 'POST /api/admin/cadre') data = await adminSaveCadre(request, env);
       else if (route === 'PATCH /api/admin/cadre') data = await adminSaveCadre(request, env);
@@ -204,6 +207,13 @@ async function login(request, env, type) {
   const ok = row ? await verifyPassword(password, row.password_hash)
     : await verifyPassword(password, 'pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=');
   if (!row || !ok) throw httpError('بيانات الدخول مش صحيحة.', 401);
+  if (type === 'admin' && row.mfa_enabled) {
+    const code = clean(b.mfaCode, 32).replace(/[\s-]/g,'');
+    if (!code) throw httpError('اكتب كود التحقق من تطبيق المصادقة.', 401);
+    await rateLimit(env, `mfa:${row.id}`, 10);
+    if (!(await verifyTotp(row.mfa_secret, code)) && !(await consumeRecoveryCode(env, row, code)))
+      throw httpError('كود التحقق مش صحيح.', 401);
+  }
   const token = await createSession(env, type, row.id);
   return type === 'admin'
     ? { token, admin: adminProfile(row) }
@@ -337,23 +347,39 @@ function lastSaturdayOfMonth(year, monthIndex) {
   while (d.getUTCDay() !== 6) d.setUTCDate(d.getUTCDate() - 1);
   return d.toISOString().slice(0, 10);
 }
+// استثناء مرة واحدة بطلب الإدارة: انترفيو 26 ديسمبر 2026 اتنقل لـ22 يناير 2027.
+const INTERVIEW_DATE_OVERRIDES = { '2026-12-26': '2027-01-22' };
 function nextInterviewDate(from = cairoToday()) {
   const [y, m] = from.split('-').map(Number);
-  for (let i = 0; i < 3; i++) {
+  const dates = [];
+  for (let i = 0; i < 4; i++) {
     const d = lastSaturdayOfMonth(y, m - 1 + i);
-    if (d >= from) return d;
+    dates.push(INTERVIEW_DATE_OVERRIDES[d] || d);
   }
-  return lastSaturdayOfMonth(y, m + 2);
+  dates.sort();
+  return dates.find(d => d >= from) || dates[dates.length - 1];
 }
 function interviewCleared(v) {
   return ['attended','skip_approved','exempt'].includes(v?.interview_status || 'exempt');
 }
 async function ensureInterviewEvents(env) {
+  // نقل انترفيو 26 ديسمبر 2026 لـ22 يناير 2027 مرة واحدة، من غير ما نرجع نخلقه.
+  const moved = await env.DB.prepare("SELECT id FROM events WHERE kind='interview' AND date='2026-12-26'").first();
+  if (moved) {
+    const target = await env.DB.prepare("SELECT id FROM events WHERE kind='interview' AND date='2027-01-22'").first();
+    if (!target) {
+      await env.DB.prepare("UPDATE events SET date='2027-01-22',end_date='2027-01-22' WHERE id=?").bind(moved.id).run();
+    } else {
+      await env.DB.prepare('UPDATE OR IGNORE applications SET event_id=? WHERE event_id=?').bind(target.id, moved.id).run();
+      await env.DB.prepare('DELETE FROM applications WHERE event_id=?').bind(moved.id).run();
+      await env.DB.prepare('DELETE FROM events WHERE id=?').bind(moved.id).run();
+    }
+  }
   const today = cairoToday();
   const [y, m] = today.split('-').map(Number);
   for (let i = 0; i < 3; i++) {
     const date = lastSaturdayOfMonth(y, m - 1 + i);
-    if (date < today) continue;
+    if (date < today || INTERVIEW_DATE_OVERRIDES[date]) continue;
     const exists = await env.DB.prepare("SELECT id FROM events WHERE kind='interview' AND date=?").bind(date).first();
     if (!exists) {
       await env.DB.prepare('INSERT INTO events(title,kind,date,end_date,time,location,description,capacity) VALUES(?,?,?,?,?,?,?,?)')
@@ -387,7 +413,7 @@ async function adminSetNote(request, env) {
 }
 
 
-function adminProfile(row){return {id:row.id,name:row.name,email:row.email,role:row.role||'board',roleLabel:(row.role||'board')==='board'?'مسؤول بورد':'مسؤول مشروع',committee:row.committee||null};}
+function adminProfile(row){return {id:row.id,name:row.name,email:row.email,role:row.role||'board',roleLabel:(row.role||'board')==='board'?'مسؤول بورد':'مسؤول مشروع',committee:row.committee||null,mfaEnabled:!!row.mfa_enabled};}
 async function requireAdmin(request,env){
  const session=await requireSession(request,env,'admin');
  const row=await env.DB.prepare('SELECT * FROM admins WHERE id=?').bind(session.subject_id).first();
@@ -398,6 +424,60 @@ async function requireBoard(request,env){
  const row=await requireAdmin(request,env);
  if((row.role||'board')!=='board') throw httpError('دي صلاحية مسؤول البورد بس.',403);
  return row;
+}
+
+// ---- تحقق بخطوتين للأدمن (TOTP) ----
+const B32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function base32Encode(bytes){let bits=0,val=0,out='';for(const b of bytes){val=(val<<8)|b;bits+=8;while(bits>=5){out+=B32[(val>>>(bits-5))&31];bits-=5;}}if(bits>0)out+=B32[(val<<(5-bits))&31];return out;}
+function base32Decode(str){let bits=0,val=0;const out=[];for(const c of String(str).toUpperCase().replace(/[^A-Z2-7]/g,'')){val=(val<<5)|B32.indexOf(c);bits+=5;if(bits>=8){out.push((val>>>(bits-8))&255);bits-=8;}}return new Uint8Array(out);}
+async function totpCode(secret,counter){
+ const key=await crypto.subtle.importKey('raw',base32Decode(secret),{name:'HMAC',hash:'SHA-1'},false,['sign']);
+ const msg=new ArrayBuffer(8);new DataView(msg).setUint32(4,counter);
+ const sig=new Uint8Array(await crypto.subtle.sign('HMAC',key,msg));
+ const off=sig[19]&15;const num=((sig[off]&127)<<24)|(sig[off+1]<<16)|(sig[off+2]<<8)|sig[off+3];
+ return String(num%1000000).padStart(6,'0');
+}
+async function verifyTotp(secret,code){
+ if(!secret||!/^\d{6}$/.test(code))return false;
+ const counter=Math.floor(Date.now()/30000);
+ for(const d of [-1,0,1]) if(timingSafeEqual(await totpCode(secret,counter+d),code))return true;
+ return false;
+}
+async function consumeRecoveryCode(env,row,code){
+ let hashes=[];try{hashes=JSON.parse(row.mfa_recovery_hashes||'[]');}catch{}
+ const h=await sha256(code.toUpperCase());
+ const i=hashes.indexOf(h);if(i<0)return false;
+ hashes.splice(i,1);
+ await env.DB.prepare('UPDATE admins SET mfa_recovery_hashes=? WHERE id=?').bind(JSON.stringify(hashes),row.id).run();
+ return true;
+}
+async function adminMfaSetup(request,env){
+ const me=await requireAdmin(request,env);
+ if(me.mfa_enabled)throw httpError('التحقق بخطوتين مفعّل أصلًا.');
+ const secret=base32Encode(crypto.getRandomValues(new Uint8Array(20)));
+ await env.DB.prepare('UPDATE admins SET mfa_pending_secret=? WHERE id=?').bind(secret,me.id).run();
+ const label=encodeURIComponent(`قوافل فيصل:${me.email}`);
+ return {secret,otpauth:`otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent('قوافل طبية فيصل')}&digits=6&period=30`};
+}
+async function adminMfaConfirm(request,env){
+ const me=await requireAdmin(request,env);const b=await body(request);
+ const code=clean(b.code,16).replace(/\s/g,'');
+ if(!me.mfa_pending_secret)throw httpError('ابدأ التفعيل الأول.');
+ if(!(await verifyTotp(me.mfa_pending_secret,code)))throw httpError('الكود مش صحيح، جرّب الكود الحالي من التطبيق.');
+ const recovery=[];const hashes=[];
+ for(let i=0;i<8;i++){const c=base32Encode(crypto.getRandomValues(new Uint8Array(5)));recovery.push(c);hashes.push(await sha256(c));}
+ await env.DB.prepare('UPDATE admins SET mfa_secret=?,mfa_pending_secret=NULL,mfa_enabled=1,mfa_recovery_hashes=? WHERE id=?')
+  .bind(me.mfa_pending_secret,JSON.stringify(hashes),me.id).run();
+ return {enabled:true,recoveryCodes:recovery};
+}
+async function adminMfaDisable(request,env){
+ const me=await requireAdmin(request,env);const b=await body(request);
+ if(!me.mfa_enabled)return {enabled:false};
+ if(!(await verifyPassword(String(b.password||''),me.password_hash)))throw httpError('الباسورد مش صحيح.',401);
+ const code=clean(b.code,32).replace(/[\s-]/g,'');
+ if(!(await verifyTotp(me.mfa_secret,code))&&!(await consumeRecoveryCode(env,me,code)))throw httpError('كود التحقق مش صحيح.',401);
+ await env.DB.prepare('UPDATE admins SET mfa_secret=NULL,mfa_pending_secret=NULL,mfa_enabled=0,mfa_recovery_hashes=NULL WHERE id=?').bind(me.id).run();
+ return {enabled:false};
 }
 async function adminMe(request,env){return {admin:adminProfile(await requireAdmin(request,env))};}
 async function adminCadre(request,env){
@@ -617,6 +697,8 @@ async function ensureSchema(env){
  const acols=(await env.DB.prepare(`PRAGMA table_info(admins)`).all()).results.map(r=>r.name);
  if(!acols.includes('role')) await env.DB.prepare(`ALTER TABLE admins ADD COLUMN role TEXT NOT NULL DEFAULT 'board'`).run();
  if(!acols.includes('committee')) await env.DB.prepare(`ALTER TABLE admins ADD COLUMN committee TEXT`).run();
+ for(const [n,t] of [['mfa_secret','TEXT'],['mfa_pending_secret','TEXT'],['mfa_enabled','INTEGER NOT NULL DEFAULT 0'],['mfa_recovery_hashes','TEXT']])
+   if(!acols.includes(n)) await env.DB.prepare(`ALTER TABLE admins ADD COLUMN ${n} ${t}`).run();
  await env.DB.prepare(`UPDATE admins SET role='board' WHERE role IS NULL OR role=''`).run();
  const appcols=(await env.DB.prepare(`PRAGMA table_info(applications)`).all()).results.map(r=>r.name);
  for(const [n,t] of [['attendance','TEXT'],['attendance_at','TEXT'],['penalty_applied','INTEGER NOT NULL DEFAULT 0']])

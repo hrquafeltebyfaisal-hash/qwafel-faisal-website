@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { SafeAreaTopScrim } from "./static-ui";
-import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, askAi, processEmailOutbox, loginAdmin, loginVolunteer, logoutApi, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
+import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, askAi, processEmailOutbox, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 const sliderDeparture = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-departure.webp?v=1";
 const sliderOrganization = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-organization.webp?v=1";
 const sliderLab = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-lab.webp?v=1";
@@ -1300,6 +1300,7 @@ function EventDetails({event,onBack,actions,applicants,applicantActions,attendan
    {applicants
     ?<button type="button" className={btnPrimary} onClick={()=>downloadEventExcel(event,applicants)}><Icon d={ICONS.download}/> تنزيل Excel</button>
     :<button type="button" className={btnPrimary} onClick={()=>downloadEventPdf(event)}><Icon d={ICONS.download}/> تنزيل PDF</button>}
+   {actions}
   </div>
   <article className="overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]">
    <div className="hero-brand p-6 text-white sm:p-8">
@@ -1310,7 +1311,6 @@ function EventDetails({event,onBack,actions,applicants,applicantActions,attendan
    <div className="grid gap-3 p-5 sm:grid-cols-2 sm:p-7">
     {rows.map(([k,v])=><div key={k} className="rounded-2xl bg-[var(--surface-alt)] p-4"><strong className="block text-[var(--accent)]">{k}</strong><span>{String(v)}</span></div>)}
     {event.description&&<div className="rounded-2xl bg-[var(--surface-alt)] p-4 sm:col-span-2"><strong className="block text-[var(--accent)]">الوصف</strong><p className="whitespace-pre-wrap leading-relaxed">{event.description}</p></div>}
-    {actions&&<div className="flex flex-wrap gap-2 sm:col-span-2">{actions}</div>}
    </div>
   </article>
   {applicants&&attendanceActions&&(()=>{const approved=applicants.filter((a:any)=>a.status==="approved");const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());const started=today>=event.date;const present=approved.filter((a:any)=>a.attendance==="present").length;const absent=approved.filter((a:any)=>a.attendance==="absent").length;return <article className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 sm:p-7">
@@ -1762,6 +1762,31 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
  </section>;
 }
 
+function MfaCard({token,admin,onChange}:{token:string;admin:any;onChange:()=>void}){
+ const [setup,setSetup]=useState<any>(null);const [code,setCode]=useState("");const [recovery,setRecovery]=useState<string[]>([]);const [err,setErr]=useState("");const [password,setPassword]=useState("");
+ const run=async(fn:()=>Promise<void>)=>{try{setErr("");await fn();}catch(e){setErr(e instanceof Error?e.message:"حصلت مشكلة.");}};
+ return <div className="grid gap-3 rounded-2xl border border-[var(--border)] p-4">
+  <strong>التحقق بخطوتين لحسابك {admin?.mfaEnabled?"✅ مفعّل":""}</strong>
+  <p className="text-sm text-[var(--dim)]">طبقة حماية تانية: حتى لو الباسورد اتسرق، الدخول محتاج كود من تطبيق المصادقة على موبايلك (Google Authenticator أو أي تطبيق TOTP).</p>
+  {err&&<p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{err}</p>}
+  {!admin?.mfaEnabled&&!setup&&<button className={btnPrimary} onClick={()=>void run(async()=>setSetup(await mfaSetup(token)))}>فعّل التحقق بخطوتين</button>}
+  {setup&&!recovery.length&&<>
+   <p className="text-sm">افتح تطبيق المصادقة وضيف حساب يدوي بالمفتاح ده، وبعدين اكتب الكود اللي هيظهر:</p>
+   <code dir="ltr" className="break-all rounded-xl bg-black/5 p-3 text-center font-bold">{setup.secret}</code>
+   <a dir="ltr" className="break-all text-sm underline" href={setup.otpauth}>فتح في تطبيق المصادقة</a>
+   <input value={code} onChange={e=>setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" dir="ltr" className={inputCls} placeholder="123456"/>
+   <button className={btnPrimary} onClick={()=>void run(async()=>{const r=await mfaConfirm(token,code);setRecovery(r.recoveryCodes);onChange();})}>تأكيد التفعيل</button>
+  </>}
+  {recovery.length>0&&<div className="grid gap-2"><strong>أكواد الاسترداد — احفظها في مكان آمن، كل كود بيشتغل مرة واحدة:</strong>
+   <code dir="ltr" className="grid gap-1 rounded-xl bg-black/5 p-3 text-center font-bold">{recovery.map(c=><span key={c}>{c}</span>)}</code></div>}
+  {admin?.mfaEnabled&&<div className="grid gap-2">
+   <input value={password} onChange={e=>setPassword(e.target.value)} type="password" dir="ltr" className={inputCls} placeholder="الباسورد الحالي"/>
+   <input value={code} onChange={e=>setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" dir="ltr" className={inputCls} placeholder="كود التحقق"/>
+   <button className={btnGhost} onClick={()=>{if(confirm("إيقاف التحقق بخطوتين؟"))void run(async()=>{await mfaDisable(token,password,code);onChange();});}}>إيقاف التحقق بخطوتين</button>
+  </div>}
+ </div>;
+}
+
 function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const [token,setToken]=useState(()=>localStorage.getItem("qwafel-admin-token")||"");
  const [tab,setTab]=useState("volunteers"); const [error,setError]=useState(""); const [msg,setMsg]=useState(""); const [busy,setBusy]=useState(false);
@@ -1778,12 +1803,13 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  useEffect(()=>{if(token)void load(token);},[]);
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}};
  if(!token)return <form className="grid gap-4 pt-6" onSubmit={async e=>{e.preventDefault();setBusy(true);const fd=new FormData(e.currentTarget);
-   try{const r=await loginAdmin(String(fd.get("email")),String(fd.get("password")));localStorage.setItem("qwafel-admin-token",r.token);localStorage.setItem("qwafel-admin-profile",JSON.stringify(r.admin));setAdmin(r.admin);setToken(r.token);window.dispatchEvent(new CustomEvent("qwafel-auth",{detail:{type:"admin"}}));await load(r.token);}
+   try{const r=await loginAdmin(String(fd.get("email")),String(fd.get("password")),String(fd.get("mfaCode")||""));localStorage.setItem("qwafel-admin-token",r.token);localStorage.setItem("qwafel-admin-profile",JSON.stringify(r.admin));setAdmin(r.admin);setToken(r.token);window.dispatchEvent(new CustomEvent("qwafel-auth",{detail:{type:"admin"}}));await load(r.token);}
    catch(err){setError(err instanceof Error?err.message:"بيانات الدخول مش صحيحة.");}finally{setBusy(false);}}}>
   <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">دخول الأدمنز</h3>
   {error&&<p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
   <div><label className={labelCls} htmlFor="admin-email">الإيميل</label><input id="admin-email" name="email" type="email" required className={inputCls} autoComplete="username"/></div>
   <div><label className={labelCls} htmlFor="admin-password">الباسورد</label><input id="admin-password" name="password" type="password" required className={inputCls} autoComplete="current-password" dir="ltr"/></div>
+  <div><label className={labelCls} htmlFor="admin-mfa">كود التحقق بخطوتين (لو مفعّله)</label><input id="admin-mfa" name="mfaCode" inputMode="numeric" autoComplete="one-time-code" className={inputCls} dir="ltr" placeholder="123456"/></div>
   <button disabled={busy} className={btnPrimary}>{busy?"بنراجع…":"دخول الأدمن"}</button></form>;
  const download=(name:string,text:string,type:string)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();};
  return <section className="pb-28 pt-6" aria-label="لوحة الأدمن">
@@ -1858,7 +1884,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
    </button>)}
   </>;})()}
   {tab==="events"&&selectedEventId!==null&&(()=>{const e=content.events.find((x:any)=>x.id===selectedEventId);return e?<EventDetails event={e} applicants={apps[e.id]||[]} onBack={()=>setSelectedEventId(null)}
-    actions={<><button className={btnGhost} onClick={()=>{setEditEvent(e);setSelectedEventId(null);}}>تعديل</button><button className={btnGhost} onClick={()=>{if(confirm("حذف الفعالية وطلباتها؟"))void act(async()=>{await adminDelete(token,"events",e.id);setSelectedEventId(null);},"اتحذفت.");}}>حذف</button></>}
+    actions={<><button className={btnPrimary} onClick={()=>{setEditEvent(e);setSelectedEventId(null);window.scrollTo({top:0,behavior:"smooth"});}}>✏️ تعديل الفعالية</button><button className={btnGhost} onClick={()=>{if(confirm("حذف الفعالية وطلباتها؟"))void act(async()=>{await adminDelete(token,"events",e.id);setSelectedEventId(null);},"اتحذفت.");}}>حذف</button></>}
     attendanceActions={(a:any,started:boolean)=><>
       <button disabled={!started} className={a.attendance==="present"?btnPrimary:btnGhost} onClick={()=>void act(async()=>{await setApplicationAttendance(token,a.id,"present");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتسجل إنه جه.")}>✓ جه</button>
       <button disabled={!started} className={a.attendance==="absent"?btnPrimary:btnGhost} onClick={()=>{if(confirm("تسجيل غياب؟ أول غياب بيحظر فعاليتين، وتكراره بيوقف الحساب."))void act(async()=>{await setApplicationAttendance(token,a.id,"absent");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتسجل إنه ما جاش واتطبقت القاعدة.");}}>✕ ما جاش</button>
@@ -1869,8 +1895,8 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
   {tab==="events"&&selectedEventId===null&&<>
    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] p-4 text-sm"><span><strong>إيميلات الموافقة والشهادات</strong><span className="block text-[var(--dim)]">بتتجهز تلقائيًا. الإرسال الفعلي محتاج مفتاح Brevo المجاني محفوظ سرًا في Cloudflare باسم BREVO_API_KEY.</span></span>
    <button className={btnGhost} onClick={()=>void act(async()=>{const r:any=await processEmailOutbox(token);if(!r.configured)throw new Error("خدمة الإيميل لسه مش مفعلة: ضيف BREVO_API_KEY في أسرار Cloudflare.");},"اتعالجت قائمة الإيميلات.")}>معالجة الإيميلات دلوقتي</button></div>
-   <form key={editEvent?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const d:any=Object.fromEntries(fd.entries());void act(()=>adminSaveEvent(token,{...d,id:editEvent?.id,capacity:d.capacity?Number(d.capacity):null}),"اتحفظت الفعالية.");setEditEvent(null);e.currentTarget.reset();}}>
-    <strong className="sm:col-span-2">{editEvent?"تعديل فعالية":"فعالية أو قافلة جديدة"}</strong>
+   <form key={editEvent?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;const fd=new FormData(form);const d:any=Object.fromEntries(fd.entries());try{await adminSaveEvent(token,{...d,id:editEvent?.id,capacity:d.capacity?Number(d.capacity):null});setMsg(editEvent?"اتعدلت الفعالية ✓":"اتحفظت الفعالية ✓");setError("");setEditEvent(null);form.reset();await load();}catch(err){setError(err instanceof Error?err.message:"حصلت مشكلة في حفظ الفعالية.");}}}>
+    <strong className="sm:col-span-2">{editEvent?`✏️ تعديل فعالية: ${editEvent.title}`:"فعالية أو قافلة جديدة"}</strong>
     <input name="title" required defaultValue={editEvent?.title||""} className={inputCls} placeholder="العنوان"/>
     <select name="kind" defaultValue={editEvent?.kind||"convoy"} className={inputCls}>{Object.entries(KIND_LABELS).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select>
     <label className="grid gap-1 text-sm font-semibold">تاريخ البداية<input name="date" type="date" required defaultValue={editEvent?.date||""} className={inputCls}/></label>
@@ -1879,12 +1905,12 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <input name="location" defaultValue={editEvent?.location||""} className={inputCls} placeholder="المكان"/>
     <input name="capacity" type="number" min="1" defaultValue={editEvent?.capacity||""} className={inputCls} placeholder="العدد المطلوب"/>
     <textarea name="description" defaultValue={editEvent?.description||""} className={`${inputCls} sm:col-span-2`} placeholder="الوصف"/>
-    <button className={btnPrimary}>حفظ</button>{editEvent&&<button type="button" className={btnGhost} onClick={()=>setEditEvent(null)}>إلغاء التعديل</button>}
+    <button className={btnPrimary}>{editEvent?"حفظ التعديل":"حفظ"}</button>{editEvent&&<button type="button" className={btnGhost} onClick={()=>setEditEvent(null)}>إلغاء التعديل</button>}
    </form>
    {content.events.map((e:any)=><article key={e.id} role="button" tabIndex={0} onClick={async()=>{const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}} onKeyDown={ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();(ev.currentTarget as HTMLElement).click();}}} className="cursor-pointer rounded-2xl border border-[var(--border)] p-4 transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
     <strong>{e.title}</strong><p className="text-sm text-[var(--dim)]">{KIND_LABELS[e.kind]??e.kind} · {formatDateRangeAr(e.date,e.end_date)} · {e.approvedCount} مقبول · {e.pendingCount} قيد المراجعة</p>
     <div className="mt-2 flex flex-wrap gap-2">
-     <button className={btnGhost} onClick={ev=>{ev.stopPropagation();setEditEvent(e);}}>تعديل</button>
+     <button className={btnPrimary} onClick={ev=>{ev.stopPropagation();setEditEvent(e);window.scrollTo({top:0,behavior:"smooth"});}}>✏️ تعديل الفعالية</button>
      <button className={btnGhost} onClick={async ev=>{ev.stopPropagation();const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));setSelectedEventId(e.id);}}>المتقدمين</button>
      <button className={btnGhost} onClick={ev=>{ev.stopPropagation();if(confirm("حذف الفعالية وطلباتها؟"))void act(()=>adminDelete(token,"events",e.id),"اتحذفت.");}}>حذف</button></div>
     {(apps[e.id]||[]).map((a:any)=><div key={a.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
@@ -1923,7 +1949,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <select name="role" defaultValue={editCadre?.role||"project"} className={inputCls}><option value="project">مسؤول مشروع</option><option value="board">مسؤول بورد</option></select>
     <select name="committee" defaultValue={editCadre?.committee||""} className={inputCls}><option value="">كل اللجان</option>{COMMITTEES.map(c=><option key={c} value={c}>{c}</option>)}</select>
     <input name="password" type="password" className={inputCls} placeholder={editCadre?"باسورد جديد (اختياري)":"الباسورد"} dir="ltr"/>
-    <button className={btnPrimary}>حفظ</button>{editCadre&&<button type="button" className={btnGhost} onClick={()=>setEditCadre(null)}>إلغاء التعديل</button>}
+    <button className={btnPrimary}>{editEvent?"حفظ التعديل":"حفظ"}</button>{editCadre&&<button type="button" className={btnGhost} onClick={()=>setEditCadre(null)}>إلغاء التعديل</button>}
    </form>
    {cadre.map((c:any)=><article key={c.id} className="rounded-2xl border border-[var(--border)] p-4">
     <div className="flex flex-wrap justify-between gap-2"><strong>{c.name}</strong><span className="text-sm font-bold">{c.roleLabel}</span></div>
@@ -1932,12 +1958,12 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <button className={btnGhost} onClick={()=>{if(confirm("حذف الكادر ده؟"))void act(()=>deleteCadre(token,c.id),"اتحذف الكادر.");}}>حذف</button></div>
    </article>)}
   </>}
-  {tab==="export"&&<div className="grid gap-3 rounded-2xl border border-[var(--border)] p-4">
+  {tab==="export"&&<><MfaCard token={token} admin={admin} onChange={()=>void load()}/><div className="grid gap-3 rounded-2xl border border-[var(--border)] p-4">
     <p className="text-sm text-[var(--dim)]">نسخة احتياطية وقائمة متطوعين، من غير باسوردات أو هاشات أو صور مستندات.</p>
     <button className={btnPrimary} onClick={async()=>download("qwafel-backup.json",JSON.stringify(await fetchExport(token),null,2),"application/json")}>تنزيل نسخة JSON</button>
     <button className={btnGhost} onClick={()=>{const rows=[["الاسم","الموبايل","الإيميل","اللجنة","الحالة"],...volunteers.map((v:any)=>[v.name,v.phone,v.email,v.committee,v.status])];
       download("volunteers.csv","\ufeff"+rows.map(r=>r.map((x:any)=>`"${String(x??"").replaceAll('"','""')}"`).join(",")).join("\n"),"text/csv");}}>تنزيل المتطوعين Excel/CSV</button>
-  </div>}
+  </div></>}
   </div>
  </section>;
 }
