@@ -1,0 +1,14 @@
+name = "qwafel-faisal-api"
+main = "src/index.js"
+compatibility_date = "2026-12-26"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGINS = "https://hrquafeltebyfaisal-hash.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "qwafel-faisal"
+# بعد إنشاء D1، استبدل القيمة دي بالـ database_id الحقيقي.
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
