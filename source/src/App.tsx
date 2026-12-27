@@ -921,37 +921,7 @@ function PublicSite() {
 
       {/* بوابة المتطوعين: دخول بالاسم أو الرقم أو الإيميل + الباسورد / تسجيل 3 خطوات */}
       <section id="portal" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-9 lg:py-11">
-        <div className="grid overflow-hidden rounded-[18px] border border-[var(--border)]/70 shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)] lg:grid-cols-2">
-          <div className="hero-brand relative p-7 text-white sm:p-9">
-            <div className="hero-grid-pattern pointer-events-none absolute inset-0" aria-hidden />
-            <div className="relative">
-              <Brand light />
-              <h2 className="mt-8 font-[family-name:var(--font-display)] text-3xl font-bold leading-snug">
-                نظام إدارة متطوعي قوافل طبية رسالة فيصل
-              </h2>
-              <p className="mt-2.5 max-w-md leading-relaxed text-white/85">
-                تسجيل واعتماد، قوافل وفعاليات، إشعارات، اقتراحات واستطلاعات
-                — كل رحلة المتطوع في مكان واحد.
-              </p>
-              <ul className="mt-6 grid gap-2.5">
-                {[
-                  "كشف وتحاليل وعلاج مجاني للأهالي",
-                  `${committees.length} لجنة متخصصة`,
-                  "سجل مشاركات وتقديم محفوظ",
-                ].map((t) => (
-                  <li key={t} className="flex items-center gap-2.5 font-semibold text-white/92">
-                    <span className="text-[#7fd8cf]">
-                      <Icon d={ICONS.check} />
-                    </span>
-                    {t}
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-10 text-sm text-white/60">
-                جمعية رسالة — فرع فيصل
-              </p>
-            </div>
-          </div>
+        <div className="mx-auto grid max-w-2xl overflow-hidden rounded-[18px] border border-[var(--border)]/70 shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]">
           <div className="bg-[var(--surface)] p-6 sm:p-8">
             <PortalAccess />
           </div>
