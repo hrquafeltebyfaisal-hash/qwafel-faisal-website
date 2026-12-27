@@ -441,7 +441,7 @@ async function adminSetNote(request, env) {
 }
 
 
-function adminProfile(row){const scope=adminScope(row);return {id:row.id,name:row.name,email:row.email,role:row.role||'board',roleLabel:(row.role||'board')==='project'?'قائد الإيفنت':scope.all?(scope.committee?'قائد HR':'قائد الفرع'):'بورد لجنة',committee:canonicalCommittee(row.committee)||null,scopeAll:scope.all,mfaEnabled:!!row.mfa_enabled};}
+function adminProfile(row){const scope=adminScope(row);return {id:row.id,name:row.name,email:row.email,role:row.role||'board',roleLabel:scope.all?(scope.committee?'بورد HR':'ليدر الفرع / نائب'):((row.role||'board')==='project'?'قائد الإيفنت':'بورد لجنة'),committee:canonicalCommittee(row.committee)||null,scopeAll:scope.all,mfaEnabled:!!row.mfa_enabled};}
 async function requireAdmin(request,env){
  const session=await requireSession(request,env,'admin');
  const row=await env.DB.prepare('SELECT * FROM admins WHERE id=?').bind(session.subject_id).first();
@@ -453,13 +453,13 @@ async function requireBoard(request,env){
  if((row.role||'board')!=='board') throw httpError('دي صلاحية مسؤول البورد بس.',403);
  return row;
 }
-// صلاحيات القادة: قائد HR وقادة الفرع وقائد الإيفنت (مسؤول مشروع) يشوفوا كل حاجة.
-// بورد أي لجنة مسؤول عن لجنته بس. البورد من غير لجنة = قائد فرع.
+// صلاحيات القادة: بورد HR وليدر الفرع ونوابه يشوفوا كل حاجة.
+// بورد أي لجنة تانية مسؤول عن لجنته بس. البورد من غير لجنة = ليدر فرع/نائب.
+// مسؤول المشروع (قائد الإيفنت) مسؤول عن لجنته بس زي بورد اللجنة.
 const HR_COMMITTEE='الموارد البشرية (HR)';
 function adminScope(row){
  const role=row.role||'board'; const committee=canonicalCommittee(row.committee)||null;
- if(role==='project') return {all:true,committee:null};
- if(!committee||committee===HR_COMMITTEE) return {all:true,committee};
+ if(role==='board'&&(!committee||committee===HR_COMMITTEE)) return {all:true,committee};
  return {all:false,committee};
 }
 async function requireVolunteerScope(request,env,id){
@@ -476,7 +476,7 @@ async function requireApplicationScope(request,env,id){
  if(!scope.all&&canonicalCommittee(app.volunteer_committee)!==scope.committee) throw httpError('الطلب ده مش للجنتك.',403);
  return {me,scope,app};
 }
-function requireAllScope(me){const scope=adminScope(me);if(!scope.all)throw httpError('دي صلاحية قائد HR وقادة الفرع وقائد الإيفنت بس.',403);return scope;}
+function requireAllScope(me){const scope=adminScope(me);if(!scope.all)throw httpError('دي صلاحية بورد HR وليدر الفرع ونوابه بس.',403);return scope;}
 
 // ---- تحقق بخطوتين للأدمن (TOTP) ----
 const B32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
