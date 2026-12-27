@@ -827,18 +827,6 @@ function PublicSite() {
                   </a>
                 </div>
               </div>
-              <div className="flex items-start gap-3 rounded-[18px] border border-[var(--border)]/70 bg-[var(--brand-50)]/60 p-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px] bg-[var(--surface)] text-[var(--brand-700)]">
-                  <ClockIcon />
-                </span>
-                <div>
-                  <h3 className="font-bold">يوم القافلة</h3>
-                  <p className="text-sm leading-relaxed text-[var(--dim)]">
-                    التجمع 7:30 صباحًا في الفرع، والتحرك 9:00، والعودة للفرع
-                    9:00 بالليل.
-                  </p>
-                </div>
-              </div>
             </div>
           </div>
 
