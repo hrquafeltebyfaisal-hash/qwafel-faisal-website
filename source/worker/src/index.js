@@ -948,7 +948,10 @@ function faqAnswer(question, events) {
 }
 
 async function logAiChat(env,question,reply,source){
- try{await env.DB.prepare('INSERT INTO ai_chats(question,reply,source) VALUES(?,?,?)').bind(clean(question,500),clean(reply,1500),source).run();}catch(e){}
+ try{
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS ai_chats(id INTEGER PRIMARY KEY AUTOINCREMENT,question TEXT NOT NULL,reply TEXT NOT NULL,source TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT(datetime('now')))`).run();
+  await env.DB.prepare('INSERT INTO ai_chats(question,reply,source) VALUES(?,?,?)').bind(clean(question,500),clean(reply,1500),source).run();
+ }catch(e){}
 }
 async function aiChat(request,env){
  const b=await body(request);
