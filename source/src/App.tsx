@@ -1189,19 +1189,6 @@ function PublicEventCard({ event,onOpen }: { event: PublicEvent;onOpen?:()=>void
           </p>
         )}
       </div>
-      {event.description && (
-        <p className="mt-2.5 line-clamp-3 text-sm leading-relaxed text-[var(--dim)]">
-          {event.description}
-        </p>
-      )}
-      {event.capacity != null && event.capacity > 0 && (
-        <div className="mt-3.5">
-          <div className="goal-progress" role="progressbar" aria-label={`اكتمال أماكن ${event.title}`} aria-valuemin={0} aria-valuemax={event.capacity} aria-valuenow={Math.min(event.approvedCount, event.capacity)}>
-            <div className="goal-progress__fill" style={{ ["--value" as string]: Math.min(event.approvedCount, event.capacity), ["--max" as string]: event.capacity }} />
-          </div>
-          <p className="mt-1 text-xs font-bold text-[var(--dim)]">{arNum(Math.round(Math.min(100, (event.approvedCount / event.capacity) * 100)))}٪ من الأماكن اكتملت{event.approvedCount < event.capacity ? ` · فاضل ${arNum(event.capacity - event.approvedCount)} مكان` : ""}</p>
-        </div>
-      )}
       <div className="mt-auto flex items-center justify-between gap-3 pt-4">
         <span className="flex items-center gap-1.5 text-sm font-bold text-[var(--brand-700)]">
           <Icon d={ICONS.users} />
