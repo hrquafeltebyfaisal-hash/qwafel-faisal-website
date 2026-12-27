@@ -670,11 +670,6 @@ function PublicSite() {
                 القافلة الجاية: {nextEvent.title} · {formatDateRangeAr(nextEvent.date,nextEvent.end_date)}
               </a>
             )}
-            {data && (data.branchVolunteerRecords ?? 309) > 0 && (
-              <span className="rounded-full bg-black/40 px-3.5 py-1.5 backdrop-blur">
-                {arNum(data.branchVolunteerRecords ?? 309)} متطوع في سجلات الفرع
-              </span>
-            )}
           </div>
         </div>
       </section>
