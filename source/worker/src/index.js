@@ -91,6 +91,7 @@ export default {
       else if (route === 'GET /api/admin/applications') data = await adminApplications(request, env, url);
       else if (route === 'PATCH /api/admin/applications/status') data = await adminApplicationStatus(request, env, ctx);
       else if (route === 'PATCH /api/admin/applications/attendance') data = await adminApplicationAttendance(request, env, ctx);
+      else if (route === 'PATCH /api/admin/applications/event-role') data = await adminApplicationEventRole(request, env);
       else if (route === 'POST /api/admin/email/process') data = await adminProcessEmail(request, env);
       else if (route === 'PATCH /api/admin/volunteers/penalty-reset') data = await adminResetPenalty(request, env);
       else if (route === 'POST /api/admin/volunteers/reset-password') data = await adminResetPassword(request, env);
@@ -272,7 +273,7 @@ async function adminVolunteers(request, env, url) {
   const status = url.searchParams.get('status') || '';
   const committee = scope.all ? canonicalCommittee(url.searchParams.get('committee') || '') : scope.committee;
   const q = `%${clean(url.searchParams.get('q'), 80)}%`;
-  let sql = `SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,rating,admin_note,absence_count,ban_events_remaining,ban_after_date,ban_after_event_id,suspended_reason,is_returning_volunteer,interview_status,created_at,(SELECT COUNT(*) FROM applications a WHERE a.volunteer_id=volunteers.id AND a.status='approved' AND COALESCE(a.attendance,'')<>'absent') participation_count,(SELECT role FROM admins WHERE lower(admins.email)=lower(volunteers.email) LIMIT 1) admin_role
+  let sql = `SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,rating,admin_note,absence_count,ban_events_remaining,ban_after_date,ban_after_event_id,suspended_reason,is_returning_volunteer,interview_status,created_at,(SELECT COUNT(*) FROM applications a WHERE a.volunteer_id=volunteers.id AND a.status='approved' AND COALESCE(a.attendance,'')<>'absent') participation_count,(SELECT role FROM admins WHERE lower(admins.email)=lower(volunteers.email) LIMIT 1) admin_role,(SELECT board_rank FROM admins WHERE lower(admins.email)=lower(volunteers.email) LIMIT 1) admin_board_rank,(SELECT committee FROM admins WHERE lower(admins.email)=lower(volunteers.email) LIMIT 1) admin_committee
              FROM volunteers WHERE (name LIKE ? OR phone LIKE ? OR email LIKE ? OR committee LIKE ?)`;
   const binds = [q,q,q,q];
   if (['pending','approved','rejected','suspended'].includes(status)) { sql += ' AND status=?'; binds.push(status); }
@@ -288,36 +289,38 @@ async function adminVolunteers(request, env, url) {
 async function adminSetVolunteerRole(request, env) {
   const me = await requireBoard(request, env); requireAllScope(me);
   const b = await body(request);
-  const role = b.role === 'project' ? 'project' : b.role === 'board' ? 'board' : null;
-  if (b.role !== null && b.role !== undefined && !role) throw httpError('دور غير صحيح.');
   const v = await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(Number(b.id)).first();
   if (!v) throw httpError('المتطوع مش موجود.', 404);
   const email = String(v.email || '').toLowerCase();
   const existing = await env.DB.prepare('SELECT * FROM admins WHERE lower(email)=?').bind(email).first();
-  if (!role) {
+  const makeBoard = b.board === true || b.role === 'board' || b.role === 'project';
+  if (!makeBoard) {
     if (!existing) return { adminRole: null };
-    if (existing.id === me.id) throw httpError('مش هتقدر تشيل مسؤولية نفسك وانت داخل بيها.');
+    if (existing.id === me.id) throw httpError('مش هتقدر تشيل البورد من نفسك وانت داخل بيه.');
     if ((existing.role || 'board') === 'board') {
       const c = await env.DB.prepare("SELECT COUNT(*) c FROM admins WHERE role='board' OR role IS NULL").first();
-      if (c.c <= 1) throw httpError('لازم يفضل مسؤول بورد واحد على الأقل.');
+      if (c.c <= 1) throw httpError('لازم يفضل بورد واحد على الأقل.');
     }
     await env.DB.prepare("DELETE FROM sessions WHERE subject_type='admin' AND subject_id=?").bind(existing.id).run();
     await env.DB.prepare('DELETE FROM admins WHERE id=?').bind(existing.id).run();
     return { adminRole: null };
   }
-  if (existing && existing.id === me.id && role !== 'board')
-    throw httpError('مش هتقدر تنزّل دور نفسك وانت داخل بيه.');
-  if (existing && (existing.role || 'board') === 'board' && role !== 'board') {
-    const c = await env.DB.prepare("SELECT COUNT(*) c FROM admins WHERE role='board' OR role IS NULL").first();
-    if (c.c <= 1) throw httpError('لازم يفضل مسؤول بورد واحد على الأقل.');
+  const rank = b.rank === 'deputy' ? 'deputy' : 'leader';
+  const committeeInput = canonicalCommittee(clean(b.committee, 80));
+  const committee = COMMITTEES.includes(committeeInput) && committeeInput !== 'أخرى' ? committeeInput : null;
+  if (existing && existing.id === me.id && committee && committee !== HR_COMMITTEE)
+    throw httpError('مش هتقدر تنزّل صلاحيتك وانت داخل بيها.');
+  if (existing) {
+    try { await env.DB.prepare('UPDATE admins SET name=?,role=?,committee=?,board_rank=? WHERE id=?').bind(v.name, 'board', committee, rank, existing.id).run(); }
+    catch (e) { if (!String(e.message).includes('board_rank')) throw e;
+      await env.DB.prepare('UPDATE admins SET name=?,role=?,committee=? WHERE id=?').bind(v.name, 'board', committee, existing.id).run(); }
+  } else {
+    try { await env.DB.prepare('INSERT INTO admins(name,email,password_hash,role,committee,board_rank) VALUES(?,?,?,?,?,?)').bind(v.name, email, v.password_hash, 'board', committee, rank).run(); }
+    catch (e) { if (!String(e.message).includes('board_rank')) throw e;
+      await env.DB.prepare('INSERT INTO admins(name,email,password_hash,role,committee) VALUES(?,?,?,?,?)').bind(v.name, email, v.password_hash, 'board', committee).run(); }
   }
-  if (existing)
-    await env.DB.prepare('UPDATE admins SET name=?,role=?,committee=? WHERE id=?').bind(v.name, role, v.committee || null, existing.id).run();
-  else
-    await env.DB.prepare('INSERT INTO admins(name,email,password_hash,role,committee) VALUES(?,?,?,?,?)')
-      .bind(v.name, email, v.password_hash, role, v.committee || null).run();
   await env.DB.prepare("UPDATE volunteers SET status='approved',updated_at=datetime('now') WHERE id=?").bind(v.id).run();
-  return { adminRole: role };
+  return { adminRole: 'board', rank, committee };
 }
 
 async function adminSetStatus(request, env) {
@@ -441,7 +444,7 @@ async function adminSetNote(request, env) {
 }
 
 
-function adminProfile(row){const scope=adminScope(row);return {id:row.id,name:row.name,email:row.email,role:row.role||'board',roleLabel:scope.all?(scope.committee?'بورد HR':'ليدر الفرع / نائب'):((row.role||'board')==='project'?'قائد الإيفنت':'بورد لجنة'),committee:canonicalCommittee(row.committee)||null,scopeAll:scope.all,mfaEnabled:!!row.mfa_enabled};}
+function adminProfile(row){const scope=adminScope(row);return {id:row.id,name:row.name,email:row.email,role:row.role||'board',roleLabel:scope.all?(scope.committee?'بورد HR':'ليدر الفرع / نائب'):((row.board_rank==='deputy'?'نائب ':'ليدر ')+(scope.committee||'')),committee:canonicalCommittee(row.committee)||null,scopeAll:scope.all,boardRank:row.board_rank||null,mfaEnabled:!!row.mfa_enabled};}
 async function requireAdmin(request,env){
  const session=await requireSession(request,env,'admin');
  const row=await env.DB.prepare('SELECT * FROM admins WHERE id=?').bind(session.subject_id).first();
@@ -762,11 +765,11 @@ async function ensureSchema(env){
  const acols=(await env.DB.prepare(`PRAGMA table_info(admins)`).all()).results.map(r=>r.name);
  if(!acols.includes('role')) await env.DB.prepare(`ALTER TABLE admins ADD COLUMN role TEXT NOT NULL DEFAULT 'board'`).run();
  if(!acols.includes('committee')) await env.DB.prepare(`ALTER TABLE admins ADD COLUMN committee TEXT`).run();
- for(const [n,t] of [['mfa_secret','TEXT'],['mfa_pending_secret','TEXT'],['mfa_enabled','INTEGER NOT NULL DEFAULT 0'],['mfa_recovery_hashes','TEXT']])
+ for(const [n,t] of [['mfa_secret','TEXT'],['mfa_pending_secret','TEXT'],['mfa_enabled','INTEGER NOT NULL DEFAULT 0'],['mfa_recovery_hashes','TEXT'],['board_rank','TEXT']])
    if(!acols.includes(n)) await env.DB.prepare(`ALTER TABLE admins ADD COLUMN ${n} ${t}`).run();
  await env.DB.prepare(`UPDATE admins SET role='board' WHERE role IS NULL OR role=''`).run();
  const appcols=(await env.DB.prepare(`PRAGMA table_info(applications)`).all()).results.map(r=>r.name);
- for(const [n,t] of [['attendance','TEXT'],['attendance_at','TEXT'],['penalty_applied','INTEGER NOT NULL DEFAULT 0']])
+ for(const [n,t] of [['attendance','TEXT'],['attendance_at','TEXT'],['penalty_applied','INTEGER NOT NULL DEFAULT 0'],['event_role','TEXT'],['event_committee','TEXT']])
    if(!appcols.includes(n)) await env.DB.prepare(`ALTER TABLE applications ADD COLUMN ${n} ${t}`).run();
  const ecols=(await env.DB.prepare(`PRAGMA table_info(events)`).all()).results.map(r=>r.name);
  if(!ecols.includes('end_date')) await env.DB.prepare(`ALTER TABLE events ADD COLUMN end_date TEXT`).run();
@@ -1194,7 +1197,7 @@ async function adminDelete(request,env,table){
 }
 async function adminApplications(request,env,url){
  const scope=adminScope(await requireAdmin(request,env));
- const rows=(await env.DB.prepare(`SELECT a.id,a.status,a.attendance,a.attendance_at,a.created_at,a.volunteer_id,v.name,v.phone,v.email,v.committee,v.address,v.governorate,v.birth_date,v.college,v.rating,v.status volunteer_status,v.absence_count,v.ban_events_remaining,v.ban_after_date,v.ban_after_event_id,v.suspended_reason,(SELECT COUNT(*) FROM applications pa WHERE pa.volunteer_id=v.id AND pa.status='approved' AND COALESCE(pa.attendance,'')<>'absent') participation_count FROM applications a JOIN volunteers v ON v.id=a.volunteer_id WHERE a.event_id=? ORDER BY a.id DESC`).bind(Number(url.searchParams.get('eventId'))).all()).results.filter(r=>scope.all||canonicalCommittee(r.committee)===scope.committee);
+ const rows=(await env.DB.prepare(`SELECT a.id,a.status,a.attendance,a.attendance_at,a.created_at,a.volunteer_id,a.event_role,a.event_committee,v.name,v.phone,v.email,v.committee,v.address,v.governorate,v.birth_date,v.college,v.rating,v.status volunteer_status,v.absence_count,v.ban_events_remaining,v.ban_after_date,v.ban_after_event_id,v.suspended_reason,(SELECT COUNT(*) FROM applications pa WHERE pa.volunteer_id=v.id AND pa.status='approved' AND COALESCE(pa.attendance,'')<>'absent') participation_count FROM applications a JOIN volunteers v ON v.id=a.volunteer_id WHERE a.event_id=? ORDER BY a.id DESC`).bind(Number(url.searchParams.get('eventId'))).all()).results.filter(r=>scope.all||canonicalCommittee(r.committee)===scope.committee);
  for(const r of rows){const info=await withPenaltyInfo(env,{id:r.volunteer_id,status:r.volunteer_status,absence_count:r.absence_count,ban_events_remaining:r.ban_events_remaining,ban_after_date:r.ban_after_date,ban_after_event_id:r.ban_after_event_id});r.ban_events_remaining=info.ban_events_remaining;r.penalty_label=penaltyLabel(info);r.banned_events=info.bannedEvents;const mails=(await env.DB.prepare('SELECT kind,status,last_error,sent_at FROM email_outbox WHERE application_id=?').bind(r.id).all()).results;r.approval_email=mails.find(m=>m.kind==='approval')||null;r.certificate_email=mails.find(m=>m.kind==='certificate')||null;}
  return {applications:rows};
 }
@@ -1240,6 +1243,18 @@ async function adminApplicationAttendance(request,env,ctx){
    if(v?.email&&e){await queueEmail(env,'certificate',app,v,e);certificateQueued=true;const p=processEmailOutbox(env).catch(()=>null);if(ctx?.waitUntil)ctx.waitUntil(p);else await p;}
  }
  return {saved:true,attendance,absenceCount:volunteer.absence_count||0,banEventsRemaining:volunteer.ban_events_remaining||0,status:volunteer.status,penaltyLabel:penaltyLabel(volunteer),bannedEvents:volunteer.bannedEvents||[],certificateQueued,emailConfigured:!!env.BREVO_API_KEY};
+}
+async function adminApplicationEventRole(request,env){
+ const me=await requireBoard(request,env); requireAllScope(me); const b=await body(request);
+ const app=await env.DB.prepare('SELECT * FROM applications WHERE id=?').bind(Number(b.id)).first();
+ if(!app) throw httpError('طلب التقديم مش موجود.',404);
+ const role=['event_leader','committee_leader','committee_deputy'].includes(b.eventRole)?b.eventRole:null;
+ const committeeInput=canonicalCommittee(clean(b.committee,80));
+ const committee=role&&role!=='event_leader'&&COMMITTEES.includes(committeeInput)&&committeeInput!=='أخرى'?committeeInput:null;
+ if(role&&role!=='event_leader'&&!committee) throw httpError('اختار اللجنة اللي هيمسكها في الإيفنت.');
+ try { await env.DB.prepare('UPDATE applications SET event_role=?,event_committee=? WHERE id=?').bind(role,committee,app.id).run(); }
+ catch(e){ if(String(e.message).includes('event_role')) throw httpError('لسه بنجهز النظام، جرّب بعد شوية.'); throw e; }
+ return {saved:true,eventRole:role,eventCommittee:committee};
 }
 async function adminResetPenalty(request,env){
  const b=await body(request); const id=Number(b.id);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { sliderDeparture, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
-import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, askAi, processEmailOutbox, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
+import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, askAi, processEmailOutbox, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 
 import {
   COMMITTEES,
@@ -1125,7 +1125,7 @@ function EventDetails({event,onBack,actions,applicants,applicantActions,attendan
    <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">المتقدمون ({applicants.length})</h3>
    {applicants.length===0?<p className="mt-2 text-sm text-[var(--dim)]">مفيش متقدمين لسه.</p>:<div className="mt-4 grid gap-2">
     {applicants.map((a:Row)=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
-     <span><strong>{a.name}</strong> · {a.committee} · <span dir="ltr">{a.phone}</span> · {eventStatusLabel(a.status)} · الحضور: {attendanceLabel(a)} · المشاركات: {a.participation_count??0} · التقييم: {ratingLabel(a.rating)} · الغياب: {a.absence_count??0} · {penaltyText(a)}<span className="block">إيميل الموافقة: {emailStatusLabel(a.approval_email)} · إيميل الشهادة: {emailStatusLabel(a.certificate_email)}</span></span>
+     <span><strong>{a.name}</strong> · {a.committee} · <span dir="ltr">{a.phone}</span> · {eventStatusLabel(a.status)} · الحضور: {attendanceLabel(a)} · المشاركات: {a.participation_count??0} · التقييم: {ratingLabel(a.rating)} · الغياب: {a.absence_count??0} · {penaltyText(a)}{a.event_role?<span className="block font-bold">🛡️ {a.event_role==="event_leader"?"ليدر الإيفنت":a.event_role==="committee_leader"?`ليدر ${a.event_committee||""} في الإيفنت`:`نائب ${a.event_committee||""} في الإيفنت`}</span>:null}<span className="block">إيميل الموافقة: {emailStatusLabel(a.approval_email)} · إيميل الشهادة: {emailStatusLabel(a.certificate_email)}</span></span>
      {applicantActions&&<span className="flex gap-1">{applicantActions(a)}</span>}
     </div>)}
    </div>}
@@ -1682,13 +1682,27 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
      </div>
     </div>
     {admin?.role==="board"&&admin?.scopeAll&&<div className="mt-4 rounded-2xl border border-[var(--border)] p-4 text-sm font-bold">
-     دور المتطوع: {selected.admin_role==="board"?"بورد 🛡️":selected.admin_role==="project"?"قائد الإيفنت 🛡️":"متطوع عادي"}
-     <div className="mt-3 flex flex-wrap gap-2">
-      {selected.admin_role!=="project"&&<button className={btnPrimary} onClick={()=>{if(confirm(`تخلي ${selected.name} قائد الإيفنت؟ هيدخل لوحة الإدارة بنفس إيميله وباسورده.`))void act(()=>setVolunteerRole(token,selected.id,"project"),"بقى قائد الإيفنت، يدخل لوحة الإدارة بنفس إيميله وباسورده ومسؤول عن لجنته بس.");}}>خليه قائد الإيفنت</button>}
-      {selected.admin_role!=="board"&&<button className={btnGhost} onClick={()=>{if(confirm(`تخلي ${selected.name} بورد لجنته؟ هيشوف لجنته بس، ولو لجنته HR هيشوف كل حاجة.`))void act(()=>setVolunteerRole(token,selected.id,"board"),"بقى بورد، يدخل لوحة الإدارة بنفس إيميله وباسورده.");}}>خليه بورد لجنته</button>}
-      {selected.admin_role&&<button className={btnGhost} onClick={()=>{if(confirm(`تشيل المسؤولية من ${selected.name} ويرجع متطوع عادي؟`))void act(()=>setVolunteerRole(token,selected.id,null),"اتشالت المسؤولية ورجع متطوع عادي.");}}>شيل المسؤولية</button>}
-     </div>
-     <p className="mt-2 text-xs font-normal text-[var(--dim)]">المسؤول بيدخل لوحة الإدارة بنفس إيميله وباسورد حسابه كمتطوع. تغيير الدور صلاحية بورد HR وليدر الفرع ونوابه بس.</p>
+     <form key={`${selected.id}-${selected.admin_role||""}-${selected.admin_board_rank||""}-${selected.admin_committee||""}`} className="grid gap-3" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const board=fd.get("board")==="board";void act(()=>setVolunteerRole(token,selected.id,board,String(fd.get("rank")||"leader"),String(fd.get("committee")||"")),board?"بقى بورد، يدخل لوحة الإدارة بنفس إيميله وباسورده.":"رجع متطوع عادي.");}}>
+      <label className="grid gap-1">الدور
+       <select name="board" defaultValue={selected.admin_role?"board":"volunteer"} className={inputCls} onChange={e=>{const f=e.currentTarget.form;if(f){const extra=f.querySelector("[data-board-extra]") as HTMLElement|null;if(extra)extra.style.display=e.currentTarget.value==="board"?"grid":"none";}}}>
+        <option value="volunteer">متطوع عادي</option>
+        <option value="board">بورد</option>
+       </select></label>
+      <div data-board-extra className="grid gap-3 sm:grid-cols-2" style={{display:selected.admin_role?"grid":"none"}}>
+       <label className="grid gap-1">ليدر ولا نائب؟
+        <select name="rank" defaultValue={selected.admin_board_rank||"leader"} className={inputCls}>
+         <option value="leader">ليدر</option>
+         <option value="deputy">نائب</option>
+        </select></label>
+       <label className="grid gap-1">يمسك لجنة إيه؟
+        <select name="committee" defaultValue={selected.admin_committee||selected.committee||""} className={inputCls}>
+         <option value="">ليدر الفرع / نائب (يشوف كل حاجة)</option>
+         {COMMITTEES.filter(c=>c!=="أخرى").map(c=><option key={c} value={c}>{c}{c==="الموارد البشرية (HR)"?" (يشوف كل حاجة)":""}</option>)}
+        </select></label>
+      </div>
+      <button className={btnPrimary}>حفظ الدور</button>
+     </form>
+     <p className="mt-2 text-xs font-normal text-[var(--dim)]">البورد بيدخل لوحة الإدارة بنفس إيميله وباسورد حسابه كمتطوع، ومسؤول عن لجنته بس. بورد HR وليدر الفرع ونوابه يشوفوا كل حاجة.</p>
     </div>}
     <div className="mt-4 flex flex-wrap gap-2">
      {(!decided||decided==="approved")&&<button className={btnPrimary} disabled={decided==="approved"} onClick={()=>chooseStatus("approved","اتعتمد.")}>اعتماد{decided==="approved"?" ✓":""}</button>}
@@ -1707,7 +1721,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
    <div className="flex gap-2 overflow-x-auto pb-1"><button className={!committee?btnPrimary:btnGhost} onClick={()=>setCommittee("")}>كل اللجان</button>{COMMITTEES.filter(c=>c!=="أخرى").map(c=><button key={c} className={`${committee===c?btnPrimary:btnGhost} shrink-0 whitespace-nowrap`} onClick={()=>setCommittee(c)}>{c} ({committeeCounts[c]||0})</button>)}</div>
    {volunteers.map((v:Row)=><button key={v.id} type="button" onClick={async()=>{setSelectedVolunteerId(v.id);setSelectedPhotos(null);try{setSelectedPhotos(await fetchAdminVolunteerPhotos(token,v.id));}catch{setSelectedPhotos({});}}} className="w-full rounded-2xl border border-[var(--border)] p-4 text-right transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
     <strong className="block">{v.name}</strong>
-    <span className="mt-1 block text-sm text-[var(--dim)]">{v.committee} · <span dir="ltr">{v.phone}</span>{v.admin_role?" · 🛡️ مسؤول":""}{v.interview_status==="required"?" · ⏳ مستني الانترفيو":v.interview_status==="skip_pending"?" · ⏳ طلب تخطي انترفيو":""}</span>
+    <span className="mt-1 block text-sm text-[var(--dim)]">{v.committee} · <span dir="ltr">{v.phone}</span>{v.admin_role?" · 🛡️ بورد":""}{v.interview_status==="required"?" · ⏳ مستني الانترفيو":v.interview_status==="skip_pending"?" · ⏳ طلب تخطي انترفيو":""}</span>
    </button>)}
   </>;})()}
   {tab==="events"&&selectedEventId!==null&&(()=>{const e=content.events.find((x:Row)=>x.id===selectedEventId);return e?<EventDetails event={e} applicants={apps[e.id]||[]} onBack={()=>setSelectedEventId(null)}
@@ -1717,7 +1731,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
       <button disabled={!started} className={a.attendance==="absent"?btnPrimary:btnGhost} onClick={()=>{if(confirm("تسجيل غياب؟ أول غياب بيحظر فعاليتين، وتكراره بيوقف الحساب."))void act(async()=>{await setApplicationAttendance(token,a.id,"absent");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتسجل إنه ما جاش واتطبقت القاعدة.");}}>✕ ما جاش</button>
       {a.attendance&&<button disabled={!started} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationAttendance(token,a.id,null);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتمسح تسجيل الحضور.")}>مسح</button>}
     </>}
-    applicantActions={(a:Row)=><><AdminRating value={a.rating} onRate={rating=>void act(async()=>{await setVolunteerRating(token,a.volunteer_id,rating);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحفظ التقييم.")}/>{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحدثت الحالة.")}>{st==="approved"?"اعتماد":st==="rejected"?"رفض":"مراجعة"}</button>)}</>}
+    applicantActions={(a:Row)=><>{admin?.scopeAll&&<span className="flex flex-wrap gap-1"><select aria-label="دوره في الإيفنت" defaultValue={a.event_role||""} className={inputCls} onChange={ev=>{const role=ev.currentTarget.value||null;const committee=role&&role!=="event_leader"?(prompt("يمسك لجنة إيه في الإيفنت؟ اكتب اسم اللجنة",a.event_committee||a.committee||"")||""):undefined;if(role&&role!=="event_leader"&&!committee){ev.currentTarget.value=a.event_role||"";return;}void act(async()=>{await setApplicationEventRole(token,a.id,role,committee);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحفظ دوره في الإيفنت.");}}><option value="">متطوع عادي في الإيفنت</option><option value="event_leader">ليدر الإيفنت</option><option value="committee_leader">ليدر لجنة في الإيفنت</option><option value="committee_deputy">نائب لجنة في الإيفنت</option></select></span>}<AdminRating value={a.rating} onRate={rating=>void act(async()=>{await setVolunteerRating(token,a.volunteer_id,rating);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحفظ التقييم.")}/>{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحدثت الحالة.")}>{st==="approved"?"اعتماد":st==="rejected"?"رفض":"مراجعة"}</button>)}</>}
    />:null;})()}
   {tab==="events"&&selectedEventId===null&&<>
    {admin?.scopeAll&&<><div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] p-4 text-sm"><span><strong>إيميلات الموافقة والشهادات</strong><span className="block text-[var(--dim)]">بتتجهز تلقائيًا. الإرسال الفعلي محتاج مفتاح Brevo المجاني محفوظ سرًا في Cloudflare باسم BREVO_API_KEY.</span></span>
