@@ -1190,12 +1190,6 @@ function PublicEventCard({ event,onOpen }: { event: PublicEvent;onOpen?:()=>void
         )}
       </div>
       <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-        <span className="flex items-center gap-1.5 text-sm font-bold text-[var(--brand-700)]">
-          <Icon d={ICONS.users} />
-          {event.capacity != null
-            ? `${arNum(event.approvedCount)} / ${arNum(event.capacity)} مقبولين`
-            : `${arNum(event.approvedCount)} مقبولين`}
-        </span>
         <button type="button" onClick={e=>{e.stopPropagation();onOpen?.();}} className={`${btnGhost} !min-h-10 !px-4 !py-1.5 text-sm`}>التفاصيل</button>
         <a
           href="#portal"
