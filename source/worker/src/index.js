@@ -444,6 +444,7 @@ async function adminSetNote(request, env) {
 }
 
 
+const HR_COMMITTEE='الموارد البشرية (HR)';
 function adminProfile(row){const scope=adminScope(row);return {id:row.id,name:row.name,email:row.email,role:row.role||'board',roleLabel:scope.all?(scope.committee?'بورد HR':'ليدر الفرع / نائب'):((row.board_rank==='deputy'?'نائب ':'ليدر ')+(scope.committee||'')),committee:canonicalCommittee(row.committee)||null,scopeAll:scope.all,boardRank:row.board_rank||null,mfaEnabled:!!row.mfa_enabled};}
 async function requireAdmin(request,env){
  const session=await requireSession(request,env,'admin');
@@ -459,7 +460,6 @@ async function requireBoard(request,env){
 // صلاحيات القادة: بورد HR وليدر الفرع ونوابه يشوفوا كل حاجة.
 // بورد أي لجنة تانية مسؤول عن لجنته بس. البورد من غير لجنة = ليدر فرع/نائب.
 // مسؤول المشروع (قائد الإيفنت) مسؤول عن لجنته بس زي بورد اللجنة.
-const HR_COMMITTEE='الموارد البشرية (HR)';
 function adminScope(row){
  const role=row.role||'board'; const committee=canonicalCommittee(row.committee)||null;
  if(role==='board'&&(!committee||committee===HR_COMMITTEE)) return {all:true,committee};
