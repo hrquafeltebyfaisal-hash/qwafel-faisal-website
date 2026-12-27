@@ -1082,6 +1082,43 @@ function downloadCertificate(event:Row,profile:Row){
  w.document.open();w.document.write(html);w.document.close();
 }
 const emailStatusLabel=(m:Row|null)=>!m?"لسه ما اتجهزش":m.status==="sent"?"اتبعت":m.status==="not_configured"?"مستني تفعيل خدمة الإيميل":m.status==="failed"?"فشل الإرسال وهيتحاول تاني":"في قائمة الإرسال";
+
+const BRANCH_RULES=[
+ "الالتزام باللبس والتيشيرت، ولو فيه فيست يلتزم بيه",
+ "الهتافات أساسية والمشاركة فيها إجبارية، ولو عنده مشكلة يبلغ عنها",
+ "الالتزام بالمواعيد وعدم تفويت أي ميعاد",
+ "اللي يسجل في قافلة وما يطلعهاش بدون عذر يتحظر قافلتين",
+ "التدخين ممنوع بأي شكل",
+ "المحافظة على الماتيريال والأجهزة",
+ "التعاون مع كل اللجان والرفق بالمستفيدين وعدم تصويرهم بوشهم",
+ "التسلسل الإداري: ليدر اللجنة ثم إتش آر ثم نائب الفرع، ونفس التدرج في القافلة",
+ "الشهادة معتمدة عربي وإنجليزي بعد 6 شهور متواصل بحد أدنى مشاركتين شهريًا",
+ "الصيدلية والمعمل والعيادات: الالتزام بمواعيد اللجنة",
+ "الالتزام الكامل بالآداب العامة والأخلاق والسلوكيات الإيجابية في فعاليات الكامب",
+ "الحفاظ على روح الاحترام والتعاون بين المتطوعين والمتطوعات",
+ "الحفاظ على روح الفريق والمبادرة والمشاركة الإيجابية في كل الأنشطة",
+ "يمنع التعامل الفردي مع المواقف التنظيمية خارج إطار المسؤولين",
+ "الاختلاط ممنوع",
+ "اللبس يكون مناسب",
+];
+function eventConditions(kind:string):string[]{
+ if(kind==="camp")return ["حضور ورشة الكامب إجباري","حضور الميتنج اللي قبل الكامب بليلة أو ليلتين","حضور انترفيو اللجان قبل الكامب"];
+ if(kind==="convoy")return ["الحضور في ميعاد التجمع بالظبط","الالتزام بتعليمات ليدر لجنتك طول اليوم","اللي يسجل وما يطلعش بدون عذر يتحظر قافلتين"];
+ return [];
+}
+function RulesChecklist({title,rules,checked,onToggle}:{title:string;rules:string[];checked:boolean[];onToggle:(i:number,v:boolean)=>void}){
+ return <div className="rounded-2xl border border-[var(--border)] p-4">
+  <h4 className="font-[family-name:var(--font-display)] text-lg font-bold">{title}</h4>
+  <p className="mt-1 text-sm text-[var(--dim)]">اقرا كل قانون ودوس المربع اللي جنبه تأكيد إنك قريته، ولازم تأكد عليهم كلهم عشان تكمل.</p>
+  <div className="mt-3 grid gap-2">
+   {rules.map((r,i)=><label key={i} className="flex cursor-pointer items-start gap-3 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-semibold leading-relaxed">
+    <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-[var(--accent)]" checked={!!checked[i]} onChange={e=>onToggle(i,e.currentTarget.checked)} />
+    <span>{i+1}. {r}</span>
+   </label>)}
+  </div>
+ </div>;
+}
+
 function EventDetails({event,onBack,actions,applicants,applicantActions,attendanceActions}:{event:Row;onBack:()=>void;actions?:ReactNode;applicants?:Row[];applicantActions?:(a:Row)=>ReactNode;attendanceActions?:(a:Row,started:boolean)=>ReactNode}){
  const rows=([
   ["النوع",KIND_LABELS[event.kind]??event.kind],
@@ -1260,7 +1297,8 @@ function PortalAccess() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [profile, setProfile] = useState<VolunteerProfile | null>(null);
-  const [regStep, setRegStep] = useState(() => Math.min(3, Math.max(1, draft?.step || 1)));
+  const [regStep, setRegStep] = useState(() => Math.min(3, Math.max(0, draft?.step ?? 0)));
+  const [rulesChecked, setRulesChecked] = useState<boolean[]>(() => BRANCH_RULES.map(() => false));
   const [idPhoto,setIdPhoto]=useState(""); const [personalPhoto,setPersonalPhoto]=useState(""); const [photoBusy,setPhotoBusy]=useState("");
   const [committee, setCommittee] = useState(
     () => draft?.committee || localStorage.getItem("qwafel-selected-committee") || (COMMITTEES[0] ?? "تنظيم"),
@@ -1404,11 +1442,12 @@ function PortalAccess() {
               <button type="button" className="font-bold underline" onClick={() => { localStorage.removeItem(REG_DRAFT_KEY); setDraft(null); setDraftRestored(false); setRegStep(1); setFormKey((k) => k + 1); }}>امسحها وابدأ من جديد</button>
             </p>
           )}
-          <div className="mt-4 grid grid-cols-3 gap-2 text-center text-sm font-bold">
-            {["البيانات الشخصية","اللجنة والتفاصيل","الطوارئ والتأكيد"].map((t,i)=>(
-              <div key={t} className={`rounded-xl px-2 py-2 ${regStep===i+1?"bg-[var(--accent)] text-white":"bg-[var(--surface-alt)] text-[var(--dim)]"}`}>{i+1}. {t}</div>
+          <div className="mt-4 grid grid-cols-4 gap-2 text-center text-sm font-bold">
+            {["لايحة الفرع","البيانات الشخصية","اللجنة والتفاصيل","الطوارئ والتأكيد"].map((t,i)=>(
+              <div key={t} className={`rounded-xl px-2 py-2 ${regStep===i?"bg-[var(--accent)] text-white":"bg-[var(--surface-alt)] text-[var(--dim)]"}`}>{i+1}. {t}</div>
             ))}
           </div>
+          {regStep===0&&<div className="mt-5"><RulesChecklist title="لايحة الفرع" rules={BRANCH_RULES} checked={rulesChecked} onToggle={(i,v)=>setRulesChecked(prev=>prev.map((c,j)=>j===i?v:c))} /></div>}
 
           <div className={regStep===1?"mt-5 grid gap-4 sm:grid-cols-2":"hidden"}>
             {field("الاسم بالكامل *", "name", { required: regStep===1, minLength: 3, placeholder: "مثال: أحمد محمد علي" })}
@@ -1485,9 +1524,9 @@ function PortalAccess() {
           </div>
 
           <div className="mt-5 flex gap-3">
-            {regStep>1 && <button type="button" className={btnGhost} onClick={(e)=>{const n=regStep-1; setRegStep(n); if(e.currentTarget.form) saveDraft(e.currentTarget.form,n);}}>رجوع</button>}
+            {regStep>0 && <button type="button" className={btnGhost} onClick={(e)=>{const n=regStep-1; setRegStep(n); if(e.currentTarget.form) saveDraft(e.currentTarget.form,n);}}>رجوع</button>}
             {regStep<3
-              ? <button type="button" className={`${btnPrimary} flex-1`} onClick={(e)=>{const f=e.currentTarget.form; if(f?.reportValidity()){const n=regStep+1; setRegStep(n); if(f) saveDraft(f,n);}}}>التالي</button>
+              ? <button type="button" disabled={regStep===0&&!rulesChecked.every(Boolean)} className={`${btnPrimary} flex-1 disabled:opacity-50`} onClick={(e)=>{const f=e.currentTarget.form; if(regStep===0||f?.reportValidity()){const n=regStep+1; setRegStep(n); if(f) saveDraft(f,n);}}}>{regStep===0?"قريت اللايحة، كمّل التسجيل":"التالي"}</button>
               : <button type="submit" disabled={busy||!!photoBusy} className={`${btnPrimary} flex-1`}>{busy ? "بنبعت…" : photoBusy ? "بنضغط الصورة…" : "سجّل"}</button>}
           </div>
         </form>
@@ -1512,7 +1551,7 @@ function BottomNav({items,tab,onChange}:{items:[string,string,string,(number|str
 function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;notice:string;onLogout:()=>void}){
  const token=currentToken("volunteer");
  const [home,setHome]=useState<VolunteerHome|null>(null);
- const [tab,setTab]=useState("home"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||""); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
+ const [tab,setTab]=useState("home"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||""); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [applyGate,setApplyGate]=useState<{event:Row;checked:boolean[]}|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
  const load=()=>fetchHome(token).then(setHome).catch(e=>setError(e.message));
  useEffect(()=>{void load();},[]);
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}};
@@ -1529,6 +1568,19 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
   <PushButton token={token}/>
   {msg&&<p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
   {error&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
+  {applyGate&&(()=>{const conds=eventConditions(applyGate.event.kind);const all=[...BRANCH_RULES,...conds];return <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="لايحة الفرع وشروط الإيفنت">
+   <div className="mx-auto my-4 max-w-2xl rounded-[18px] bg-[var(--surface)] p-5">
+    <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">قبل ما تقدم على {applyGate.event.title}</h3>
+    <div className="mt-4 grid gap-4">
+     <RulesChecklist title="لايحة الفرع" rules={BRANCH_RULES} checked={applyGate.checked.slice(0,BRANCH_RULES.length)} onToggle={(i,v)=>setApplyGate(g=>g?{...g,checked:g.checked.map((c,j)=>j===i?v:c)}:g)} />
+     {conds.length>0&&<RulesChecklist title="شروط الإيفنت ده" rules={conds} checked={applyGate.checked.slice(BRANCH_RULES.length)} onToggle={(i,v)=>setApplyGate(g=>g?{...g,checked:g.checked.map((c,j)=>j===BRANCH_RULES.length+i?v:c)}:g)} />}
+    </div>
+    <div className="mt-5 flex gap-3">
+     <button className={btnGhost} onClick={()=>setApplyGate(null)}>رجوع</button>
+     <button className={`${btnPrimary} flex-1 disabled:opacity-50`} disabled={!applyGate.checked.every(Boolean)} onClick={()=>{const ev=applyGate.event;setApplyGate(null);void act(()=>applyEvent(token,ev.id),"تم التقديم، وطلبك قيد المراجعة.");}}>أوافق وأقدّم</button>
+    </div>
+   </div>
+  </div>;})()}
   <BottomNav tab={tab} onChange={k=>{setTab(k);setSelectedEventId(null);}} items={[["home","الرئيسية",ICONS.home],["events","الفعاليات",ICONS.calendar],["announcements","الإعلانات",ICONS.bell,home?.unreadCount||0],["polls","الاستطلاعات",ICONS.chart],["feedback","اقتراح",ICONS.message],["profile","ملفي",ICONS.user]]}/>
   {!home?<Loading/>:<>
   {tab==="home"&&<div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -1545,7 +1597,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{a.body}</p>
      {!a.isRead&&<button className={`${btnGhost} mt-2`} onClick={()=>void act(()=>readAnnouncement(token,a.id),"اتعلم كمقروء.")}>علّم كمقروء</button>}
     </article>))}
-   {(tab==="home"||tab==="events")&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span><button className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.")}>إلغاء التقديم</button>{e.myAttendance==="present"&&<button className={btnPrimary} onClick={()=>downloadCertificate(e,home?.profile||profile)}>شهادة الحضور</button>}</>:<button className={btnPrimary} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={()=>void act(()=>applyEvent(token,e.id),e.kind==="interview"?"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.":"تم التقديم، وطلبك قيد المراجعة.")}>{e.kind==="interview"?"سجّل في الانترفيو":"قدّم"}</button>}/>:null;})()}
+   {(tab==="home"||tab==="events")&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span><button className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.")}>إلغاء التقديم</button>{e.myAttendance==="present"&&<button className={btnPrimary} onClick={()=>downloadCertificate(e,home?.profile||profile)}>شهادة الحضور</button>}</>:<button className={btnPrimary} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={()=>e.kind==="interview"?void act(()=>applyEvent(token,e.id),"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل."):setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)})}>{e.kind==="interview"?"سجّل في الانترفيو":"قدّم"}</button>}/>:null;})()}
    {(tab==="home"||tab==="events")&&selectedEventId===null&&home.events.map(e=>(
     <article key={e.id} role="button" tabIndex={0} onClick={()=>{setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}} onKeyDown={ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();setSelectedEventId(e.id);}}} className="cursor-pointer rounded-2xl border border-[var(--border)] p-4 transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
      <div className="flex flex-wrap justify-between gap-2"><strong>{e.title}</strong><span className="text-sm font-bold">{KIND_LABELS[e.kind]??e.kind}</span></div>
@@ -1554,7 +1606,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <p className="mt-1 text-sm font-semibold">{e.approvedCount} مقبول{e.capacity?` من ${e.capacity}`:""} · {e.pendingCount} قيد المراجعة</p>
      {e.myStatus?<div className="mt-2 flex items-center gap-2"><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span>
        <button className={btnGhost} onClick={ev=>{ev.stopPropagation();void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.");}}>إلغاء التقديم</button></div>
-      :<button className={`${btnPrimary} mt-2`} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={ev=>{ev.stopPropagation();void act(()=>applyEvent(token,e.id),e.kind==="interview"?"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.":"تم التقديم، وطلبك قيد المراجعة.");}}>{e.kind==="interview"?"سجّل في الانترفيو":"قدّم"}</button>}
+      :<button className={`${btnPrimary} mt-2`} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={ev=>{ev.stopPropagation();if(e.kind==="interview")void act(()=>applyEvent(token,e.id),"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.");else setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)});}}>{e.kind==="interview"?"سجّل في الانترفيو":"قدّم"}</button>}
     </article>))}
    {tab==="polls"&&home.polls.map(p=>{const total=p.options.reduce((a,o)=>a+o.votes,0);return(
     <article key={p.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{p.question}</strong>
@@ -1618,7 +1670,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const [tab,setTab]=useState("volunteers"); const [error,setError]=useState(""); const [msg,setMsg]=useState(""); const [busy,setBusy]=useState(false);
  const [volunteers,setVolunteers]=useState<AdminVolunteer[]>([]); const [status,setStatus]=useState(""); const [q,setQ]=useState(""); const [committee,setCommittee]=useState(""); const [committeeCounts,setCommitteeCounts]=useState<Record<string,number>>({}); const [admin,setAdmin]=useState<Row|null>(()=>{try{return JSON.parse(localStorage.getItem("qwafel-admin-profile")||"null")}catch{return null}}); const [cadre,setCadre]=useState<Row[]>([]); const [editCadre,setEditCadre]=useState<Row|null>(null);
  const [content,setContent]=useState<{events:Row[];announcements:Row[];polls:Row[]}>({events:[],announcements:[],polls:[]}); const [feedback,setFeedback]=useState<Row[]>([]);
- const [apps,setApps]=useState<Record<number,Row[]>>({}); const [editEvent,setEditEvent]=useState<Row|null>(null); const [selectedVolunteerId,setSelectedVolunteerId]=useState<number|null>(null); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
+ const [apps,setApps]=useState<Record<number,Row[]>>({}); const [editEvent,setEditEvent]=useState<Row|null>(null); const [selectedVolunteerId,setSelectedVolunteerId]=useState<number|null>(null); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [applyGate,setApplyGate]=useState<{event:Row;checked:boolean[]}|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
  const [statusChoice,setStatusChoice]=useState<Record<number,string>>(()=>{try{return JSON.parse(localStorage.getItem("qwafel-admin-status-choice")||"{}")}catch{return {}}});
  async function load(t=token){setBusy(true);try{
    const me=await fetchAdminMe(t); setAdmin(me.admin); localStorage.setItem('qwafel-admin-profile',JSON.stringify(me.admin));
