@@ -734,48 +734,6 @@ function PublicSite() {
         </div>
       </section>
 
-      {/* الأنشطة: اللجان بالصور */}
-      <section id="committees" className="scroll-mt-20 bg-[var(--surface)] py-9 lg:py-11">
-        <div className="mx-auto w-full max-w-6xl px-4">
-          <SectionHeading
-            title="الأنشطة واللجان"
-            sub="كل متطوع بينضم للجنة، وكل لجنة لها قائد يتابع فريقها. دوس على لجنتك وسجّل بيها على طول."
-          />
-          <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {committees.map((c) => (
-              <a
-                key={c}
-                href="#portal"
-                onClick={() => {
-                  localStorage.setItem("qwafel-selected-committee", c);
-                  window.dispatchEvent(new CustomEvent("qwafel-committee", { detail: c }));
-                }}
-                className="committee-card group flex flex-col overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] shadow-[0_1px_2px_rgba(1,42,85,0.06)] transition hover:-translate-y-0.5 hover:border-[var(--brand-500)]/50 hover:shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]"
-              >
-                <img
-                  src={COMMITTEE_IMAGES[c]}
-                  alt={`لجنة ${committeeLabel(c)} في القافلة الطبية`}
-                  loading="lazy"
-                  className="committee-card__img aspect-[16/9] w-full object-cover"
-                />
-                <span className="committee-card__body flex flex-1 flex-col p-4">
-                  <span className="committee-card__title font-[family-name:var(--font-display)] text-lg font-bold">
-                    لجنة {committeeLabel(c)}
-                  </span>
-                  <span className="committee-card__desc mt-0.5 text-sm leading-relaxed text-[var(--dim)]">
-                    {COMMITTEE_DESCRIPTIONS[c]}
-                  </span>
-                  <span className="mt-auto inline-flex items-center gap-1.5 pt-3 text-sm font-bold text-[var(--brand-700)]">
-                    انضم للجنة
-                    <Icon d={ICONS.arrow} />
-                  </span>
-                </span>
-              </a>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* الفعاليات: القوافل الجاية */}
       <section id="events" className="scroll-mt-20 bg-[var(--surface)] py-9 lg:py-11">
         <div className="mx-auto w-full max-w-6xl px-4">
@@ -1018,7 +976,6 @@ function PublicSite() {
             <Brand light />
             <nav aria-label="روابط الفوتر" className="flex flex-wrap gap-x-5 gap-y-1">
               <a href="#about" className="text-white/80 hover:text-white">عن القوافل الطبية</a>
-              <a href="#committees" className="text-white/80 hover:text-white">الأنشطة</a>
               <a href="#events" className="text-white/80 hover:text-white">الفعاليات</a>
               
               <a href="#branch" className="text-white/80 hover:text-white">الفرع</a>

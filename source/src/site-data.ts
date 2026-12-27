@@ -94,7 +94,6 @@ export const COMMITTEE_ICONS: Record<string, string> = {
 
 export const NAV_LINKS = [
   { href: "#about", label: "عن القوافل" },
-  { href: "#committees", label: "اللجان" },
   { href: "#events", label: "الفعاليات" },
   { href: "#portal", label: "بوابة المتطوعين" },
   { href: "#branch", label: "الفرع والتواصل" },
