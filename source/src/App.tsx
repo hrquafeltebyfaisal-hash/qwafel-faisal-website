@@ -850,7 +850,7 @@ function PublicSite() {
                   dir: "ltr" as const,
                 },
                 {
-                  label: "إيميل الموارد البشرية (HR) — متابعة المتطوعين",
+                  label: "إيميل الموارد البشرية (HR)",
                   value: "hr.quafeltebyfaisal@gmail.com",
                   href: "mailto:hr.quafeltebyfaisal@gmail.com",
                   dir: "ltr" as const,
@@ -862,7 +862,7 @@ function PublicSite() {
                   {...(row.href.startsWith("https://")
                     ? { target: "_blank", rel: "noreferrer" }
                     : {})}
-                  className="flex items-center justify-between gap-3 rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] px-4 py-3.5 transition hover:border-[var(--brand-500)]/50"
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] px-4 py-3.5 transition hover:border-[var(--brand-500)]/50"
                 >
                   <span className="flex items-center gap-2.5 font-semibold">
                     <span className="text-[var(--brand-700)]">
@@ -870,7 +870,7 @@ function PublicSite() {
                     </span>
                     {row.label}
                   </span>
-                  <span dir={row.dir} className="font-bold text-[var(--brand-700)]">
+                  <span dir={row.dir} className="break-all text-sm font-bold text-[var(--brand-700)] sm:text-base">
                     {row.value}
                   </span>
                 </a>
