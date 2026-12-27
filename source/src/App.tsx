@@ -1261,6 +1261,31 @@ function loadRegDraft(): RegDraft | null {
   } catch { return null; }
 }
 
+function CommitteesGuide() {
+  const [open, setOpen] = useState(false);
+  const list = COMMITTEES.filter((c) => c !== "أخرى");
+  return (
+    <div className="mt-4">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="w-full rounded-full border border-[var(--border)] px-4 py-2.5 text-sm font-bold text-[var(--accent)]">
+        {open ? "اقفل دليل اللجان" : "عايز تعرف اللجان وأدوارها؟ دوس هنا"}
+      </button>
+      {open && (
+        <div className="mt-4 grid gap-4">
+          {list.map((c) => (
+            <article key={c} className="overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)]">
+              <img src={COMMITTEE_IMAGES[c]} alt={`لجنة ${committeeLabel(c)} في القافلة الطبية`} loading="lazy" className="aspect-[16/9] w-full object-cover" />
+              <div className="p-4">
+                <h4 className="font-[family-name:var(--font-display)] text-lg font-bold">لجنة {committeeLabel(c)}</h4>
+                <p className="mt-0.5 text-sm leading-relaxed text-[var(--dim)]">{COMMITTEE_DESCRIPTIONS[c]}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PortalAccess() {
   const [draft, setDraft] = useState<RegDraft | null>(() => loadRegDraft());
   const [formKey, setFormKey] = useState(0);
@@ -1406,6 +1431,7 @@ function PortalAccess() {
           <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">تسجيل متطوع جديد</h3>
           <p className="mt-1 text-sm text-[var(--dim)]">بياناتك بتروح للإدارة للمراجعة قبل الاعتماد، ومسودتك بتتحفظ تلقائيًا على جهازك لو قفلت الصفحة.</p>
           <img src={committeesOverview} alt="الأنشطة واللجان في قوافل طبية رسالة فيصل" loading="lazy" className="mt-4 w-full rounded-[18px] border border-[var(--border)]/70 object-cover" />
+          <CommitteesGuide />
           <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">المتطوع الجديد لازم يسجل في انترفيو آخر سبت من كل شهر ويحضره قبل ما يقدر يقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابه بيتعتمد.</p>
           <p className="mt-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold">الخانات اللي عليها * إجبارية والباقي اختياري. <a href="#privacy" className="text-[var(--accent)] underline">سياسة الخصوصية</a></p>
           <p className="mt-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-semibold">في آخر خطوة هتعمل باسورد للدخول: لازم يكون 6 حروف أو أرقام على الأقل، وهتكتبه مرتين للتأكيد.</p>
