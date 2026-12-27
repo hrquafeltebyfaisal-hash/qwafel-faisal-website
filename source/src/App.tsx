@@ -496,7 +496,7 @@ function PublicSite() {
       }}))});
   },[data]);
   const upcoming = data?.upcomingEvents ?? [];
-  const nextEvent = upcoming[0];
+  const nextEvent = upcoming.find((e: Row) => e.kind !== 'interview') || upcoming[0];
   const eventKinds = [...new Set(upcoming.map((e:Row) => e.kind))];
   const visibleEvents =
     eventFilter === "all"
@@ -665,7 +665,7 @@ function PublicSite() {
             {nextEvent && (
               <a
                 href="#events"
-                className="rounded-full bg-white px-3.5 py-1.5 text-[#013a75] transition hover:bg-white/90"
+                className="max-w-full rounded-2xl bg-white px-3.5 py-1.5 text-center leading-relaxed text-[#013a75] transition hover:bg-white/90"
               >
                 القافلة الجاية: {nextEvent.title} · {formatDateRangeAr(nextEvent.date,nextEvent.end_date)}
               </a>
