@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { sliderDeparture, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE } from "./site-data";
+import { sliderDeparture, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
 import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, askAi, processEmailOutbox, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 
@@ -1478,6 +1478,7 @@ function PortalAccess() {
         <form key={formKey} className="pt-6" onSubmit={submitRegister} onChange={(e) => saveDraft(e.currentTarget)}>
           <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">تسجيل متطوع جديد</h3>
           <p className="mt-1 text-sm text-[var(--dim)]">بياناتك بتروح للإدارة للمراجعة قبل الاعتماد، ومسودتك بتتحفظ تلقائيًا على جهازك لو قفلت الصفحة.</p>
+          <img src={committeesOverview} alt="الأنشطة واللجان في قوافل طبية رسالة فيصل" loading="lazy" className="mt-4 w-full rounded-[18px] border border-[var(--border)]/70 object-cover" />
           <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">المتطوع الجديد لازم يسجل في انترفيو آخر سبت من كل شهر ويحضره قبل ما يقدر يقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابه بيتعتمد.</p>
           <p className="mt-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold">الخانات اللي عليها * إجبارية والباقي اختياري. <a href="#privacy" className="text-[var(--accent)] underline">سياسة الخصوصية</a></p>
           <p className="mt-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-semibold">في آخر خطوة هتعمل باسورد للدخول: لازم يكون 6 حروف أو أرقام على الأقل، وهتكتبه مرتين للتأكيد.</p>

@@ -25,6 +25,7 @@ export const newsCampAila = "https://qwafel-faisal-website.hr-quafeltebyfaisal.w
 export const newsWadiCamp = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/news-wadi-camp.webp?v=20261226";
 export const branchLogo = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/logo.png?v=20261226";
 export const sameeLogo = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/samee-alqawafel.webp?v=20261226";
+export const committeesOverview = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committees-overview.webp?v=20261227";
 
 export const ICONS = {
   home: "M3 10.5 12 3l9 7.5M5 9.8V21h14V9.8",
