@@ -1417,7 +1417,6 @@ function PortalAccess() {
         <form key={formKey} className="pt-6" onSubmit={submitRegister} onChange={(e) => saveDraft(e.currentTarget)}>
           <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">تسجيل متطوع جديد</h3>
           <p className="mt-1 text-sm text-[var(--dim)]">بياناتك بتروح للإدارة للمراجعة قبل الاعتماد، ومسودتك بتتحفظ تلقائيًا على جهازك لو قفلت الصفحة.</p>
-          <img src={committeesOverview} alt="الأنشطة واللجان في قوافل طبية رسالة فيصل" loading="lazy" className="mt-4 w-full rounded-[18px] border border-[var(--border)]/70 object-cover" />
           <CommitteesGuide />
           <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">المتطوع الجديد لازم يسجل في انترفيو آخر سبت من كل شهر ويحضره قبل ما يقدر يقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابه بيتعتمد.</p>
           <p className="mt-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold">الخانات اللي عليها * إجبارية والباقي اختياري. <a href="#privacy" className="text-[var(--accent)] underline">سياسة الخصوصية</a></p>
