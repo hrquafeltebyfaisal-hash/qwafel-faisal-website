@@ -1085,14 +1085,11 @@ const emailStatusLabel=(m:Row|null)=>!m?"لسه ما اتجهزش":m.status==="s
 
 const BRANCH_RULES=[
  "الالتزام باللبس والتيشيرت، ولو فيه فيست يلتزم بيه",
- "الهتافات أساسية والمشاركة فيها إجبارية، ولو عنده مشكلة يبلغ عنها",
- "الالتزام بالمواعيد وعدم تفويت أي ميعاد",
  "اللي يسجل في قافلة وما يطلعهاش بدون عذر يتحظر قافلتين",
  "التدخين ممنوع بأي شكل",
  "المحافظة على الماتيريال والأجهزة",
  "التعاون مع كل اللجان والرفق بالمستفيدين وعدم تصويرهم بوشهم",
  "التسلسل الإداري: ليدر اللجنة ثم إتش آر ثم نائب الفرع، ونفس التدرج في القافلة",
- "الشهادة معتمدة عربي وإنجليزي بعد 6 شهور متواصل بحد أدنى مشاركتين شهريًا",
  "الصيدلية والمعمل والعيادات: الالتزام بمواعيد اللجنة",
  "الالتزام الكامل بالآداب العامة والأخلاق والسلوكيات الإيجابية في فعاليات الكامب",
  "الحفاظ على روح الاحترام والتعاون بين المتطوعين والمتطوعات",
@@ -1297,7 +1294,7 @@ function PortalAccess() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [profile, setProfile] = useState<VolunteerProfile | null>(null);
-  const [regStep, setRegStep] = useState(() => Math.min(3, Math.max(0, draft?.step ?? 0)));
+  const [regStep, setRegStep] = useState(() => Math.min(3, Math.max(1, draft?.step || 1)));
   const [rulesChecked, setRulesChecked] = useState<boolean[]>(() => BRANCH_RULES.map(() => false));
   const [idPhoto,setIdPhoto]=useState(""); const [personalPhoto,setPersonalPhoto]=useState(""); const [photoBusy,setPhotoBusy]=useState("");
   const [committee, setCommittee] = useState(
@@ -1443,11 +1440,11 @@ function PortalAccess() {
             </p>
           )}
           <div className="mt-4 grid grid-cols-4 gap-2 text-center text-sm font-bold">
-            {["لايحة الفرع","البيانات الشخصية","اللجنة والتفاصيل","الطوارئ والتأكيد"].map((t,i)=>(
-              <div key={t} className={`rounded-xl px-2 py-2 ${regStep===i?"bg-[var(--accent)] text-white":"bg-[var(--surface-alt)] text-[var(--dim)]"}`}>{i+1}. {t}</div>
+            {["البيانات الشخصية","اللجنة والتفاصيل","الطوارئ والتأكيد","لايحة الفرع"].map((t,i)=>(
+              <div key={t} className={`rounded-xl px-2 py-2 ${regStep===i+1?"bg-[var(--accent)] text-white":"bg-[var(--surface-alt)] text-[var(--dim)]"}`}>{i+1}. {t}</div>
             ))}
           </div>
-          {regStep===0&&<div className="mt-5"><RulesChecklist title="لايحة الفرع" rules={BRANCH_RULES} checked={rulesChecked} onToggle={(i,v)=>setRulesChecked(prev=>prev.map((c,j)=>j===i?v:c))} /></div>}
+          {regStep===4&&<div className="mt-5"><RulesChecklist title="لايحة الفرع" rules={BRANCH_RULES} checked={rulesChecked} onToggle={(i,v)=>setRulesChecked(prev=>prev.map((c,j)=>j===i?v:c))} /></div>}
 
           <div className={regStep===1?"mt-5 grid gap-4 sm:grid-cols-2":"hidden"}>
             {field("الاسم بالكامل *", "name", { required: regStep===1, minLength: 3, placeholder: "مثال: أحمد محمد علي" })}
@@ -1524,10 +1521,10 @@ function PortalAccess() {
           </div>
 
           <div className="mt-5 flex gap-3">
-            {regStep>0 && <button type="button" className={btnGhost} onClick={(e)=>{const n=regStep-1; setRegStep(n); if(e.currentTarget.form) saveDraft(e.currentTarget.form,n);}}>رجوع</button>}
-            {regStep<3
-              ? <button type="button" disabled={regStep===0&&!rulesChecked.every(Boolean)} className={`${btnPrimary} flex-1 disabled:opacity-50`} onClick={(e)=>{const f=e.currentTarget.form; if(regStep===0||f?.reportValidity()){const n=regStep+1; setRegStep(n); if(f) saveDraft(f,n);}}}>{regStep===0?"قريت اللايحة، كمّل التسجيل":"التالي"}</button>
-              : <button type="submit" disabled={busy||!!photoBusy} className={`${btnPrimary} flex-1`}>{busy ? "بنبعت…" : photoBusy ? "بنضغط الصورة…" : "سجّل"}</button>}
+            {regStep>1 && <button type="button" className={btnGhost} onClick={(e)=>{const n=regStep-1; setRegStep(n); if(e.currentTarget.form) saveDraft(e.currentTarget.form,n);}}>رجوع</button>}
+            {regStep<4
+              ? <button type="button" className={`${btnPrimary} flex-1`} onClick={(e)=>{const f=e.currentTarget.form; if(f?.reportValidity()){const n=regStep+1; setRegStep(n); if(f) saveDraft(f,n);}}}>التالي</button>
+              : <button type="submit" disabled={busy||!!photoBusy||!rulesChecked.every(Boolean)} className={`${btnPrimary} flex-1 disabled:opacity-50`}>{busy ? "بنبعت…" : photoBusy ? "بنضغط الصورة…" : "قريت اللايحة، سجّل"}</button>}
           </div>
         </form>
       )}
