@@ -205,9 +205,8 @@ function AiAssistant(){
    </form>
    <p className="px-3 pb-3 text-[11px] text-[var(--dim)]">إجابات سميع ممكن تغلط. ما تبعتلوش باسورد أو بيانات شخصية أو حساسة، وهو مش للأسئلة الطبية أو الطوارئ — في الطوارئ كلّم الإسعاف 123 فورًا.</p>
   </section>}
-  <button type="button" onClick={()=>setOpen(v=>!v)} aria-label={open?"قفل سميع القوافل":"اسأل سميع القوافل"} className="fixed bottom-24 left-3 z-[70] flex items-center gap-2 rounded-full bg-[var(--accent)] py-2 pl-4 pr-2 font-bold text-[var(--on-accent)] shadow-2xl sm:left-5">
-   <img src={sameeLogo} alt="" width="40" height="40" decoding="async" className="h-10 w-10 rounded-full object-cover ring-2 ring-white/70"/>
-   {open?"قفل سميع":"اسأل سميع القوافل"}
+  <button type="button" onClick={()=>setOpen(v=>!v)} aria-label={open?"قفل سميع القوافل":"اسأل سميع القوافل"} title="اسأل سميع القوافل" className="fixed bottom-24 left-3 z-[70] flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)] p-1 shadow-2xl ring-2 ring-white/80 transition hover:scale-105 sm:left-5">
+   <img src={sameeLogo} alt="" width="48" height="48" decoding="async" className="h-12 w-12 rounded-full object-cover"/>
   </button>
  </>;
 }
@@ -328,7 +327,7 @@ function LogoMark({ light = false }: { light?: boolean }) {
 
 function Brand({ light = false }: { light?: boolean }) {
   return (
-    <span className="flex items-center gap-2.5">
+    <span className="flex min-w-0 items-center gap-2.5">
       <LogoMark light={light} />
       <span className="leading-tight">
         <span
@@ -712,7 +711,7 @@ function PublicSite() {
             >
               دخول
             </a>
-            <span aria-hidden={heroCtaVisible} className={`flex items-center gap-2 transition-all duration-300 ${heroCtaVisible?"pointer-events-none -translate-y-1 opacity-0":"translate-y-0 opacity-100"}`}>
+            <span aria-hidden={heroCtaVisible} className={`flex items-center gap-2 overflow-hidden transition-all duration-300 ${heroCtaVisible?"pointer-events-none max-w-0 -translate-y-1 opacity-0 sm:max-w-[220px]":"max-w-[220px] translate-y-0 opacity-100"}`}>
               <a
                 href="#athar" tabIndex={heroCtaVisible?-1:undefined}
                 onClick={(e)=>{e.preventDefault();openAthar();}}
