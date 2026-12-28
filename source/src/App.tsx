@@ -483,6 +483,15 @@ function PublicSite() {
   const [menuOpen,setMenuOpen]=useState(false);
   const [portalOpen,setPortalOpen]=useState(()=>typeof window!=="undefined"&&window.location.hash==="#portal");
   const [atharOpen,setAtharOpen]=useState(false);
+  const [heroCtaVisible,setHeroCtaVisible]=useState(true);
+  const heroCtaRef=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const el=heroCtaRef.current;
+    if(!el||typeof IntersectionObserver==="undefined"){setHeroCtaVisible(false);return;}
+    const obs=new IntersectionObserver(([entry])=>setHeroCtaVisible(Boolean(entry?.isIntersecting)),{threshold:0.15});
+    obs.observe(el);
+    return ()=>obs.disconnect();
+  },[]);
   const openPortal=()=>{setPortalOpen(true);try{history.replaceState(null,"","#portal");}catch{}window.setTimeout(()=>document.getElementById("portal")?.scrollIntoView({behavior:"smooth",block:"start"}),60);};
   const openAthar=()=>{setAtharOpen(true);window.setTimeout(()=>document.getElementById("athar")?.scrollIntoView({behavior:"smooth",block:"start"}),60);};
   const [eventFilter, setEventFilter] = useState<string>("all");
@@ -604,20 +613,22 @@ function PublicSite() {
             >
               دخول
             </a>
-            <a
-              href="#athar"
-              onClick={(e)=>{e.preventDefault();openAthar();}}
-              className={`${btnAmber} !min-h-10 whitespace-nowrap !px-4 !py-1.5 text-sm`}
-            >
-              <Icon d={ICONS.heart} />
-              تبرع
-            </a>
-            <a
-              href="#portal" onClick={(e)=>{e.preventDefault();openPortal();}}
-              className={`${btnPrimary} !min-h-10 whitespace-nowrap !px-4 !py-1.5 text-sm`}
-            >
-              تطوع
-            </a>
+            <span aria-hidden={heroCtaVisible} className={`flex items-center gap-2 transition-all duration-300 ${heroCtaVisible?"pointer-events-none -translate-y-1 opacity-0":"translate-y-0 opacity-100"}`}>
+              <a
+                href="#athar" tabIndex={heroCtaVisible?-1:undefined}
+                onClick={(e)=>{e.preventDefault();openAthar();}}
+                className={`${btnAmber} !min-h-10 whitespace-nowrap !px-4 !py-1.5 text-sm`}
+              >
+                <Icon d={ICONS.heart} />
+                تبرع
+              </a>
+              <a
+                href="#portal" tabIndex={heroCtaVisible?-1:undefined} onClick={(e)=>{e.preventDefault();openPortal();}}
+                className={`${btnPrimary} !min-h-10 whitespace-nowrap !px-4 !py-1.5 text-sm`}
+              >
+                تطوع
+              </a>
+            </span>
           </div>
         </div>
         {menuOpen&&<nav aria-label="قائمة الموبايل" className="border-t border-[var(--border)]/60 px-4 py-2 xl:hidden">
@@ -642,7 +653,7 @@ function PublicSite() {
             وبنقدّم لهم كشف وتحاليل وعلاج مجانًا بعيادات ومعمل وصيدلية
             وتوعية — بمتطوعين من كل التخصصات.
           </p>
-          <div className="mt-7 flex flex-wrap gap-3">
+          <div ref={heroCtaRef} className="mt-7 flex flex-wrap gap-3">
             <a
               href="#portal" onClick={(e)=>{e.preventDefault();openPortal();}}
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-7 py-3 text-base font-bold text-[#013a75] transition hover:bg-white/90"
