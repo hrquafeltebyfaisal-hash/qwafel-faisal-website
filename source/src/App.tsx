@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { sliderDeparture, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, atharDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE } from "./site-data";
+import { sliderDeparture, sliderOrganization, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, atharDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
 import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, askAi, processEmailOutbox, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 
@@ -1243,7 +1243,7 @@ function EventDetails({event,onBack,actions,applicants,applicantActions,attendan
 
 
 function PublicEventCard({ event,onOpen }: { event: PublicEvent;onOpen?:()=>void }) {
-  const full = event.capacity != null && event.approvedCount >= event.capacity;
+  const full = event.capacity != null && event.approvedCount != null && event.approvedCount >= event.capacity;
   return (
     <article role="button" tabIndex={0} onClick={onOpen} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onOpen?.();}}} className="flex cursor-pointer flex-col rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 shadow-[0_1px_2px_rgba(1,42,85,0.06)] transition hover:-translate-y-0.5 hover:border-[var(--brand-500)]/50 hover:shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]">
       <div className="flex flex-wrap items-center gap-2">
@@ -1635,16 +1635,16 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
  useEffect(()=>{void load();},[]);
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{if(actingRef.current)return;actingRef.current=true;setActing(true);setError("");try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}finally{actingRef.current=false;setActing(false);}};
  return <section className="pb-28 pt-2" aria-label="بوابة المتطوع" aria-busy={acting}>
-  <div className="flex flex-wrap items-start justify-between gap-3">
+  {tab!=="profile"&&<div className="flex flex-wrap items-start justify-between gap-3">
    <div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">أهلًا {profile.name}</h2>
    <p className="mt-1 text-sm text-[var(--dim)]">{(home?.profile||profile).committee} · حالة الحساب: <strong>{(home?.profile||profile).statusLabel}</strong>{home?.unreadCount?` · ${home.unreadCount} إشعار جديد`:""}</p></div>
    <button className={btnGhost} onClick={onLogout}>تسجيل خروج</button>
-  </div>
+  </div>}
   {(()=>{const me=home?.profile||profile;const iv=(home?.events||[]).find(e=>e.kind==="interview"&&(e.end_date||e.date)>=todayCairo());if(me.interviewStatus==="skip_pending")return <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">طلبت تخطي الانترفيو كمتطوع قديم، والتخطي مستني اعتماد الأدمن. لحد ما يتعتمد مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت.</p>;if(me.interviewRequired)return <div className="mt-3 rounded-xl bg-amber-50 p-4 text-sm font-bold text-amber-900"><p>لازم تسجل في انترفيو المتطوعين الجدد وتحضره الأول. الانترفيو آخر سبت من كل شهر{me.nextInterviewDate?`، والجاي ${formatDateAr(me.nextInterviewDate)}`:""} في فرع فيصل. قبل حضور الانترفيو مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابك هيتعتمد.</p>{iv?(iv.myStatus?<p className="mt-2">إنت مسجل في الانترفيو الجاي ✓ متنساش تحضر.</p>:<button className={`${btnPrimary} mt-3`} onClick={()=>void act(()=>applyEvent(token,iv.id),"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.")}>سجّل في الانترفيو الجاي</button>):null}</div>;return null;})()}
   {profile.status==="pending"&&!(home?.profile||profile).interviewRequired&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">طلبك قيد المراجعة عند الإدارة. أول ما يتعتمد هتقدر تقدم في القوافل والفعاليات.</p>}
   {(home?.profile||profile).status==="suspended"&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-800">حسابك موقوف بسبب تكرار الغياب بعد القبول في فعالية. مش هتقدر تقدم في فعاليات، كلّم الإدارة.</p>}
   {(home?.profile||profile).status!=="suspended"&&((home?.profile||profile).banEventsRemaining||0)>0&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">إنت محظور من التقديم في {(home?.profile||profile).banEventsRemaining===1?"فعالية واحدة جاية":"فعاليتين جايين"} بسبب الغياب{((home?.profile||profile).bannedEvents||[]).length?`: ${((home?.profile||profile).bannedEvents||[]).map((e:Row)=>`${e.title} (${formatDateRangeAr(e.date,e.end_date)})`).join("، ")}`:""}. لو الغياب اتكرر حسابك هيتوقف تلقائيًا.</p>}
-  <PushButton token={token}/>
+  {tab!=="profile"&&<PushButton token={token}/>}
   {acting&&<p role="status" className="mt-3 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold text-[var(--accent)]">بننفذ طلبك… استنى لحظة.</p>}
   {msg&&<p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {msg}</p>}
   {error&&<p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {error}</p>}
@@ -1683,7 +1683,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <div className="flex flex-wrap justify-between gap-2"><strong>{e.title}</strong><span className="text-sm font-bold">{KIND_LABELS[e.kind]??e.kind}</span></div>
      <p className="mt-1 text-sm text-[var(--dim)]">{formatDateRangeAr(e.date,e.end_date)}{e.time?` · ${e.time}`:""}{e.location?` · ${e.location}`:""}</p>
      {e.description&&<p className="mt-1 text-sm text-[var(--dim)]">{e.description}</p>}
-     <p className="mt-1 text-sm font-semibold">{e.approvedCount} مقبول{e.capacity?` من ${e.capacity}`:""} · {e.pendingCount} قيد المراجعة</p>
+     {e.approvedCount!==undefined&&<p className="mt-1 text-sm font-semibold">{e.approvedCount} مقبول{e.capacity?` من ${e.capacity}`:""} · {e.pendingCount} قيد المراجعة</p>}
      {e.myStatus?<div className="mt-2 flex items-center gap-2"><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span>
        <button className={btnGhost} onClick={ev=>{ev.stopPropagation();void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.");}}>إلغاء التقديم</button></div>
       :<button className={`${btnPrimary} mt-2`} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={ev=>{ev.stopPropagation();if(e.kind==="interview")void act(()=>applyEvent(token,e.id),"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.");else setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)});}}>{e.kind==="interview"?"سجّل في الانترفيو":"قدّم"}</button>}
@@ -1702,19 +1702,40 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <select name="kind" className={inputCls}><option value="suggestion">اقتراح</option><option value="complaint">شكوى</option></select>
      <textarea name="message" required minLength={3} rows={5} className={inputCls} placeholder="اكتب اقتراحك أو شكواك"/>
      <button className={btnPrimary}>ابعت للإدارة</button></form>}
-   {tab==="profile"&&<div className="grid gap-3">
+   {tab==="profile"&&(()=>{const me=home?.profile||profile;const ivLabel=me.interviewStatus==="attended"?"حضر الانترفيو ✓":me.interviewStatus==="skip_approved"?"اتخطى باعتماد الأدمن ✓":me.interviewStatus==="skip_pending"?"طلب تخطي مستني اعتماد الأدمن":me.interviewRequired?`لازم يحضر انترفيو آخر سبت من الشهر${me.nextInterviewDate?` — الجاي ${formatDateAr(me.nextInterviewDate)}`:""}`:"مش مطلوب";const initials=profile.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("");const rowIcon=(k:string)=>k.includes("موبايل")||k.includes("طوارئ")&&k.includes("رقم")?ICONS.phone:k.includes("إيميل")?ICONS.mail:k.includes("لجنة")?ICONS.users:k.includes("حالة")||k.includes("انترفيو")?ICONS.check:k.includes("تاريخ")?ICONS.calendar:k.includes("محافظة")||k.includes("عنوان")?ICONS.home:k.includes("صحة")||k.includes("سفر")?ICONS.heart:k.includes("حظر")?ICONS.shield:ICONS.user;return <div className="grid gap-3">
+     <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
+      <div className="relative">
+       <img src={sliderOrganization} alt="" width={1600} height={900} className="h-36 w-full object-cover sm:h-48"/>
+       <div className="absolute inset-0 bg-gradient-to-t from-black/35 to-transparent"/>
+      </div>
+      <div className="relative px-4 pb-4">
+       <div className="-mt-14 mb-2 flex items-end justify-between gap-3 sm:-mt-16">
+        {me.personalPhoto?<img src={me.personalPhoto} alt={`صورة ${profile.name}`} width={800} height={800} className="h-28 w-28 rounded-full border-4 border-[var(--surface)] object-cover shadow-md sm:h-32 sm:w-32"/>
+        :<div aria-hidden className="flex h-28 w-28 items-center justify-center rounded-full border-4 border-[var(--surface)] bg-[var(--accent)] font-[family-name:var(--font-display)] text-4xl font-bold text-white shadow-md sm:h-32 sm:w-32">{initials}</div>}
+       </div>
+       <h3 className="font-[family-name:var(--font-display)] text-3xl font-bold leading-tight">{profile.name}</h3>
+       <p className="mt-1 text-sm font-semibold text-[var(--dim)]">{me.committee} · حالة الحساب: {me.statusLabel} · الانترفيو: {ivLabel}</p>
+       <div className="mt-4 flex flex-wrap gap-2">
+        <button className={`${btnPrimary} flex-1`} onClick={()=>setTab("events")}>الفعاليات</button>
+        <button className={`${btnGhost} flex-1`} onClick={onLogout}>تسجيل خروج</button>
+       </div>
+       <PushButton token={token}/>
+      </div>
+     </div>
      {[
-      ["البيانات الشخصية",[["الاسم",profile.name],["تاريخ الميلاد",profile.birthDate],["الجنسية",profile.nationality],["المحافظة",profile.governorate],["العنوان",profile.address],["الكلية والفرقة",profile.college]]],
-      ["التواصل والحساب",[["الموبايل",profile.phone],["الإيميل",profile.email],["اللجنة",profile.committee],["حالة الحساب",(home?.profile||profile).statusLabel],["الانترفيو",(home?.profile||profile).interviewStatus==="attended"?"حضر الانترفيو ✓":(home?.profile||profile).interviewStatus==="skip_approved"?"اتخطى باعتماد الأدمن ✓":(home?.profile||profile).interviewStatus==="skip_pending"?"طلب تخطي مستني اعتماد الأدمن":(home?.profile||profile).interviewRequired?`لازم يحضر انترفيو آخر سبت من الشهر${(home?.profile||profile).nextInterviewDate?` — الجاي ${formatDateAr((home?.profile||profile).nextInterviewDate!)}`:""}`:"مش مطلوب"],["عدد مرات الغياب",(home?.profile||profile).absenceCount??0],["الحظر/الإيقاف",(home?.profile||profile).penaltyLabel||"لا يوجد"],["تاريخ التسجيل",profile.createdAt?formatDateAr(profile.createdAt.slice(0,10)):""]]],
+      ["نبذة",[["الاسم",profile.name],["تاريخ الميلاد",profile.birthDate],["الجنسية",profile.nationality],["المحافظة",profile.governorate],["العنوان",profile.address],["الكلية والفرقة",profile.college]]],
+      ["التواصل والحساب",[["الموبايل",profile.phone],["الإيميل",profile.email],["اللجنة",profile.committee],["حالة الحساب",me.statusLabel],["الانترفيو",ivLabel],["عدد مرات الغياب",me.absenceCount??0],["الحظر/الإيقاف",me.penaltyLabel||"لا يوجد"],["تاريخ التسجيل",profile.createdAt?formatDateAr(profile.createdAt.slice(0,10)):""]]],
       ["التطوع",[["الإتاحة",profile.availability],["الخبرة السابقة",profile.experience],["مقاس التيشيرت",profile.tshirt],["عايز يتعلم",profile.wantsToLearn],["الأهداف",profile.goals],["عرف عننا منين",profile.heardFrom]]],
       ["الصحة والسفر",[["مشكلة صحية",profile.hasHealthIssue?"أيوه":"لا"],["تفاصيل المشكلة الصحية",profile.healthIssueDetails],["مشكلة سفر للقوافل/الكامبات",profile.travelIssue==="none"?"مفيش":profile.travelIssue],["تفاصيل مشكلة السفر",profile.travelIssueDetails]]],
       ["الطوارئ",[["اسم قريب الطوارئ",profile.emergencyName],["صلة القرابة",profile.emergencyRelation],["رقم الطوارئ",profile.emergencyPhone]]],
      ].map(([title,rows]:Pair)=>(
-      <div key={title} className="rounded-2xl border border-[var(--border)] p-4 text-sm leading-loose">
-       <h3 className="mb-2 font-bold text-[var(--accent)]">{title}</h3>
-       {rows.filter(([,v]:Pair)=>v).map(([k,v]:Pair)=><p key={k}>{k}: <strong>{v}</strong></p>)}
+      <div key={title} className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm shadow-sm">
+       <h4 className="mb-3 font-[family-name:var(--font-display)] text-lg font-bold">{title}</h4>
+       <div className="grid gap-2.5">
+       {rows.filter(([,v]:Pair)=>v!==undefined&&v!==null&&v!=="").map(([k,v]:Pair)=><p key={k} className="flex items-start gap-2.5 leading-relaxed"><span className="mt-0.5 shrink-0 text-[var(--accent)]"><Icon d={rowIcon(k)}/></span><span className="text-[var(--dim)]">{k}:</span> <strong className="break-words">{v}</strong></p>)}
+       </div>
       </div>))}
-     <p className="text-sm text-[var(--dim)]">سجل تقديمك بيظهر في تبويب القوافل والفعاليات جنب كل فعالية قدمت فيها.</p></div>}
+     <p className="text-sm text-[var(--dim)]">سجل تقديمك بيظهر في تبويب القوافل والفعاليات جنب كل فعالية قدمت فيها.</p></div>;})()}
    {tab==="home"&&home.announcements.length===0&&home.events.length===0&&<p className="text-sm text-[var(--dim)]">مفيش إعلانات أو فعاليات معلنة دلوقتي.</p>}
   </div></>}
  </section>;

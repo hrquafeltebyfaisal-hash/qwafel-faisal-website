@@ -7,7 +7,7 @@ export type VolunteerProfile = {
   heardFrom?: string; availability?: string; hasHealthIssue?: boolean;
   healthIssueDetails?: string; travelIssue?: string; travelIssueDetails?: string;
   goals?: string; emergencyName?: string; emergencyRelation?: string;
-  emergencyPhone?: string; createdAt?: string;
+  emergencyPhone?: string; createdAt?: string; personalPhoto?: string | null;
   status: "pending" | "approved" | "rejected" | "suspended"; statusLabel: string;
   isReturningVolunteer?: boolean;
   interviewStatus?: "required" | "skip_pending" | "skip_approved" | "attended" | "exempt";
@@ -66,7 +66,7 @@ export const setVolunteerRole = (token: string, id: number, board: boolean, rank
 export const setVolunteerInterview = (token: string, id: number, action: "skip_approve" | "attended" | "required") =>
   call("/api/admin/volunteers/interview", { method: "PATCH", headers: auth(token), body: JSON.stringify({ id, action }) });
 
-export type PortalEvent={id:number;title:string;kind:string;date:string;end_date?:string|null;time:string|null;location:string|null;description:string|null;capacity:number|null;pendingCount:number;approvedCount:number;myStatus?:string|null;myAttendance?:string|null};
+export type PortalEvent={id:number;title:string;kind:string;date:string;end_date?:string|null;time:string|null;location:string|null;description:string|null;capacity?:number|null;pendingCount?:number;approvedCount?:number;myStatus?:string|null;myAttendance?:string|null};
 export type Announcement={id:number;title:string;body:string;audience:string;created_at:string;isRead?:number};
 export type Poll={id:number;question:string;status:string;myOptionId?:number|null;options:{id:number;label:string;votes:number}[]};
 export type VolunteerHome={profile:VolunteerProfile;events:PortalEvent[];announcements:Announcement[];unreadCount:number;polls:Poll[]};

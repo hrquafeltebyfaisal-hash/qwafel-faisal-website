@@ -7,9 +7,9 @@ export type PublicEvent = {
   time: string | null;
   location: string | null;
   description: string | null;
-  capacity: number | null;
-  pendingCount: number;
-  approvedCount: number;
+  capacity?: number | null;
+  pendingCount?: number;
+  approvedCount?: number;
 };
 
 export type PublicHome = {

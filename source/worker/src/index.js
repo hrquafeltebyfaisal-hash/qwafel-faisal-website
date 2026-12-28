@@ -603,6 +603,7 @@ function profile(row) {
     travelIssue: row.travel_issue, travelIssueDetails: row.travel_issue_details, goals: row.goals,
     emergencyName: row.emergency_name, emergencyRelation: row.emergency_relation,
     emergencyPhone: row.emergency_phone, createdAt: row.created_at,
+    personalPhoto: row.personal_photo || null,
     absenceCount: row.absence_count || 0,
     banEventsRemaining: row.ban_events_remaining || 0,
     bannedEvents: row.bannedEvents || [],
@@ -784,7 +785,7 @@ async function ensureSchema(env){
  await ensureInterviewEvents(env);
  schemaReady=true;
 }
-async function eventRows(env, volunteerId=null){
+async function eventRows(env, volunteerId=null, includeCounts=false){
  const {results}=await env.DB.prepare(`SELECT e.*,
   (SELECT COUNT(*) FROM applications a WHERE a.event_id=e.id AND a.status='pending') pendingCount,
   (SELECT COUNT(*) FROM applications a WHERE a.event_id=e.id AND a.status='approved') approvedCount,
@@ -792,6 +793,7 @@ async function eventRows(env, volunteerId=null){
   (SELECT attendance FROM applications a WHERE a.event_id=e.id AND a.volunteer_id=?) myAttendance
   FROM events e ORDER BY e.date ASC,e.id DESC`).bind(volunteerId||0,volunteerId||0).all();
  for (const e of results) {
+   if (!includeCounts) { delete e.capacity; delete e.pendingCount; delete e.approvedCount; }
    if (e.kind === 'interview' && e.date === '2027-01-22') {
      e.time = '1:00–5:00 مساءً';
      e.description = INTERVIEW_EXCEPTION_DESCRIPTION;
@@ -1070,7 +1072,7 @@ async function volunteerHome(request,env){
    const mine=await env.DB.prepare('SELECT option_id FROM poll_votes WHERE poll_id=? AND volunteer_id=?').bind(p.id,v.id).first();
    p.myOptionId=mine?.option_id||null;
  }
- return {profile:profile(v),events:await eventRows(env,v.id),announcements:ann,unreadCount:ann.filter(a=>!a.isRead).length,polls};
+ const board=await env.DB.prepare('SELECT id FROM admins WHERE lower(email)=lower(?)').bind(v.email).first().catch(()=>null);return {profile:profile(v),events:await eventRows(env,v.id,!!board),announcements:ann,unreadCount:ann.filter(a=>!a.isRead).length,polls};
 }
 async function approvedVolunteer(request,env){
  const s=await requireSession(request,env,'volunteer');
@@ -1131,11 +1133,11 @@ async function sendFeedback(request,env){
 }
 async function adminContent(request,env){
  const scope=adminScope(await requireAdmin(request,env));
- if(!scope.all) return {events:await eventRows(env),announcements:[],polls:[]};
+ if(!scope.all) return {events:await eventRows(env,null,true),announcements:[],polls:[]};
  const announcements=(await env.DB.prepare('SELECT * FROM announcements ORDER BY id DESC').all()).results;
  const polls=(await env.DB.prepare('SELECT * FROM polls ORDER BY id DESC').all()).results;
  for(const p of polls) p.options=(await env.DB.prepare(`SELECT o.id,o.label,(SELECT COUNT(*) FROM poll_votes v WHERE v.option_id=o.id) votes FROM poll_options o WHERE o.poll_id=?`).bind(p.id).all()).results;
- return {events:await eventRows(env),announcements,polls};
+ return {events:await eventRows(env,null,true),announcements,polls};
 }
 
 const escEmail=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1335,7 +1337,7 @@ async function adminAiChats(request,env){
 async function adminExport(request,env){
  requireAllScope(await requireAdmin(request,env));
  const volunteers=(await env.DB.prepare(`SELECT id,name,birth_date,phone,email,nationality,governorate,address,college,committee,experience,tshirt,wants_to_learn,heard_from,emergency_name,emergency_relation,emergency_phone,availability,has_health_issue,health_issue_details,travel_issue,travel_issue_details,goals,status,rating,admin_note,absence_count,ban_events_remaining,ban_after_date,ban_after_event_id,suspended_reason,is_returning_volunteer,interview_status,created_at,(SELECT COUNT(*) FROM applications a WHERE a.volunteer_id=volunteers.id AND a.status='approved' AND COALESCE(a.attendance,'')<>'absent') participation_count FROM volunteers ORDER BY id`).all()).results;
- return {exportedAt:new Date().toISOString(),volunteers,events:await eventRows(env),
+ return {exportedAt:new Date().toISOString(),volunteers,events:await eventRows(env,null,true),
  announcements:(await env.DB.prepare('SELECT * FROM announcements').all()).results,
  polls:(await env.DB.prepare('SELECT * FROM polls').all()).results,note:'بدون باسوردات أو هاشات أو صور مستندات'};
 }
