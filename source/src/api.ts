@@ -13,10 +13,10 @@ export type VolunteerProfile = {
   interviewStatus?: "required" | "skip_pending" | "skip_approved" | "attended" | "exempt";
   interviewRequired?: boolean; nextInterviewDate?: string;
   absenceCount?: number; banEventsRemaining?: number; bannedEvents?: {id:number;title:string;date:string;end_date?:string|null}[]; penaltyLabel?: string;
-  rankLabel?: string;
+  rankLabel?: string; isBoard?: boolean;
 };
 export type AdminVolunteer = Record<string, any> & { id:number; name:string; phone:string; email:string; committee:string; status:string; created_at:string };
-export type AdminProfile={id:number;name:string;email:string;role:'board'|'project';roleLabel:string;committee?:string|null;mfaEnabled?:boolean;scopeAll?:boolean};
+export type AdminProfile={id:number;name:string;email:string;role:'board'|'project';roleLabel:string;committee?:string|null;mfaEnabled?:boolean;scopeAll?:boolean;hasVolunteer?:boolean};
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!API_BASE_URL) throw new Error("ربط قاعدة البيانات لسه ما اتفعّلش. الإدارة بتجهزه دلوقتي.");
@@ -80,6 +80,7 @@ export const readAnnouncement=(token:string,announcementId:number)=>postAuth(tok
 export const sendFeedback=(token:string,kind:string,message:string)=>postAuth(token,"/api/feedback",{kind,message});
 export const logoutApi=(token:string)=>postAuth(token,"/api/logout",{});
 export const exchangeSessionCookie=(token:string)=>postAuth(token,"/api/session/cookie",{});
+export const switchSession=(token:string,to:"admin"|"volunteer")=>postAuth(token,"/api/session/switch",{to}) as Promise<{token:string;profile?:VolunteerProfile;admin?:AdminProfile}>;
 function postAuth(token:string,path:string,data:unknown){return call(path,{method:"POST",headers:auth(token),body:JSON.stringify(data)});}
 export const fetchAdminContent=(token:string)=>call("/api/admin/content",{headers:auth(token)}) as Promise<{events:PortalEvent[];announcements:Announcement[];polls:Poll[]}>;
 export const adminSaveEvent=(token:string,data:Record<string,unknown>)=>call("/api/admin/events",{method:data.id?"PATCH":"POST",headers:auth(token),body:JSON.stringify(data)});

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { sliderDeparture, sliderOrganization, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, atharDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
-import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, subscribePublicPush, unsubscribePublicPush, askAi, processEmailOutbox, fetchPushStats, sendPushBroadcast, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
+import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, subscribePublicPush, unsubscribePublicPush, askAi, processEmailOutbox, fetchPushStats, sendPushBroadcast, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, switchSession, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 
 import {
   COMMITTEES,
@@ -308,18 +308,19 @@ export function App() {
   const [view, setView] = useState<"public" | "volunteer" | "admin">("public");
   const [profile, setProfile] = useState<VolunteerProfile | null>(null);
   const [notice, setNotice] = useState("");
+  const [canSwitch, setCanSwitch] = useState(false);
 
   useEffect(() => {
     const onAuth = (e: Event) => {
       const d = (e as CustomEvent<Row>).detail || {};
-      if (d.type === "volunteer") { setProfile(d.profile); setNotice(d.notice || ""); setView("volunteer"); location.hash = "portal-app"; }
-      if (d.type === "admin") { setView("admin"); location.hash = "admin-app"; }
+      if (d.type === "volunteer") { setProfile(d.profile); setCanSwitch(!!d.profile?.isBoard); setNotice(d.notice || ""); setView("volunteer"); location.hash = "portal-app"; }
+      if (d.type === "admin") { setView("admin"); location.hash = "admin-app"; fetchAdminMe(currentToken("admin")).then(r=>setCanSwitch(!!r.admin.hasVolunteer)).catch(()=>setCanSwitch(false)); }
       if (d.type === "public") { setView("public"); location.hash = "home"; }
       window.scrollTo({ top: 0 });
     };
     window.addEventListener("qwafel-auth", onAuth);
     void (async () => {
-      try { const r = await fetchMe(""); setProfile(r.profile); setView("volunteer"); return; } catch {}
+      try { const r = await fetchMe(""); setProfile(r.profile); setCanSwitch(!!r.profile.isBoard); setView("volunteer"); return; } catch {}
       const legacy = localStorage.getItem("qwafel-session-token");
       if (legacy) {
         try {
@@ -327,16 +328,16 @@ export function App() {
           const r = await fetchMe("");
           localStorage.removeItem("qwafel-session-token");
           sessionWindow().__qwafelToken = legacy;
-          setProfile(r.profile); setView("volunteer"); return;
+          setProfile(r.profile); setCanSwitch(!!r.profile.isBoard); setView("volunteer"); return;
         } catch { /* cookie blocked: keep legacy token as fallback */ 
-          try { const r = await fetchMe(legacy); sessionWindow().__qwafelToken = legacy; setProfile(r.profile); setView("volunteer"); return; }
+          try { const r = await fetchMe(legacy); sessionWindow().__qwafelToken = legacy; setProfile(r.profile); setCanSwitch(!!r.profile.isBoard); setView("volunteer"); return; }
           catch { localStorage.removeItem("qwafel-session-token"); }
         }
       }
-      try { await fetchAdminMe(""); setView("admin"); return; } catch {}
+      try { const r = await fetchAdminMe(""); setCanSwitch(!!r.admin.hasVolunteer); setView("admin"); return; } catch {}
       const legacyAdmin = localStorage.getItem("qwafel-admin-token");
       if (legacyAdmin) {
-        try { await exchangeSessionCookie(legacyAdmin); await fetchAdminMe(""); localStorage.removeItem("qwafel-admin-token"); sessionWindow().__qwafelAdminToken = legacyAdmin; }
+        try { await exchangeSessionCookie(legacyAdmin); const r = await fetchAdminMe(""); setCanSwitch(!!r.admin.hasVolunteer); localStorage.removeItem("qwafel-admin-token"); sessionWindow().__qwafelAdminToken = legacyAdmin; }
         catch { sessionWindow().__qwafelAdminToken = legacyAdmin; }
         setView("admin");
       }
@@ -345,12 +346,20 @@ export function App() {
   }, []);
 
   const backToSite = () => { setView("public"); location.hash = "home"; window.scrollTo({ top: 0 }); };
+  const switchView = async (to: "admin" | "volunteer") => {
+    try {
+      const r = await switchSession(currentToken(to === "admin" ? "volunteer" : "admin"), to);
+      if (to === "admin") { sessionWindow().__qwafelAdminToken = r.token; setCanSwitch(!!r.admin?.hasVolunteer); setView("admin"); location.hash = "admin-app"; }
+      else { sessionWindow().__qwafelToken = r.token; if (r.profile) { setProfile(r.profile); setCanSwitch(!!r.profile.isBoard); } setView("volunteer"); location.hash = "portal-app"; }
+      window.scrollTo({ top: 0 });
+    } catch (e) { alert(e instanceof Error ? e.message : "حصلت مشكلة، جرّب تاني."); }
+  };
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
       {view === "volunteer" && profile ? (
-        <AppShell title="بوابة المتطوعين" subtitle="قوافلك وإعلاماتك وملفك في مكان واحد" onBack={backToSite} hideHero>
+        <AppShell title="بوابة المتطوعين" subtitle="قوافلك وإعلاماتك وملفك في مكان واحد" onBack={backToSite} hideHero switchLabel={canSwitch ? "🛡️ لوحة الإدارة" : undefined} onSwitch={() => void switchView("admin")}>
           <VolunteerPortal profile={profile} notice={notice} onLogout={() => {
             const t = currentToken("volunteer");
             void logoutApi(t).catch(() => {});
@@ -360,7 +369,7 @@ export function App() {
           }} />
         </AppShell>
       ) : view === "admin" ? (
-        <AppShell title="لوحة الإدارة" subtitle="المتطوعين والفعاليات والإعلانات والاستطلاعات" onBack={backToSite} hideHero>
+        <AppShell title="لوحة الإدارة" subtitle="المتطوعين والفعاليات والإعلانات والاستطلاعات" onBack={backToSite} hideHero switchLabel={canSwitch ? "👤 بوابة المتطوعين" : undefined} onSwitch={() => void switchView("volunteer")}>
           <AdminPanel onLogout={backToSite} />
         </AppShell>
       ) : (
@@ -372,25 +381,28 @@ export function App() {
   );
 }
 
-function AppShell({ title, subtitle, onBack, hideHero, children }: { title: string; subtitle: string; onBack: () => void; hideHero?: boolean; children: ReactNode }) {
+function AppShell({ title, subtitle, onBack, hideHero, switchLabel, onSwitch, children }: { title: string; subtitle: string; onBack: () => void; hideHero?: boolean; switchLabel?: string; onSwitch?: () => void; children: ReactNode }) {
   return (
     <div>
       <header className="sticky top-0 z-30 border-b border-[var(--border)]/60 bg-[var(--surface)]/94 pt-safe backdrop-blur">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-3 sm:px-4 py-2.5">
           <Brand />
-          <button type="button" onClick={onBack} className={btnGhost}>الموقع الرئيسي</button>
+          <span className="flex shrink-0 items-center gap-2">
+            {switchLabel && <button type="button" onClick={onSwitch} className="inline-flex min-h-10 items-center rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-sm font-bold text-[var(--on-accent)] shadow-sm transition hover:opacity-90">{switchLabel}</button>}
+            <button type="button" onClick={onBack} className={btnGhost}>الموقع الرئيسي</button>
+          </span>
         </div>
       </header>
       {!hideHero && (
       <div className="hero-brand text-white">
-        <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:py-10">
+        <div className="mx-auto w-full max-w-6xl px-3 sm:px-4 py-8 sm:py-10">
           <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold sm:text-4xl">{title}</h1>
           <p className="mt-2 text-white/85">{subtitle}</p>
         </div>
       </div>
       )}
-      <main className="mx-auto w-full max-w-6xl px-4 py-6 pb-16 sm:py-8">
-        <div className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)] sm:p-7">
+      <main className="mx-auto w-full max-w-6xl px-3 sm:px-4 py-6 pb-16 sm:py-8">
+        <div className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-3 shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)] sm:p-7">
           {children}
         </div>
       </main>
@@ -597,7 +609,7 @@ function BlogOverlay({ onClose }: { onClose: () => void }) {
   const post = BLOG_POSTS.find((b) => b.id === postId) || null;
   return (
     <div onTouchStart={onBlogTouchStart} onTouchEnd={onBlogTouchEnd} className="fixed inset-0 z-40 overflow-y-auto bg-[var(--bg,#f4f7fb)]" role="dialog" aria-label="حكايات القوافل">
-      <div className="mx-auto w-full max-w-3xl px-4 py-6 pb-28">
+      <div className="mx-auto w-full max-w-3xl px-3 sm:px-4 py-6 pb-28">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[var(--accent-deep)]">حكايات القوافل</h2>
           <button type="button" onClick={post ? () => setPostId(null) : onClose} className="inline-flex min-h-10 items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-1.5 text-sm font-bold text-[var(--accent)]">
@@ -624,7 +636,7 @@ function BlogOverlay({ onClose }: { onClose: () => void }) {
         {post && (
           <article className="mt-5 overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)]">
             <img src={post.img} alt={post.alt} decoding="async" className="aspect-[16/9] w-full object-cover" />
-            <div className="p-5 sm:p-7">
+            <div className="p-4 sm:p-7">
               <p className="text-sm font-semibold text-[var(--dim)]">{post.date}</p>
               <h3 className="mt-1.5 font-[family-name:var(--font-display)] text-2xl font-bold leading-snug text-[var(--text)]">{post.title}</h3>
               {post.body.map((para, i) => (
@@ -754,7 +766,7 @@ function PublicSite() {
       {blogOpen&&<BlogOverlay onClose={()=>setBlogOpen(false)} />}
       {/* الهيدر */}
       <header className="sticky top-0 z-30 border-b border-[var(--border)]/60 bg-[var(--surface)]/94 pt-safe backdrop-blur">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-3 sm:px-4 py-2.5">
           <a href="#home" aria-label="الرئيسية">
             <Brand />
           </a>
@@ -806,7 +818,7 @@ function PublicSite() {
       {/* الهيرو: سلايدر صور القوافل */}
       <section id="home" className="relative scroll-mt-20 overflow-hidden bg-[#012a55] text-white">
         <HeroSlider />
-        <div className="relative z-[5] mx-auto flex min-h-[360px] w-full max-w-6xl flex-col justify-center px-4 pb-12 pt-8 sm:min-h-[400px] sm:pb-10">
+        <div className="relative z-[5] mx-auto flex min-h-[360px] w-full max-w-6xl flex-col justify-center px-3 sm:px-4 pb-12 pt-8 sm:min-h-[400px] sm:pb-10">
           <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/30 bg-white/12 px-3.5 py-1 text-sm font-semibold text-white backdrop-blur">
             <Icon d={ICONS.heart} />
             قوافل طبية رسالة فيصل
@@ -859,7 +871,7 @@ function PublicSite() {
 
       {/* عن القوافل الطبية */}
       <section id="about" className="scroll-mt-20 bg-[var(--surface)] py-9 lg:py-11">
-        <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 lg:grid-cols-2">
+        <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-3 sm:px-4 lg:grid-cols-2">
           <div className="relative">
             <img
               src={aboutConvoy}
@@ -917,7 +929,7 @@ function PublicSite() {
 
       {/* الفعاليات: القوافل الجاية */}
       <section id="events" className="scroll-mt-20 bg-[var(--surface)] py-9 lg:py-11">
-        <div className="mx-auto w-full max-w-6xl px-4">
+        <div className="mx-auto w-full max-w-6xl px-3 sm:px-4">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <SectionHeading
               title="الفعاليات والقوافل الجاية"
@@ -981,8 +993,8 @@ function PublicSite() {
 
       {/* حملة أثر نرى: كارت مختصر، والتفاصيل للي عايز يتبرع */}
       <section id="athar" className="scroll-mt-20 bg-[var(--surface)] py-6 lg:py-8">
-        <div className="mx-auto w-full max-w-6xl px-4">
-          <div className={`${cardCls} !p-5`}>
+        <div className="mx-auto w-full max-w-6xl px-3 sm:px-4">
+          <div className={`${cardCls} !p-4 sm:!p-5`}>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <h2 className="font-[family-name:var(--font-display)] text-xl font-bold">حملة أثر نرى</h2>
               <p className="text-sm font-bold text-[var(--accent-deep)] dark:text-[var(--text)]">
@@ -1041,7 +1053,7 @@ function PublicSite() {
 
       {/* الفرع + تواصل معنا */}
       <section id="branch" className="scroll-mt-20 bg-[var(--surface)] py-9 lg:py-11">
-        <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 lg:grid-cols-2">
+        <div className="mx-auto grid w-full max-w-6xl gap-10 px-3 sm:px-4 lg:grid-cols-2">
           <div>
             <SectionHeading
               title="الفرع"
@@ -1119,7 +1131,7 @@ function PublicSite() {
       {/* بوابة المتطوعين: دخول بالاسم أو الرقم أو الإيميل + الباسورد / تسجيل 3 خطوات */}
       {portalOpen&&(
       <div id="portal" role="dialog" aria-label="بوابة المتطوعين" className="fixed inset-0 z-40 overflow-y-auto bg-[var(--bg,#f4f7fb)]">
-        <div className="mx-auto w-full max-w-2xl px-4 py-6 pb-28">
+        <div className="mx-auto w-full max-w-2xl px-3 sm:px-4 py-6 pb-28">
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[var(--accent-deep)]">بوابة المتطوعين</h2>
             <button type="button" onClick={closePortal} className="inline-flex min-h-10 items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-1.5 text-sm font-bold text-[var(--accent)]">✕ رجوع للرئيسية</button>
@@ -1133,7 +1145,7 @@ function PublicSite() {
       </div>)}
 
 
-      <section id="privacy" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-6">
+      <section id="privacy" className="mx-auto w-full max-w-6xl scroll-mt-20 px-3 sm:px-4 py-6">
         <details className="group rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] px-4 py-4 sm:px-5">
           <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-2 [&::-webkit-details-marker]:hidden">
             <span>
@@ -1156,7 +1168,7 @@ function PublicSite() {
 
       {/* الفوتر */}
       <footer className="bg-[var(--accent-deep)] pt-5 pb-24 text-[13px] leading-relaxed text-white/72">
-        <div className="mx-auto grid w-full max-w-6xl gap-2 px-4 pb-safe">
+        <div className="mx-auto grid w-full max-w-6xl gap-2 px-3 sm:px-4 pb-safe">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <Brand light />
             <nav aria-label="روابط الفوتر" className="flex flex-wrap gap-x-4 gap-y-1">
@@ -1332,12 +1344,12 @@ function EventDetails({event,onBack,actions,applicants,applicantActions,attendan
     <h2 className="mt-3 font-[family-name:var(--font-display)] text-3xl font-bold sm:text-4xl">{event.title}</h2>
     <p className="mt-2 text-white/85">{formatDateRangeAr(event.date,event.end_date)}{event.time?` · ${event.time}`:""}{event.location?` · ${event.location}`:""}</p>
    </div>
-   <div className="grid gap-3 p-5 sm:grid-cols-2 sm:p-7">
+   <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-7">
     {rows.map(([k,v])=><div key={k} className="rounded-2xl bg-[var(--surface-alt)] p-4"><strong className="block text-[var(--accent)]">{k}</strong><span>{String(v)}</span></div>)}
     {event.description&&<div className="rounded-2xl bg-[var(--surface-alt)] p-4 sm:col-span-2"><strong className="block text-[var(--accent)]">الوصف</strong><p className="whitespace-pre-wrap leading-relaxed">{event.description}</p></div>}
    </div>
   </article>
-  {applicants&&attendanceActions&&(()=>{const approved=applicants.filter((a:Row)=>a.status==="approved");const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());const started=today>=event.date;const present=approved.filter((a:Row)=>a.attendance==="present").length;const absent=approved.filter((a:Row)=>a.attendance==="absent").length;return <article className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 sm:p-7">
+  {applicants&&attendanceActions&&(()=>{const approved=applicants.filter((a:Row)=>a.status==="approved");const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());const started=today>=event.date;const present=approved.filter((a:Row)=>a.attendance==="present").length;const absent=approved.filter((a:Row)=>a.attendance==="absent").length;return <article className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4 sm:p-7">
    <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">حضور الفعالية</h3>
    <p className="mt-1 text-sm font-semibold text-[var(--dim)]">المقبولون: {approved.length} · جه: {present} · ما جاش: {absent} · لسه: {approved.length-present-absent}</p>
    <p className="mt-1 text-sm text-[var(--dim)]">{started?"علّم جنب كل متطوع مقبول جه ولا ما جاش. الغياب أول مرة بيحظر فعاليتين، وتكراره بيوقف الحساب تلقائيًا.":"قائمة الحضور هتتفعّل من يوم الفعالية. الغياب أول مرة بيحظر فعاليتين، وتكراره بيوقف الحساب تلقائيًا."}</p>
@@ -1348,7 +1360,7 @@ function EventDetails({event,onBack,actions,applicants,applicantActions,attendan
     </div>)}
    </div>}
   </article>;})()}
-  {applicants&&<article className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 sm:p-7">
+  {applicants&&<article className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4 sm:p-7">
    <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">المتقدمون ({applicants.length})</h3>
    {applicants.length===0?<p className="mt-2 text-sm text-[var(--dim)]">مفيش متقدمين لسه.</p>:<div className="mt-4 grid gap-2">
     {applicants.map((a:Row)=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
@@ -1477,6 +1489,7 @@ function PortalAccess() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [canSwitch, setCanSwitch] = useState(false);
   const [profile, setProfile] = useState<VolunteerProfile | null>(null);
   const [regStep, setRegStep] = useState(() => Math.min(3, Math.max(1, draft?.step || 1)));
   const [rulesChecked, setRulesChecked] = useState<boolean[]>(() => BRANCH_RULES.map(() => false));
@@ -2036,7 +2049,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
   <div className="mt-5 grid gap-3">
   {tab==="volunteers"&&(()=>{const selected=volunteers.find((v:Row)=>v.id===selectedVolunteerId); const decided=selected?(statusChoice[selected.id]||(selected.status==="approved"||selected.status==="rejected"?selected.status:null)):null; const rememberChoice=(st:string)=>{if(!selected)return;const next={...statusChoice,[selected.id]:st};setStatusChoice(next);try{localStorage.setItem("qwafel-admin-status-choice",JSON.stringify(next));}catch{}}; const chooseStatus=(st:string,ok:string)=>{if(!selected)return;void act(async()=>{await setVolunteerStatus(token,selected.id,st);rememberChoice(st);},ok);}; return selected?<>
    <button className={btnGhost} onClick={()=>{setSelectedVolunteerId(null);setSelectedPhotos(null);}}>← رجوع لقائمة المتطوعين</button>
-   <article className="rounded-2xl border border-[var(--border)] p-5">
+   <article className="rounded-2xl border border-[var(--border)] p-4">
     <div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">{selected.name}</h3>
     <p className="mt-1 text-sm text-[var(--dim)]">{selected.committee} · <span dir="ltr">{selected.phone}</span></p></div>
     <span className="text-sm font-bold">{selected.status==="approved"?"مقبول":selected.status==="suspended"?"موقوف":selected.status==="rejected"?"مرفوض":"قيد المراجعة"}</span></div>
@@ -2069,21 +2082,17 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
       {selected.interview_status!=="required"&&<button className={btnGhost} onClick={()=>void act(()=>setVolunteerInterview(token,selected.id,"required"),"بقى مطلوب منه يحضر الانترفيو.")}>طلب الانترفيو</button>}
      </div>
     </div>
-    {admin?.role==="board"&&admin?.scopeAll&&<div className="mt-4 rounded-2xl border border-[var(--border)] p-4 text-sm font-bold">
-     <strong className="block text-base">🛡️ {selected.admin_role?"دور البورد":"تحويل لبورد"}</strong>
-     <p className="mb-3 mt-0.5 font-medium text-[var(--dim)]">{selected.admin_role?"ده بورد حاليًا. تقدر تعدّل رتبته ولجنته، أو ترجّعه متطوع عادي.":"حوّل المتطوع ده لبورد: اختار ليدر ولا نائب واللجنة اللي يمسكها، وهيدخل لوحة الإدارة بنفس إيميله وباسورده. القسم ده بيظهر للبورد بس."}</p>
-     <form key={`${selected.id}-${selected.admin_role||""}-${selected.admin_board_rank||""}-${selected.admin_committee||""}`} className="grid gap-3" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const board=fd.get("board")==="board";if(board&&!selected.admin_role&&!confirm(`تحويل ${selected.name} لبورد؟ هيدخل لوحة الإدارة بنفس إيميله وباسورده.`))return;if(!board&&selected.admin_role&&!confirm(`ترجيع ${selected.name} متطوع عادي وشيل صلاحية البورد منه؟`))return;void act(()=>setVolunteerRole(token,selected.id,board,String(fd.get("rank")||"leader"),String(fd.get("committee")||"")),board?"بقى بورد، يدخل لوحة الإدارة بنفس إيميله وباسورده.":"رجع متطوع عادي.");}}>
-      <label className="grid gap-1">الدور
-       <FilterPicker label="الدور" title="الدور" name="board" defaultValue="board" onChange={(v,f)=>{const extra=f?.querySelector("[data-board-extra]") as HTMLElement|null;if(extra)extra.style.display=v==="board"?"grid":"none";}} options={[{value:"volunteer",label:"متطوع عادي"},{value:"board",label:"بورد"}]}/></label>
-      <div data-board-extra className="grid gap-3 sm:grid-cols-2" style={{display:"grid"}}>
-       <label className="grid gap-1">ليدر ولا نائب؟
-        <FilterPicker label="ليدر ولا نائب؟" title="ليدر ولا نائب؟" name="rank" defaultValue={selected.admin_board_rank||"leader"} options={[{value:"leader",label:"ليدر"},{value:"deputy",label:"نائب"}]}/></label>
-       <label className="grid gap-1">يمسك لجنة إيه؟
-        <FilterPicker label="يمسك لجنة إيه؟" title="يمسك لجنة إيه؟" name="committee" searchable defaultValue={selected.admin_committee||selected.committee||""} options={[{value:"",label:"ليدر الفرع / نائب",note:"يشوف كل حاجة"},...COMMITTEES.filter(c=>c!=="أخرى").map(c=>({value:c,label:c,note:c==="الموارد البشرية (HR)"?"يشوف كل حاجة":undefined}))]}/></label>
-      </div>
-      <button className={btnPrimary}>{selected.admin_role?"حفظ الدور":"تحويل لبورد"}</button>
-     </form>
-    </div>}
+    {admin?.role==="board"&&admin?.scopeAll&&<form key={`${selected.id}-${selected.admin_role||""}-${selected.admin_board_rank||""}-${selected.admin_committee||""}`} className="mt-4 grid gap-3 rounded-2xl border border-[var(--border)] p-4" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const board=fd.get("board")==="board";void act(()=>setVolunteerRole(token,selected.id,board,String(fd.get("rank")||"leader"),String(fd.get("committee")||"")),"اتحفظ الدور.");}}>
+     <label className="grid gap-1">الدور
+      <FilterPicker label="الدور" title="الدور" name="board" defaultValue={selected.admin_role?"board":"volunteer"} onChange={(v,f)=>{const extra=f?.querySelector("[data-board-extra]") as HTMLElement|null;if(extra)extra.style.display=v==="board"?"grid":"none";}} options={[{value:"volunteer",label:"متطوع عادي"},{value:"board",label:"بورد"}]}/></label>
+     <div data-board-extra className="grid gap-3 sm:grid-cols-2" style={{display:selected.admin_role?"grid":"none"}}>
+      <label className="grid gap-1">ليدر ولا نائب؟
+       <FilterPicker label="ليدر ولا نائب؟" title="ليدر ولا نائب؟" name="rank" defaultValue={selected.admin_board_rank||"leader"} options={[{value:"leader",label:"ليدر"},{value:"deputy",label:"نائب"}]}/></label>
+      <label className="grid gap-1">يمسك لجنة إيه؟
+       <FilterPicker label="يمسك لجنة إيه؟" title="يمسك لجنة إيه؟" name="committee" searchable defaultValue={selected.admin_committee||selected.committee||""} options={[{value:"",label:"ليدر الفرع / نائب",note:"يشوف كل حاجة"},...COMMITTEES.filter(c=>c!=="أخرى").map(c=>({value:c,label:c,note:c==="الموارد البشرية (HR)"?"يشوف كل حاجة":undefined}))]}/></label>
+     </div>
+     <button className={btnPrimary}>حفظ الدور</button>
+    </form>}
     <div className="mt-4 flex flex-wrap gap-2">
      {(!decided||decided==="approved")&&<button className={btnPrimary} disabled={decided==="approved"} onClick={()=>chooseStatus("approved","اتعتمد.")}>اعتماد{decided==="approved"?" ✓":""}</button>}
      {(!decided||decided==="rejected")&&<button className={btnGhost} disabled={decided==="rejected"} onClick={()=>chooseStatus("rejected","اترفض.")}>رفض{decided==="rejected"?" ✓":""}</button>}

@@ -107,6 +107,7 @@ export default {
       else if (route === 'GET /api/admin/export') data = await adminExport(request, env);
       else if (route === 'POST /api/logout') data = await logout(request, env);
       else if (route === 'POST /api/session/cookie') data = await sessionCookieExchange(request, env);
+      else if (route === 'POST /api/session/switch') data = await switchSession(request, env);
       else return json(env, origin, { ok: false, error: 'غير موجود.' }, 404);
       const publicCache = route.startsWith('GET /api/public/') || route === 'GET /api/push/public-key';
       const extraHeaders = data && data.__headers ? data.__headers : {};
@@ -543,7 +544,7 @@ async function adminMfaDisable(request,env){
  await env.DB.prepare('UPDATE admins SET mfa_secret=NULL,mfa_pending_secret=NULL,mfa_enabled=0,mfa_recovery_hashes=NULL WHERE id=?').bind(me.id).run();
  return {enabled:false};
 }
-async function adminMe(request,env){return {admin:adminProfile(await requireAdmin(request,env))};}
+async function adminMe(request,env){const row=await requireAdmin(request,env);const v=await env.DB.prepare('SELECT id FROM volunteers WHERE lower(email)=lower(?) LIMIT 1').bind(row.email).first();return {admin:{...adminProfile(row),hasVolunteer:!!v}};}
 async function adminCadre(request,env){
  requireAllScope(await requireBoard(request,env));
  const rows=(await env.DB.prepare('SELECT id,name,email,role,committee,created_at FROM admins ORDER BY CASE role WHEN \'board\' THEN 0 ELSE 1 END,name').all()).results;
@@ -600,6 +601,33 @@ async function sessionCookieExchange(request, env) {
   if (!row) throw httpError('الجلسة انتهت، سجّل دخول تاني.', 401);
   return { ok: true, type: row.subject_type, __headers: { 'Set-Cookie': sessionCookie(token) } };
 }
+// تبديل نفس الشخص بين صفحته كمتطوع وصفحته كبورد من غير إعادة دخول:
+// الجلسة الحالية تثبت هويته، والحساب التاني لازم يكون بنفس الإيميل.
+async function switchSession(request, env) {
+  const b = await body(request);
+  const to = b.to === 'admin' ? 'admin' : b.to === 'volunteer' ? 'volunteer' : '';
+  if (!to) throw httpError('طلب مش صحيح.', 400);
+  const token = bearer(request);
+  if (!token) throw httpError('سجّل دخول الأول.', 401);
+  const session = await env.DB.prepare('SELECT * FROM sessions WHERE token_hash=? AND expires_at>?')
+    .bind(await sha256(token), Date.now()).first();
+  if (!session) throw httpError('الجلسة انتهت، سجّل دخول تاني.', 401);
+  if (session.subject_type === to) throw httpError('إنت أصلًا في الصفحة دي.', 400);
+  const fromTable = session.subject_type === 'admin' ? 'admins' : 'volunteers';
+  const me = await env.DB.prepare(`SELECT * FROM ${fromTable} WHERE id=?`).bind(session.subject_id).first();
+  if (!me) throw httpError('الجلسة انتهت، سجّل دخول تاني.', 401);
+  if (to === 'admin') {
+    const admin = await env.DB.prepare('SELECT * FROM admins WHERE lower(email)=lower(?) LIMIT 1').bind(me.email).first();
+    if (!admin) throw httpError('الحساب ده مش بورد.', 403);
+    if (admin.mfa_enabled) throw httpError('حساب البورد مفعّل التحقق بخطوتين، سجّل دخول لوحة الإدارة بكود التحقق.', 403);
+    const t = await createSession(env, 'admin', admin.id);
+    return { token: t, admin: { ...adminProfile(admin), hasVolunteer: true }, __headers: { 'Set-Cookie': sessionCookie(t) } };
+  }
+  const vol = await env.DB.prepare('SELECT * FROM volunteers WHERE lower(email)=lower(?) LIMIT 1').bind(me.email).first();
+  if (!vol) throw httpError('مفيش حساب متطوع بنفس الإيميل.', 404);
+  const t = await createSession(env, 'volunteer', vol.id);
+  return { token: t, profile: profile(await withPenaltyInfo(env, vol)), __headers: { 'Set-Cookie': sessionCookie(t) } };
+}
 
 function profile(row) {
   return {
@@ -620,7 +648,7 @@ function profile(row) {
     interviewStatus: row.interview_status || 'exempt',
     interviewRequired: !interviewCleared(row),
     nextInterviewDate: nextInterviewDate(),
-    rankLabel: row.rankLabel || 'متطوع',
+    rankLabel: row.rankLabel || 'متطوع', isBoard: !!row.isBoard,
     status: row.status,
     statusLabel: row.status === 'approved' ? 'مقبول' : row.status === 'suspended' ? 'موقوف' : row.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'
   };
@@ -657,7 +685,7 @@ async function withPenaltyInfo(env,row){
  let admin=null;
  try{admin=await env.DB.prepare('SELECT role,committee,board_rank FROM admins WHERE lower(email)=lower(?) LIMIT 1').bind(refreshed.email).first();}
  catch{try{admin=await env.DB.prepare('SELECT role,committee FROM admins WHERE lower(email)=lower(?) LIMIT 1').bind(refreshed.email).first();}catch{admin=null;}}
- refreshed.rankLabel=rankLabelFor(admin);
+ refreshed.rankLabel=rankLabelFor(admin); refreshed.isBoard=!!admin;
  return refreshed;
 }
 async function refreshBan(env,row){
