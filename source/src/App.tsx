@@ -908,72 +908,39 @@ function PublicSite() {
               title="تواصل معنا"
               sub="للتطوع أو التبرع أو رعاية قافلة، كلّمنا على أي وسيلة من دول."
             />
-            <div className="mt-6 grid gap-3">
+            <div className="mt-4 grid gap-2 text-sm">
               {[
-                {
-                  label: "واتساب الفرع",
-                  value: "01125437834",
-                  href: `https://wa.me/${WHATSAPP_NUMBER}`,
-                  dir: "ltr" as const,
-                },
-                {
-                  label: "الخط الساخن لجمعية رسالة",
-                  value: "19450",
-                  href: "tel:19450",
-                  dir: "ltr" as const,
-                },
-                {
-                  label: "إيميل الموارد البشرية (HR)",
-                  value: "hr.quafeltebyfaisal@gmail.com",
-                  href: "mailto:hr.quafeltebyfaisal@gmail.com",
-                  dir: "ltr" as const,
-                },
+                { label: "واتساب الفرع", value: "01125437834", href: `https://wa.me/${WHATSAPP_NUMBER}` },
+                { label: "الخط الساخن لجمعية رسالة", value: "19450", href: "tel:19450" },
+                { label: "إيميل الموارد البشرية (HR)", value: "hr.quafeltebyfaisal@gmail.com", href: "mailto:hr.quafeltebyfaisal@gmail.com" },
               ].map((row) => (
                 <a
                   key={row.label}
                   href={row.href}
-                  {...(row.href.startsWith("https://")
-                    ? { target: "_blank", rel: "noreferrer" }
-                    : {})}
-                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] px-4 py-3.5 transition hover:border-[var(--brand-500)]/50"
+                  {...(row.href.startsWith("https://") ? { target: "_blank", rel: "noreferrer" } : {})}
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-[14px] border border-[var(--border)]/70 bg-[var(--surface)] px-3.5 py-2.5 transition hover:border-[var(--brand-500)]/50"
                 >
-                  <span className="flex items-center gap-2.5 font-semibold">
-                    <span className="text-[var(--brand-700)]">
-                      <Icon d={ICONS.phone} />
-                    </span>
+                  <span className="flex items-center gap-2 font-semibold">
+                    <span className="text-[var(--brand-700)]"><Icon d={ICONS.phone} /></span>
                     {row.label}
                   </span>
-                  <span dir={row.dir} className="break-all text-sm font-bold text-[var(--brand-700)] sm:text-base">
-                    {row.value}
-                  </span>
+                  <span dir="ltr" className="break-all font-bold text-[var(--brand-700)]">{row.value}</span>
                 </a>
               ))}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <a
-                  href={FACEBOOK_PAGE}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-h-10 items-center rounded-full bg-[var(--accent)] px-4 py-1.5 text-sm font-bold text-white transition hover:bg-[var(--brand-700)]"
-                >
-                  فيسبوك
+              <div className="flex items-center gap-2.5 pt-1.5">
+                <a href={FACEBOOK_PAGE} target="_blank" rel="noreferrer" aria-label="صفحتنا على فيسبوك" title="فيسبوك" className="flex h-11 w-11 items-center justify-center rounded-full bg-[#1877f2] text-white transition hover:brightness-110">
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5z"/></svg>
                 </a>
-                <a
-                  href={INSTAGRAM_PAGE}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-h-10 items-center rounded-full bg-[var(--accent)] px-4 py-1.5 text-sm font-bold text-white transition hover:bg-[var(--brand-700)]"
-                >
-                  إنستجرام
+                <a href={INSTAGRAM_PAGE} target="_blank" rel="noreferrer" aria-label="حسابنا على إنستجرام" title="إنستجرام" className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white transition hover:brightness-110">
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg>
                 </a>
-                {["يوتيوب", "تيك توك"].map((s) => (
-                  <span
-                    key={s}
-                    aria-disabled="true"
-                    className="inline-flex min-h-10 items-center rounded-full border border-dashed border-[var(--border)] px-4 py-1.5 text-sm font-semibold text-[var(--dim)]"
-                  >
-                    {s} — قريبًا
-                  </span>
-                ))}
+                <span aria-disabled="true" aria-label="يوتيوب — قريبًا" title="يوتيوب — قريبًا" className="flex h-11 w-11 items-center justify-center rounded-full bg-[#ff0000]/35 text-white/80">
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8c1.6.4 7.8.4 7.8.4s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8zM10 15.2V8.8L15.5 12z"/></svg>
+                </span>
+                <span aria-disabled="true" aria-label="تيك توك — قريبًا" title="تيك توك — قريبًا" className="flex h-11 w-11 items-center justify-center rounded-full bg-black/35 text-white/80">
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><path d="M16.6 3c.4 2 1.8 3.6 3.9 3.9v3c-1.5 0-2.9-.5-3.9-1.3v6.6c0 3.4-2.4 5.8-5.6 5.8A5.5 5.5 0 0 1 5.5 15c0-3.2 2.6-5.7 6-5.5v3.1c-1.6-.3-3 .8-3 2.4 0 1.4 1.1 2.5 2.5 2.5 1.5 0 2.6-1.1 2.6-2.9V3h3z"/></svg>
+                </span>
+                <span className="text-xs text-[var(--dim)]">يوتيوب وتيك توك قريبًا</span>
               </div>
             </div>
           </div>
@@ -991,14 +958,25 @@ function PublicSite() {
       </section>)}
 
 
-      <section id="privacy" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-9">
-        <SectionHeading title="سياسة الخصوصية" sub="بياناتك بتستخدم لتشغيل بوابة المتطوعين وتنظيم القوافل بس." />
-        <div className="mt-5 grid gap-3 text-sm leading-relaxed text-[var(--dim)] sm:grid-cols-2">
-          <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">إيه اللي بنجمعه؟</strong><br/>بيانات التسجيل اللي بتكتبها، وصورة البطاقة والصورة الشخصية، وسجل تقديمك وحضورك في الفعاليات.</p>
-          <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">مين بيشوفها؟</strong><br/>إدارة الفرع والكادر المسؤول بس. صورة البطاقة والصورة الشخصية والتقييم وملاحظات الإدارة مش بتظهر للمتطوعين التانيين ولا على الصفحة العامة.</p>
-          <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">الباسورد والمسودة</strong><br/>الباسورد بيتحفظ مشفر ومش بيظهر للإدارة. مسودة التسجيل بتتحفظ على جهازك بس، من غير الباسورد أو الصور، وبتتمسح بعد التسجيل أو بعد 7 أيام.</p>
-          <p className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4"><strong className="text-[var(--text)]">سميع القوافل والإشعارات</strong><br/>ما تبعتش لسميع باسورد أو بيانات حساسة. إشعارات الموبايل اختيارية وتقدر تقفلها في أي وقت. لطلب تصحيح أو حذف بياناتك كلّم الموارد البشرية (HR) على hr.quafeltebyfaisal@gmail.com.</p>
-        </div>
+      <section id="privacy" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-6">
+        <details className="group rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] px-4 py-4 sm:px-5">
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-2 [&::-webkit-details-marker]:hidden">
+            <span>
+              <span className="block text-lg font-extrabold text-[var(--text)]">سياسة الخصوصية</span>
+              <span className="mt-0.5 block text-sm text-[var(--dim)]">بياناتك لتشغيل بوابة المتطوعين وتنظيم القوافل بس · آخر تحديث: 28 ديسمبر 2026</span>
+            </span>
+            <span className="inline-flex min-h-10 items-center rounded-full bg-[var(--accent)] px-4 py-1.5 text-sm font-bold text-white">
+              <span className="group-open:hidden">اقرأ سياسة الخصوصية</span>
+              <span className="hidden group-open:inline">اقفل السياسة</span>
+            </span>
+          </summary>
+          <div className="mt-4 grid gap-3 text-sm leading-relaxed text-[var(--dim)] sm:grid-cols-2">
+            <p className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--brand-50)]/50 p-4"><strong className="text-[var(--text)]">🗂️ إيه اللي بنجمعه؟</strong><br/>بيانات التسجيل اللي بتكتبها، وصورة البطاقة والصورة الشخصية، وسجل تقديمك وحضورك في الفعاليات.</p>
+            <p className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--brand-50)]/50 p-4"><strong className="text-[var(--text)]">👀 مين بيشوفها؟</strong><br/>إدارة الفرع والكادر المسؤول بس. صورة البطاقة والصورة الشخصية والتقييم وملاحظات الإدارة مش بتظهر للمتطوعين التانيين ولا على الصفحة العامة.</p>
+            <p className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--brand-50)]/50 p-4"><strong className="text-[var(--text)]">🔒 الباسورد والمسودة</strong><br/>الباسورد بيتحفظ مشفر ومش بيظهر للإدارة. مسودة التسجيل بتتحفظ على جهازك بس، من غير الباسورد أو الصور، وبتتمسح بعد التسجيل أو بعد 7 أيام.</p>
+            <p className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--brand-50)]/50 p-4"><strong className="text-[var(--text)]">💬 سميع القوافل والإشعارات</strong><br/>ما تبعتش لسميع باسورد أو بيانات حساسة. إشعارات الموبايل اختيارية وتقدر تقفلها في أي وقت. لطلب تصحيح أو حذف بياناتك كلّم الموارد البشرية (HR) على hr.quafeltebyfaisal@gmail.com.</p>
+          </div>
+        </details>
       </section>
 
       {/* الفوتر */}
