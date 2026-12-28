@@ -1124,7 +1124,11 @@ async function volunteerHome(request,env){
    const mine=await env.DB.prepare('SELECT option_id FROM poll_votes WHERE poll_id=? AND volunteer_id=?').bind(p.id,v.id).first();
    p.myOptionId=mine?.option_id||null;
  }
- const board=await env.DB.prepare('SELECT id FROM admins WHERE lower(email)=lower(?)').bind(v.email).first().catch(()=>null);return {profile:profile(v),events:await eventRows(env,v.id,!!board),announcements:ann,unreadCount:ann.filter(a=>!a.isRead).length,polls};
+ const board=await env.DB.prepare('SELECT id FROM admins WHERE lower(email)=lower(?)').bind(v.email).first().catch(()=>null);
+ let events=await eventRows(env,v.id,!!board);
+ // اللي حضر الانترفيو واتعتمد (أو اتخطى باعتماد) ما يظهرلوش إيفنت الانترفيو تاني
+ if(interviewCleared(v)) events=events.filter(e=>e.kind!=='interview');
+ return {profile:profile(v),events,announcements:ann,unreadCount:ann.filter(a=>!a.isRead).length,polls};
 }
 async function approvedVolunteer(request,env){
  const s=await requireSession(request,env,'volunteer');
