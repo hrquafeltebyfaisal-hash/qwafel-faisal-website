@@ -1,7 +1,7 @@
 // Static site data split from App.tsx (images, committees, hero, links).
 export const sliderDeparture = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-departure.webp?v=20261226";
 export const sliderOrganization = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-organization.webp?v=20261226";
-export const sliderLab = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-lab.webp?v=20261226";
+export const sliderLab = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-lab.webp?v=20261228";
 export const sliderPharmacyWindow = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-pharmacy-window.webp?v=20261226";
 export const committeeExplore = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-explore.webp?v=20261226";
 export const committeePublicity = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-publicity.webp?v=20261226";
@@ -9,7 +9,7 @@ export const committeeClinics = "https://qwafel-faisal-website.hr-quafeltebyfais
 export const committeeInfection = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-infection.webp?v=20261226";
 export const committeeDoctors = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-doctors.webp?v=20261226";
 export const committeeOrganization = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-organization.webp?v=20261226";
-export const committeeLab = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-lab.webp?v=20261226";
+export const committeeLab = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-lab.webp?v=20261228";
 export const committeePharmacy = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-pharmacy.webp?v=20261226";
 export const committeeAwareness = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-awareness.webp?v=20261226";
 export const committeeMedia = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committee-media.webp?v=20261226";
