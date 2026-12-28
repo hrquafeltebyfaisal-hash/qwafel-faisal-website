@@ -348,7 +348,7 @@ export function App() {
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
       {view === "volunteer" && profile ? (
-        <AppShell title="بوابة المتطوعين" subtitle="قوافلك وإعلاناتك وملفك في مكان واحد" onBack={backToSite}>
+        <AppShell title="بوابة المتطوعين" subtitle="قوافلك وإعلاماتك وملفك في مكان واحد" onBack={backToSite}>
           <VolunteerPortal profile={profile} notice={notice} onLogout={() => {
             const t = currentToken("volunteer");
             void logoutApi(t).catch(() => {});
@@ -1769,7 +1769,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
     </div>
    </div>
   </div>;})()}
-  <BottomNav primary="events" tab={tab} onChange={k=>{setTab(k);setSelectedEventId(null);}} items={[["announcements","الإعلانات",ICONS.bell,home?.unreadCount||0],["polls","الاستطلاعات",ICONS.chart],["events","الفعاليات",ICONS.calendar],["feedback","اقتراح",ICONS.message],["profile","ملفي",ICONS.user]]}/>
+  <BottomNav primary="events" tab={tab} onChange={k=>{setTab(k);setSelectedEventId(null);}} items={[["announcements","إعلامات",ICONS.bell,home?.unreadCount||0],["polls","الاستطلاعات",ICONS.chart],["events","الفعاليات",ICONS.calendar],["feedback","اقتراح",ICONS.message],["profile","ملفي",ICONS.user]]}/>
   {!home?<Loading/>:<>
   <div className="mt-5 grid gap-3">
    {tab==="announcements"&&home.announcements.map(a=>(
@@ -1831,7 +1831,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
        </div>
       </div>))}
      <p className="text-sm text-[var(--dim)]">سجل تقديمك بيظهر في تبويب القوافل والفعاليات جنب كل فعالية قدمت فيها.</p></div>;})()}
-   {tab==="events"&&home.events.length===0&&<p className="text-sm text-[var(--dim)]">مفيش إعلانات أو فعاليات معلنة دلوقتي.</p>}
+   {tab==="events"&&home.events.length===0&&<p className="text-sm text-[var(--dim)]">مفيش إعلامات أو فعاليات معلنة دلوقتي.</p>}
   </div></>}
  </section>;
 }
