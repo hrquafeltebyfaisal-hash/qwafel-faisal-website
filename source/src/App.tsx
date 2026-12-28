@@ -1822,7 +1822,6 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
         <button className={`${btnPrimary} flex-1`} onClick={()=>setTab("events")}>الفعاليات</button>
         <button className={`${btnGhost} flex-1`} onClick={onLogout}>تسجيل خروج</button>
        </div>
-       <div className="mt-3"><PushToggle/></div>
       </div>
      </div>
      {[
