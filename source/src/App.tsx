@@ -481,6 +481,10 @@ function HeroSlider() {
 
 function PublicSite() {
   const [menuOpen,setMenuOpen]=useState(false);
+  const [portalOpen,setPortalOpen]=useState(()=>typeof window!=="undefined"&&window.location.hash==="#portal");
+  const [atharOpen,setAtharOpen]=useState(false);
+  const openPortal=()=>{setPortalOpen(true);try{history.replaceState(null,"","#portal");}catch{}window.setTimeout(()=>document.getElementById("portal")?.scrollIntoView({behavior:"smooth",block:"start"}),60);};
+  const openAthar=()=>{setAtharOpen(true);window.setTimeout(()=>document.getElementById("athar")?.scrollIntoView({behavior:"smooth",block:"start"}),60);};
   const [eventFilter, setEventFilter] = useState<string>("all");
   const [selectedEvent,setSelectedEvent]=useState<Row|null>(null);
 
@@ -585,6 +589,7 @@ function PublicSite() {
               <a
                 key={l.href}
                 href={l.href}
+                onClick={l.href==="#portal"?(e)=>{e.preventDefault();openPortal();}:undefined}
                 className="whitespace-nowrap rounded-full px-3 py-2 text-sm text-[var(--dim)] transition hover:bg-[var(--brand-50)] hover:text-[var(--accent)]"
               >
                 {l.label}
@@ -594,22 +599,21 @@ function PublicSite() {
           <div className="flex items-center gap-2">
             <button type="button" aria-label="قائمة أقسام الموقع" aria-expanded={menuOpen} onClick={()=>setMenuOpen(v=>!v)} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border)] px-3 text-lg font-bold text-[var(--accent)] xl:hidden">{menuOpen?"×":"☰"}</button>
             <a
-              href="#portal"
+              href="#portal" onClick={(e)=>{e.preventDefault();openPortal();}}
               className="hidden min-h-10 items-center rounded-full px-3 py-1.5 text-sm font-semibold text-[var(--accent)] transition hover:bg-[var(--brand-50)] sm:inline-flex"
             >
               دخول
             </a>
             <a
-              href={donateHref}
-              target="_blank"
-              rel="noreferrer"
+              href="#athar"
+              onClick={(e)=>{e.preventDefault();openAthar();}}
               className={`${btnAmber} !min-h-10 whitespace-nowrap !px-4 !py-1.5 text-sm`}
             >
               <Icon d={ICONS.heart} />
               تبرع
             </a>
             <a
-              href="#portal"
+              href="#portal" onClick={(e)=>{e.preventDefault();openPortal();}}
               className={`${btnPrimary} !min-h-10 whitespace-nowrap !px-4 !py-1.5 text-sm`}
             >
               تطوع
@@ -617,7 +621,7 @@ function PublicSite() {
           </div>
         </div>
         {menuOpen&&<nav aria-label="قائمة الموبايل" className="border-t border-[var(--border)]/60 px-4 py-2 xl:hidden">
-          {NAV_LINKS.map(l=><a key={l.href} href={l.href} onClick={()=>setMenuOpen(false)} className="block rounded-xl px-3 py-2.5 font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">{l.label}</a>)}
+          {NAV_LINKS.map(l=><a key={l.href} href={l.href} onClick={(e)=>{setMenuOpen(false);if(l.href==="#portal"){e.preventDefault();openPortal();}}} className="block rounded-xl px-3 py-2.5 font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">{l.label}</a>)}
           <a href="#privacy" onClick={()=>setMenuOpen(false)} className="block rounded-xl px-3 py-2.5 font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">سياسة الخصوصية</a>
         </nav>}
       </header>
@@ -640,7 +644,7 @@ function PublicSite() {
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <a
-              href="#portal"
+              href="#portal" onClick={(e)=>{e.preventDefault();openPortal();}}
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-7 py-3 text-base font-bold text-[#013a75] transition hover:bg-white/90"
             >
               تطوع معانا
@@ -656,7 +660,7 @@ function PublicSite() {
               تبرع
             </a>
             <a
-              href="#portal"
+              href="#portal" onClick={(e)=>{e.preventDefault();openPortal();}}
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/50 px-6 py-3 text-base font-semibold text-white backdrop-blur transition hover:bg-white/10"
             >
               دخول المتطوعين
@@ -788,17 +792,17 @@ function PublicSite() {
                 عليها.
               </p>
               <a
-                href="#portal"
+                href="#portal" onClick={(e)=>{e.preventDefault();openPortal();}}
                 className={`${btnPrimary} mt-4`}
               >
                 سجّل كمتطوع
               </a>
             </div>
           ) : (
-            selectedEvent ? <div className="mt-7"><EventDetails event={selectedEvent} onBack={()=>setSelectedEvent(null)} actions={<a href="#portal" className={btnPrimary}>قدّم من البوابة</a>}/></div> :
+            selectedEvent ? <div className="mt-7"><EventDetails event={selectedEvent} onBack={()=>setSelectedEvent(null)} actions={<a href="#portal" onClick={(e)=>{e.preventDefault();openPortal();}} className={btnPrimary}>قدّم من البوابة</a>}/></div> :
             <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {visibleEvents.map((e:Row) => (
-                <PublicEventCard key={e.id} event={e as never} onOpen={()=>{setSelectedEvent(e);window.scrollTo({top:0,behavior:"smooth"});}} />
+                <PublicEventCard key={e.id} event={e as never} onApply={openPortal} onOpen={()=>{setSelectedEvent(e);window.scrollTo({top:0,behavior:"smooth"});}} />
               ))}
             </div>
           )}
@@ -806,62 +810,62 @@ function PublicSite() {
       </section>
 
 
-      {/* حملة أثر نرى */}
-      <section id="athar" className="scroll-mt-20 bg-[var(--surface)] py-9 lg:py-11">
+      {/* حملة أثر نرى: كارت مختصر، والتفاصيل للي عايز يتبرع */}
+      <section id="athar" className="scroll-mt-20 bg-[var(--surface)] py-6 lg:py-8">
         <div className="mx-auto w-full max-w-6xl px-4">
-          <SectionHeading
-            title="حملة أثر نرى"
-            sub="حملة مستقلة للعيون، منفصلة عن تبرعات كامب الوادي. التبرع بيتم بالتواصل مع واتساب الفرع وتحديد إن التبرع لحملة أثر نرى."
-          />
-          <div className={`${cardCls} mt-7`}>
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <p className="font-[family-name:var(--font-display)] text-xl font-bold">
-                اتجمع {arNum(1400)} من {arNum(3000)} جنيه
-              </p>
-              <p className="text-sm font-semibold text-[var(--dim)]">
-                فاضل {arNum(1600)} جنيه
+          <div className={`${cardCls} !p-5`}>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <h2 className="font-[family-name:var(--font-display)] text-xl font-bold">حملة أثر نرى</h2>
+              <p className="text-sm font-bold text-[var(--accent-deep)] dark:text-[var(--text)]">
+                اتجمع {arNum(1400)} من {arNum(3000)} جنيه · فاضل {arNum(1600)}
               </p>
             </div>
+            <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+              حملة مستقلة لعمليات العيون، منفصلة عن تبرعات كامب الوادي.
+            </p>
             <div
-              className="mt-4 h-3 overflow-hidden rounded-full bg-[var(--brand-50)]"
+              className="mt-3 h-2.5 overflow-hidden rounded-full bg-[var(--brand-50)]"
               role="progressbar"
               aria-label="تقدم حملة أثر نرى"
               aria-valuemin={0}
               aria-valuemax={3000}
               aria-valuenow={1400}
             >
-              <div
-                className="h-full rounded-full bg-[var(--teal)]"
-                style={{ width: `${(1400 / 3000) * 100}%` }}
-              />
+              <div className="h-full rounded-full bg-[var(--teal)]" style={{ width: `${(1400 / 3000) * 100}%` }} />
             </div>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                { t: "الهدف", s: `${arNum(3000)} جنيه` },
-                { t: "قيمة السهم", s: `${arNum(100)} جنيه` },
-                { t: "اتجمع", s: `${arNum(1400)} جنيه (${arNum(14)} سهم)` },
-                { t: "فاضل", s: `${arNum(1600)} جنيه (${arNum(16)} سهم)` },
-              ].map((f) => (
-                <div
-                  key={f.t}
-                  className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--brand-50)]/60 p-4 text-center"
-                >
-                  <h3 className="text-sm font-bold text-[var(--dim)]">{f.t}</h3>
-                  <p className="mt-1 font-[family-name:var(--font-display)] text-lg font-bold text-[var(--accent-deep)] dark:text-[var(--text)]">
-                    {f.s}
-                  </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" aria-expanded={atharOpen} onClick={()=>setAtharOpen(v=>!v)} className={btnAmber}>
+                <Icon d={ICONS.heart} />
+                اتبرع لحملة أثر نرى
+              </button>
+              <button type="button" aria-expanded={atharOpen} onClick={()=>setAtharOpen(v=>!v)} className={btnGhost}>
+                {atharOpen ? "إخفاء التفاصيل" : "تفاصيل الحملة"}
+              </button>
+            </div>
+            {atharOpen && (
+              <div className="mt-5">
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  {[
+                    { t: "الهدف", s: `${arNum(3000)} جنيه` },
+                    { t: "قيمة السهم", s: `${arNum(100)} جنيه` },
+                    { t: "اتجمع", s: `${arNum(1400)} جنيه (${arNum(14)} سهم)` },
+                    { t: "فاضل", s: `${arNum(1600)} جنيه (${arNum(16)} سهم)` },
+                  ].map((f) => (
+                    <div key={f.t} className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--brand-50)]/60 p-4 text-center">
+                      <h3 className="text-sm font-bold text-[var(--dim)]">{f.t}</h3>
+                      <p className="mt-1 font-[family-name:var(--font-display)] text-lg font-bold text-[var(--accent-deep)] dark:text-[var(--text)]">{f.s}</p>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-            <a
-              href={atharDonateHref}
-              target="_blank"
-              rel="noreferrer"
-              className={`${btnAmber} mt-6`}
-            >
-              <Icon d={ICONS.heart} />
-              اتبرع لحملة أثر نرى
-            </a>
+                <p className="mt-4 text-sm leading-relaxed text-[var(--dim)]">
+                  التبرع بيتم بالتواصل مع واتساب الفرع وتحديد إن التبرع لحملة أثر نرى.
+                </p>
+                <a href={atharDonateHref} target="_blank" rel="noreferrer" className={`${btnAmber} mt-3`}>
+                  <Icon d={ICONS.heart} />
+                  اتبرع عن طريق واتساب الفرع
+                </a>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -977,13 +981,14 @@ function PublicSite() {
       </section>
 
       {/* بوابة المتطوعين: دخول بالاسم أو الرقم أو الإيميل + الباسورد / تسجيل 3 خطوات */}
+      {portalOpen&&(
       <section id="portal" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-9 lg:py-11">
         <div className="mx-auto grid max-w-2xl overflow-hidden rounded-[18px] border border-[var(--border)]/70 shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]">
           <div className="bg-[var(--surface)] p-6 sm:p-8">
             <PortalAccess />
           </div>
         </div>
-      </section>
+      </section>)}
 
 
       <section id="privacy" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-9">
@@ -1242,10 +1247,10 @@ function EventDetails({event,onBack,actions,applicants,applicantActions,attendan
 }
 
 
-function PublicEventCard({ event,onOpen }: { event: PublicEvent;onOpen?:()=>void }) {
+function PublicEventCard({ event,onOpen,onApply }: { event: PublicEvent;onOpen?:()=>void;onApply?:()=>void }) {
   const full = event.capacity != null && event.approvedCount != null && event.approvedCount >= event.capacity;
   return (
-    <article role="button" tabIndex={0} onClick={onOpen} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onOpen?.();}}} className="flex cursor-pointer flex-col rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 shadow-[0_1px_2px_rgba(1,42,85,0.06)] transition hover:-translate-y-0.5 hover:border-[var(--brand-500)]/50 hover:shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]">
+    <article role="button" tabIndex={0} onClick={onOpen} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onOpen?.();}}} className="flex cursor-pointer flex-col rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(1,42,85,0.06)] transition hover:-translate-y-0.5 hover:border-[var(--brand-500)]/50 hover:shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`${chipCls} bg-[var(--brand-50)] text-[var(--brand-700)]`}>
           {KIND_LABELS[event.kind] ?? event.kind}
@@ -1256,7 +1261,7 @@ function PublicEventCard({ event,onOpen }: { event: PublicEvent;onOpen?:()=>void
           </span>
         )}
       </div>
-      <h3 className="mt-2.5 font-[family-name:var(--font-display)] text-xl font-bold leading-snug">
+      <h3 className="mt-2 font-[family-name:var(--font-display)] text-lg font-bold leading-snug">
         {event.title}
       </h3>
       <div className="mt-2 grid gap-1.5 text-sm text-[var(--dim)]">
@@ -1271,20 +1276,12 @@ function PublicEventCard({ event,onOpen }: { event: PublicEvent;onOpen?:()=>void
             </span>
           )}
         </p>
-        {event.location && (
-          <p className="flex items-center gap-2">
-            <span className="text-[var(--brand-700)]">
-              <PinIcon />
-            </span>
-            {event.location}
-          </p>
-        )}
       </div>
-      <div className="mt-auto flex items-center justify-between gap-3 pt-4">
+      <div className="mt-auto flex items-center justify-between gap-3 pt-3">
         <button type="button" onClick={e=>{e.stopPropagation();onOpen?.();}} className={`${btnGhost} !min-h-10 !px-4 !py-1.5 text-sm`}>التفاصيل</button>
         <a
           href="#portal"
-          onClick={e=>e.stopPropagation()}
+          onClick={e=>{e.stopPropagation();if(onApply){e.preventDefault();onApply();}}}
           className={`${btnPrimary} !min-h-10 !px-4 !py-1.5 text-sm`}
         >
           قدّم من البوابة
@@ -1680,13 +1677,11 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
    {(tab==="home"||tab==="events")&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span><button className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.")}>إلغاء التقديم</button>{e.myAttendance==="present"&&<button className={btnPrimary} onClick={()=>downloadCertificate(e,home?.profile||profile)}>شهادة الحضور</button>}</>:<button className={btnPrimary} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={()=>e.kind==="interview"?void act(()=>applyEvent(token,e.id),"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل."):setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)})}>{e.kind==="interview"?"سجّل في الانترفيو":"قدّم"}</button>}/>:null;})()}
    {(tab==="home"||tab==="events")&&selectedEventId===null&&home.events.map(e=>(
     <article key={e.id} role="button" tabIndex={0} onClick={()=>{setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}} onKeyDown={ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();setSelectedEventId(e.id);}}} className="cursor-pointer rounded-2xl border border-[var(--border)] p-4 transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
-     <div className="flex flex-wrap justify-between gap-2"><strong>{e.title}</strong><span className="text-sm font-bold">{KIND_LABELS[e.kind]??e.kind}</span></div>
-     <p className="mt-1 text-sm text-[var(--dim)]">{formatDateRangeAr(e.date,e.end_date)}{e.time?` · ${e.time}`:""}{e.location?` · ${e.location}`:""}</p>
-     {e.description&&<p className="mt-1 text-sm text-[var(--dim)]">{e.description}</p>}
-     {e.approvedCount!==undefined&&<p className="mt-1 text-sm font-semibold">{e.approvedCount} مقبول{e.capacity?` من ${e.capacity}`:""} · {e.pendingCount} قيد المراجعة</p>}
+     <div className="flex flex-wrap items-center justify-between gap-2"><strong>{e.title}</strong><span className="rounded-full bg-[var(--brand-50)] px-2.5 py-0.5 text-xs font-bold text-[var(--brand-700)]">{KIND_LABELS[e.kind]??e.kind}</span></div>
+     <p className="mt-1 text-sm text-[var(--dim)]">{formatDateRangeAr(e.date,e.end_date)}{e.time?` · ${e.time}`:""}</p>
      {e.myStatus?<div className="mt-2 flex items-center gap-2"><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span>
-       <button className={btnGhost} onClick={ev=>{ev.stopPropagation();void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.");}}>إلغاء التقديم</button></div>
-      :<button className={`${btnPrimary} mt-2`} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={ev=>{ev.stopPropagation();if(e.kind==="interview")void act(()=>applyEvent(token,e.id),"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.");else setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)});}}>{e.kind==="interview"?"سجّل في الانترفيو":"قدّم"}</button>}
+       <button className={btnGhost} onClick={ev=>{ev.stopPropagation();void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.");}}>إلغاء التقديم</button><button type="button" className={btnGhost} onClick={ev=>{ev.stopPropagation();setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}}>التفاصيل</button></div>
+      :<button className={`${btnPrimary} mt-2`} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={ev=>{ev.stopPropagation();if(e.kind==="interview")void act(()=>applyEvent(token,e.id),"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.");else setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)});}}>{e.kind==="interview"?"سجّل في الانترفيو":"قدّم"}</button>}<button type="button" className={`${btnGhost} mt-2 mr-2`} onClick={ev=>{ev.stopPropagation();setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}}>التفاصيل</button>
     </article>))}
    {tab==="polls"&&home.polls.map(p=>{const total=p.options.reduce((a,o)=>a+o.votes,0);return(
     <article key={p.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{p.question}</strong>
@@ -1704,12 +1699,8 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <button className={btnPrimary}>ابعت للإدارة</button></form>}
    {tab==="profile"&&(()=>{const me=home?.profile||profile;const ivLabel=me.interviewStatus==="attended"?"حضر الانترفيو ✓":me.interviewStatus==="skip_approved"?"اتخطى باعتماد الأدمن ✓":me.interviewStatus==="skip_pending"?"طلب تخطي مستني اعتماد الأدمن":me.interviewRequired?`لازم يحضر انترفيو آخر سبت من الشهر${me.nextInterviewDate?` — الجاي ${formatDateAr(me.nextInterviewDate)}`:""}`:"مش مطلوب";const initials=profile.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("");const rowIcon=(k:string)=>k.includes("موبايل")||k.includes("طوارئ")&&k.includes("رقم")?ICONS.phone:k.includes("إيميل")?ICONS.mail:k.includes("لجنة")?ICONS.users:k.includes("حالة")||k.includes("انترفيو")?ICONS.check:k.includes("تاريخ")?ICONS.calendar:k.includes("محافظة")||k.includes("عنوان")?ICONS.home:k.includes("صحة")||k.includes("سفر")?ICONS.heart:k.includes("حظر")?ICONS.shield:ICONS.user;return <div className="grid gap-3">
      <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
-      <div className="relative">
-       <img src={sliderOrganization} alt="" width={1600} height={900} className="h-36 w-full object-cover sm:h-48"/>
-       <div className="absolute inset-0 bg-gradient-to-t from-black/35 to-transparent"/>
-      </div>
-      <div className="relative px-4 pb-4">
-       <div className="-mt-14 mb-2 flex items-end justify-between gap-3 sm:-mt-16">
+      <div className="bg-[var(--brand-50)]/70 px-4 py-5">
+       <div className="mb-2 flex items-end justify-between gap-3">
         {me.personalPhoto?<img src={me.personalPhoto} alt={`صورة ${profile.name}`} width={800} height={800} className="h-28 w-28 rounded-full border-4 border-[var(--surface)] object-cover shadow-md sm:h-32 sm:w-32"/>
         :<div aria-hidden className="flex h-28 w-28 items-center justify-center rounded-full border-4 border-[var(--surface)] bg-[var(--accent)] font-[family-name:var(--font-display)] text-4xl font-bold text-white shadow-md sm:h-32 sm:w-32">{initials}</div>}
        </div>
