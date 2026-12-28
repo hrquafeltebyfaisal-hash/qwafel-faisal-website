@@ -419,41 +419,6 @@ function HeroSlider() {
     return () => window.clearInterval(t);
   }, [paused, index]);
 
-  // Manual swipe on the whole hero (the text layer sits above the slider,
-  // so listen on the parent section). Horizontal-dominant swipes only,
-  // so vertical page scrolling is never hijacked.
-  useEffect(() => {
-    const section = rootRef.current?.closest("section");
-    if (!section) return;
-    let startX = 0;
-    let startY = 0;
-    const onStart = (e: TouchEvent) => {
-      const t = e.changedTouches[0];
-      if (!t) return;
-      startX = t.clientX;
-      startY = t.clientY;
-    };
-    const onEnd = (e: TouchEvent) => {
-      const t = e.changedTouches[0];
-      if (!t) return;
-      const dx = t.clientX - startX;
-      const dy = t.clientY - startY;
-      if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-      // Swipe left → next slide, swipe right → previous slide.
-      setIndex((i) =>
-        dx < 0
-          ? (i + 1) % SLIDES.length
-          : (i - 1 + SLIDES.length) % SLIDES.length,
-      );
-    };
-    section.addEventListener("touchstart", onStart, { passive: true });
-    section.addEventListener("touchend", onEnd, { passive: true });
-    return () => {
-      section.removeEventListener("touchstart", onStart);
-      section.removeEventListener("touchend", onEnd);
-    };
-  }, []);
-
   const slide = SLIDES[index] ?? SLIDES[0]!;
 
   return (
@@ -561,9 +526,13 @@ const BLOG_POSTS = [
 
 function BlogOverlay({ onClose }: { onClose: () => void }) {
   const [postId, setPostId] = useState<string | null>(null);
+  const blogTouch=useRef<{x:number;y:number;skip:boolean}|null>(null);
+  const skipSwipe=(target:HTMLElement)=>Boolean(target.closest("input,textarea,select,[data-no-swipe]"))||(()=>{let el:HTMLElement|null=target;while(el){const st=getComputedStyle(el);if((st.overflowX==="auto"||st.overflowX==="scroll")&&el.scrollWidth>el.clientWidth+4)return true;el=el.parentElement;}return false;})();
+  const onBlogTouchStart=(e:React.TouchEvent)=>{const t=e.touches[0];if(!t)return;blogTouch.current={x:t.clientX,y:t.clientY,skip:skipSwipe(e.target as HTMLElement)};};
+  const onBlogTouchEnd=(e:React.TouchEvent)=>{const start=blogTouch.current;blogTouch.current=null;if(!start||start.skip)return;const t=e.changedTouches[0];if(!t)return;const dx=t.clientX-start.x;const dy=t.clientY-start.y;if(dx>70&&Math.abs(dy)<60)onClose();};
   const post = BLOG_POSTS.find((b) => b.id === postId) || null;
   return (
-    <div className="fixed inset-0 z-40 overflow-y-auto bg-[var(--bg,#f4f7fb)]" role="dialog" aria-label="حكايات القوافل">
+    <div onTouchStart={onBlogTouchStart} onTouchEnd={onBlogTouchEnd} className="fixed inset-0 z-40 overflow-y-auto bg-[var(--bg,#f4f7fb)]" role="dialog" aria-label="حكايات القوافل">
       <div className="mx-auto w-full max-w-3xl px-4 py-6 pb-28">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[var(--accent-deep)]">حكايات القوافل</h2>
@@ -612,7 +581,7 @@ function PublicSite() {
   const [heroCtaVisible,setHeroCtaVisible]=useState(true);
   const [blogOpen,setBlogOpen]=useState(false);
   const touchStart=useRef<{x:number;y:number;skip:boolean}|null>(null);
-  const onTouchStart=(e:React.TouchEvent)=>{const t=e.touches[0];if(!t)return;const target=e.target as HTMLElement;touchStart.current={x:t.clientX,y:t.clientY,skip:Boolean(target.closest("#home,button,a,input,textarea,select,[data-no-swipe]"))};};
+  const onTouchStart=(e:React.TouchEvent)=>{const t=e.touches[0];if(!t)return;const target=e.target as HTMLElement;touchStart.current={x:t.clientX,y:t.clientY,skip:Boolean(target.closest("input,textarea,select,[data-no-swipe]"))||(()=>{let el:HTMLElement|null=target;while(el){const st=getComputedStyle(el);if((st.overflowX==="auto"||st.overflowX==="scroll")&&el.scrollWidth>el.clientWidth+4)return true;el=el.parentElement;}return false;})()};};
   const onTouchEnd=(e:React.TouchEvent)=>{const start=touchStart.current;touchStart.current=null;if(!start||start.skip||blogOpen)return;const t=e.changedTouches[0];if(!t)return;const dx=t.clientX-start.x;const dy=t.clientY-start.y;if(dx<-70&&Math.abs(dy)<60)setBlogOpen(true);};
   const heroCtaRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
