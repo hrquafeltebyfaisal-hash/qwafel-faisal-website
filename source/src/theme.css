@@ -134,3 +134,9 @@
 @supports (width: progress(1, 0, 2)) {
   .goal-progress__fill { width: progress(var(--value), 0, var(--max)); }
 }
+
+/* منتقي فلترة الكادر: Bottom Sheet بيطلع من تحت */
+@media (prefers-reduced-motion: no-preference) {
+  .filter-sheet { animation: qwafel-sheet-up .26s cubic-bezier(.32,.72,.28,1) both; }
+}
+@keyframes qwafel-sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }

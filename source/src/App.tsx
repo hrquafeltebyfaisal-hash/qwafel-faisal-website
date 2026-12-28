@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { sliderDeparture, sliderOrganization, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, atharDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
 import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, subscribePublicPush, unsubscribePublicPush, askAi, processEmailOutbox, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
@@ -1638,9 +1639,9 @@ function PortalAccess() {
               <span className={labelCls}>تاريخ الميلاد * (يوم / شهر / سنة)</span>
               {(()=>{const bd=(draft?.fields?.birthDate||"").split("-");const y=bd[0]||"",mo=bd[1]||"",d=bd[2]||"";const nowY=new Date().getFullYear();return (
               <div className="grid grid-cols-3 gap-2" dir="rtl">
-                <select aria-label="يوم الميلاد" aria-describedby="reg-birth-hint" name="birthDay" required={regStep===1} className={inputCls} defaultValue={d}><option value="" disabled>اليوم</option>{Array.from({length:31},(_,i)=>String(i+1).padStart(2,"0")).map(v=><option key={v} value={v}>{Number(v)}</option>)}</select>
-                <select aria-label="شهر الميلاد" aria-describedby="reg-birth-hint" name="birthMonth" required={regStep===1} className={inputCls} defaultValue={mo}><option value="" disabled>الشهر</option>{["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"].map((n,i)=>{const v=String(i+1).padStart(2,"0");return <option key={v} value={v}>{i+1} — {n}</option>;})}</select>
-                <select aria-label="سنة الميلاد" aria-describedby="reg-birth-hint" name="birthYear" required={regStep===1} className={inputCls} defaultValue={y}><option value="" disabled>السنة</option>{Array.from({length:90},(_,i)=>String(nowY-i)).map(v=><option key={v} value={v}>{v}</option>)}</select>
+                <FilterPicker label="يوم الميلاد" title="اليوم" describedBy="reg-birth-hint" name="birthDay" required={regStep===1} placeholder="اليوم" defaultValue={d} options={Array.from({length:31},(_,i)=>String(i+1).padStart(2,"0")).map(v=>({value:v,label:String(Number(v))}))}/>
+                <FilterPicker label="شهر الميلاد" title="الشهر" describedBy="reg-birth-hint" name="birthMonth" required={regStep===1} placeholder="الشهر" defaultValue={mo} options={["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"].map((n,i)=>({value:String(i+1).padStart(2,"0"),label:`${i+1} — ${n}`}))}/>
+                <FilterPicker label="سنة الميلاد" title="السنة" describedBy="reg-birth-hint" name="birthYear" required={regStep===1} placeholder="السنة" defaultValue={y} searchable options={Array.from({length:90},(_,i)=>String(nowY-i)).map(v=>({value:v,label:v}))}/>
               </div>);})()}
               <p id="reg-birth-hint" className="mt-1 text-xs font-semibold text-[var(--dim)]">اختار اليوم الأول، وبعده الشهر، وبعده السنة.</p>
             </div>
@@ -1649,9 +1650,7 @@ function PortalAccess() {
             {field("الجنسية", "nationality", { placeholder: "مصرية" })}
             <div>
               <label htmlFor="reg-governorate" className={labelCls}>المحافظة *</label>
-              <select id="reg-governorate" name="governorate" required={regStep===1} className={inputCls} defaultValue={draft?.fields?.governorate || ""}>
-                <option value="" disabled>اختار محافظتك</option><option>القاهرة</option><option>الجيزة</option>
-              </select>
+              <FilterPicker id="reg-governorate" label="المحافظة" title="المحافظة" name="governorate" required={regStep===1} placeholder="اختار محافظتك" defaultValue={draft?.fields?.governorate || ""} options={[{value:"القاهرة",label:"القاهرة"},{value:"الجيزة",label:"الجيزة"}]}/>
             </div>
             {field("العنوان بالتفصيل", "address", { placeholder: "الحي / المنطقة / الشارع" })}
             {field("الكلية والفرقة", "college", { placeholder: "مثال: طب بشري — الفرقة الرابعة" })}
@@ -1660,37 +1659,30 @@ function PortalAccess() {
           <div className={regStep===2?"mt-5 grid gap-4 sm:grid-cols-2":"hidden"}>
             <div>
               <label htmlFor="reg-committee" className={labelCls}>اللجنة *</label>
-              <select id="reg-committee" value={committee} onChange={(e) => { setCommittee(e.target.value); if (e.currentTarget.form) saveDraft(e.currentTarget.form, regStep, e.target.value); }} className={inputCls}>
-                {COMMITTEES.map((c) => <option key={c} value={c} disabled={FULL_COMMITTEES.includes(c)}>{committeeLabel(c)}{FULL_COMMITTEES.includes(c)?" — مكتمل":""}</option>)}
-              </select>
+              <FilterPicker id="reg-committee" label="اللجنة" title="اختار لجنتك" value={committee} searchable onChange={(v,form) => { setCommittee(v); if (form) saveDraft(form, regStep, v); }} options={COMMITTEES.map((c) => ({value:c,label:committeeLabel(c),disabled:FULL_COMMITTEES.includes(c),note:FULL_COMMITTEES.includes(c)?"مكتمل":undefined}))}/>
             </div>
             {field("متاح إمتى؟ *", "availability", { required: regStep===2, placeholder: "مثال: الجمعة والسبت / بعد الجامعة" })}
             <div>
               <label htmlFor="reg-returning" className={labelCls}>إنت متطوع قديم وحضرت معانا قبل كده؟ *</label>
-              <select id="reg-returning" name="isReturningVolunteer" aria-describedby="reg-returning-hint" className={inputCls} defaultValue={draft?.fields?.isReturningVolunteer || "no"}>
-                <option value="no">لأ، أنا متطوع جديد</option>
-                <option value="yes">أيوه، حضرت قبل كده وبطلب تخطي الانترفيو</option>
-              </select>
+              <FilterPicker id="reg-returning" label="إنت متطوع قديم وحضرت معانا قبل كده؟" title="حضرت معانا قبل كده؟" describedBy="reg-returning-hint" name="isReturningVolunteer" defaultValue={draft?.fields?.isReturningVolunteer || "no"} options={[{value:"no",label:"لأ، أنا متطوع جديد"},{value:"yes",label:"أيوه، حضرت قبل كده وبطلب تخطي الانترفيو"}]}/>
               <p id="reg-returning-hint" className="mt-1 text-xs font-semibold text-[var(--dim)]">الجديد بيحضر انترفيو آخر سبت من الشهر قبل أي تقديم. تخطي الانترفيو للقديم بيتم باعتماد الأدمن بس، مش تلقائي.</p>
             </div>
             {field("خبرة سابقة", "experience", { placeholder: "شاركت معانا أو في عمل تطوعي قبل كده؟" })}
             <div>
               <label htmlFor="reg-tshirt" className={labelCls}>معاك تي شيرت النشاط؟</label>
-              <select id="reg-tshirt" name="tshirt" className={inputCls} defaultValue={draft?.fields?.tshirt || "لأ"}><option>لأ</option><option>أيوه</option></select>
+              <FilterPicker id="reg-tshirt" label="معاك تي شيرت النشاط؟" title="معاك تي شيرت النشاط؟" name="tshirt" defaultValue={draft?.fields?.tshirt || "لأ"} options={[{value:"لأ",label:"لأ"},{value:"أيوه",label:"أيوه"}]}/>
             </div>
             {field("عايز تتعلم إيه؟", "wantsToLearn", { placeholder: "مهارة أو لجنة عايز تطور نفسك فيها" })}
             {field("أهدافك من التطوع", "goals", { placeholder: "عايز تحقق إيه معانا؟" })}
             {field("عرفت عننا منين؟", "heardFrom", { placeholder: "فيسبوك / صاحب / الجامعة…" })}
             <div>
               <label htmlFor="reg-health" className={labelCls}>عندك مشكلة صحية الإدارة لازم تعرفها؟ *</label>
-              <select id="reg-health" name="hasHealthIssue" className={inputCls} defaultValue={draft?.fields?.hasHealthIssue || "no"}><option value="no">لأ</option><option value="yes">أيوه</option></select>
+              <FilterPicker id="reg-health" label="عندك مشكلة صحية الإدارة لازم تعرفها؟" title="مشكلة صحية؟" name="hasHealthIssue" defaultValue={draft?.fields?.hasHealthIssue || "no"} options={[{value:"no",label:"لأ"},{value:"yes",label:"أيوه"}]}/>
             </div>
             {field("تفاصيل المشكلة الصحية إن وجدت", "healthIssueDetails", { placeholder: "اكتبها باختصار" })}
             <div>
               <label htmlFor="reg-travel" className={labelCls}>عندك مشكلة في السفر للقوافل أو الكامبات؟ *</label>
-              <select id="reg-travel" name="travelIssue" className={inputCls} defaultValue={draft?.fields?.travelIssue || "none"}>
-                <option value="none">لأ، مفيش مشكلة</option><option value="camps_only">الكامبات بس</option><option value="all">القوافل والكامبات</option>
-              </select>
+              <FilterPicker id="reg-travel" label="عندك مشكلة في السفر للقوافل أو الكامبات؟" title="مشكلة في السفر؟" name="travelIssue" defaultValue={draft?.fields?.travelIssue || "none"} options={[{value:"none",label:"لأ، مفيش مشكلة"},{value:"camps_only",label:"الكامبات بس"},{value:"all",label:"القوافل والكامبات"}]}/>
             </div>
             {field("تفاصيل مشكلة السفر إن وجدت", "travelIssueDetails", { placeholder: "اكتبها باختصار" })}
           </div>
@@ -1801,7 +1793,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      {p.status!=="open"&&<p className="mt-2 text-sm text-[var(--dim)]">الاستطلاع مقفول.</p>}
     </article>);})}
    {tab==="feedback"&&<form className="grid gap-3" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void act(()=>sendFeedback(token,String(fd.get("kind")),String(fd.get("message"))),"وصلت للإدارة، شكرًا.");e.currentTarget.reset();}}>
-     <select name="kind" className={inputCls}><option value="suggestion">اقتراح</option><option value="complaint">شكوى</option></select>
+     <FilterPicker label="نوع الرسالة" title="نوع الرسالة" name="kind" defaultValue="suggestion" options={[{value:"suggestion",label:"اقتراح"},{value:"complaint",label:"شكوى"}]}/>
      <textarea name="message" required minLength={3} rows={5} className={inputCls} placeholder="اكتب اقتراحك أو شكواك"/>
      <button className={btnPrimary}>ابعت للإدارة</button></form>}
    {tab==="profile"&&(()=>{const me=home?.profile||profile;const ivLabel=me.interviewStatus==="attended"?"حضر الانترفيو ✓":me.interviewStatus==="skip_approved"?"اتخطى باعتماد الأدمن ✓":me.interviewStatus==="skip_pending"?"طلب تخطي مستني اعتماد الأدمن":me.interviewRequired?`لازم يحضر انترفيو آخر سبت من الشهر${me.nextInterviewDate?` — الجاي ${formatDateAr(me.nextInterviewDate)}`:""}`:"مش مطلوب";const initials=profile.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("");const rowIcon=(k:string)=>k.includes("موبايل")||k.includes("طوارئ")&&k.includes("رقم")?ICONS.phone:k.includes("إيميل")?ICONS.mail:k.includes("لجنة")?ICONS.users:k.includes("حالة")||k.includes("انترفيو")?ICONS.check:k.includes("تاريخ")?ICONS.calendar:k.includes("محافظة")||k.includes("عنوان")?ICONS.home:k.includes("صحة")||k.includes("سفر")?ICONS.heart:k.includes("حظر")?ICONS.shield:ICONS.user;return <div className="grid gap-3">
@@ -1864,12 +1856,103 @@ function MfaCard({token,admin,onChange}:{token:string;admin:Row|null;onChange:()
  </div>;
 }
 
+type FilterOption = { value: string; label: string; count?: number; disabled?: boolean; note?: string };
+// منتقي بشكل الموقع بدل قائمة المتصفح الأصلية: زرار + Bottom Sheet كحلي/تركوازي.
+// بيشتغل متحكَّم فيه (value/onChange) أو جوه فورم (name/defaultValue + حقل مخفي لقيم FormData).
+function FilterPicker({ label, title, value, defaultValue, name, id, required, placeholder, describedBy, options, onChange, searchable = false }: {
+ label: string; title: string; value?: string; defaultValue?: string; name?: string; id?: string;
+ required?: boolean; placeholder?: string; describedBy?: string;
+ options: FilterOption[]; onChange?: (v: string, form: HTMLFormElement | null) => void; searchable?: boolean;
+}) {
+ const [open, setOpen] = useState(false);
+ const [filter, setFilter] = useState("");
+ const [inner, setInner] = useState(defaultValue ?? "");
+ const current = value !== undefined ? value : inner;
+ const triggerRef = useRef<HTMLButtonElement>(null);
+ const hiddenRef = useRef<HTMLInputElement>(null);
+ const selected = options.find(o => o.value === current);
+ const shown = filter.trim() ? options.filter(o => o.label.includes(filter.trim())) : options;
+ useEffect(() => {
+  if (!open) return;
+  const prev = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+  const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); triggerRef.current?.focus(); } };
+  document.addEventListener("keydown", onKey);
+  return () => { document.body.style.overflow = prev; document.removeEventListener("keydown", onKey); };
+ }, [open ]);
+ // form.reset() يرجّع المنتقي لقيمته الافتراضية زي الـselect الأصلي
+ useEffect(() => {
+  const form = hiddenRef.current?.form;
+  if (!form || value !== undefined) return;
+  const onReset = () => setTimeout(() => setInner(defaultValue ?? ""), 0);
+  form.addEventListener("reset", onReset);
+  return () => form.removeEventListener("reset", onReset);
+ }, [defaultValue, value]);
+ const pick = (o: FilterOption) => {
+  if (o.disabled) return;
+  // بلّغ الفورم بالتغيير قبل تحديث الحالة (حفظ مسودة التسجيل بيسمع onChange على الفورم،
+  // وReact بيتجاهل الحدث لو القيمة ما اتغيرتش في متتبعه، فبنحطها بالـsetter الأصلي)
+  const hidden = hiddenRef.current;
+  if (hidden) {
+   Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(hidden, o.value);
+   hidden.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  if (value === undefined) setInner(o.value);
+  setOpen(false); setFilter("");
+  onChange?.(o.value, triggerRef.current?.form ?? null);
+  triggerRef.current?.focus();
+ };
+ return <span className="relative block min-w-0">
+  {name && <input ref={hiddenRef} type="text" name={name} value={current} required={required} readOnly tabIndex={-1} aria-hidden="true"
+   className="pointer-events-none absolute inset-0 h-full w-full opacity-0"/>}
+  <button ref={triggerRef} type="button" id={id} aria-label={label} aria-describedby={describedBy} aria-haspopup="listbox" aria-expanded={open}
+   className={`${inputCls} relative flex min-w-0 items-center justify-between gap-2 px-3 text-right`}
+   onClick={() => setOpen(true)}>
+   <span className="flex min-w-0 items-center gap-1.5">
+    <span className={`truncate ${selected ? "" : "text-[var(--dim)]"}`}>{selected?.label ?? placeholder ?? label}</span>
+    {selected?.count !== undefined && <span className="shrink-0 rounded-full bg-[var(--brand-100)] px-1.5 text-xs font-bold text-[var(--brand-700)]">{selected.count}</span>}
+   </span>
+   <svg className="shrink-0 text-[var(--dim)]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </button>
+  {open && createPortal(<div className="fixed inset-0 z-[120]" role="dialog" aria-modal="true" aria-label={title}>
+   <button type="button" aria-label="إغلاق" className="absolute inset-0 h-full w-full cursor-default bg-[#04101f]/60 backdrop-blur-[2px]" onClick={() => { setOpen(false); setFilter(""); }}/>
+   <div className="filter-sheet absolute inset-x-0 bottom-0 mx-auto flex max-h-[82dvh] w-full max-w-lg flex-col rounded-t-[26px] border border-[var(--border)] bg-[var(--surface)] shadow-[0_-18px_50px_-20px_rgba(1,42,85,0.65)]">
+    <div className="mx-auto mt-2.5 h-1.5 w-12 shrink-0 rounded-full bg-[var(--border)]" aria-hidden="true"/>
+    <div className="flex items-center justify-between gap-2 px-5 pb-2 pt-3">
+     <strong className="text-lg">{title}</strong>
+     <button type="button" aria-label="إغلاق القائمة" className="grid h-9 w-9 place-items-center rounded-full border border-[var(--border)] text-lg font-bold leading-none text-[var(--dim)] hover:text-[var(--accent)]" onClick={() => { setOpen(false); setFilter(""); triggerRef.current?.focus(); }}>×</button>
+    </div>
+    {searchable && <div className="px-5 pb-2">
+     <input autoFocus className={`${inputCls} text-right`} type="search" aria-label={`دور في ${title}`} placeholder="دور هنا…" value={filter} onChange={e => setFilter(e.target.value)}/>
+    </div>}
+    <div role="listbox" aria-label={title} className="min-h-0 overflow-y-auto px-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+     {shown.map(o => {
+      const active = o.value === current && !!selected;
+      return <button key={o.value || "__empty"} type="button" role="option" aria-selected={active} disabled={o.disabled} onClick={() => pick(o)}
+       className={`flex w-full items-center justify-between gap-2 rounded-2xl px-3.5 py-3 text-right text-base transition ${o.disabled ? "cursor-not-allowed font-medium text-[var(--dim)] opacity-60" : active ? "bg-[var(--teal-soft)] font-bold text-[var(--teal-dark)]" : "font-medium text-[var(--text)] hover:bg-[var(--surface-alt)]"}`}>
+       <span className="flex min-w-0 items-center gap-2">
+        <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${active ? "bg-[var(--teal)] text-white" : "border border-[var(--border)] text-transparent"}`} aria-hidden="true">
+         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        </span>
+        <span className="truncate">{o.label}</span>
+        {o.note && <span className="shrink-0 rounded-full bg-[var(--surface-alt)] px-2 py-0.5 text-xs font-bold text-[var(--dim)]">{o.note}</span>}
+       </span>
+       {o.count !== undefined && <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${active ? "bg-[var(--teal)] text-white" : "bg-[var(--brand-100)] text-[var(--brand-700)]"}`}>{o.count}</span>}
+      </button>;
+     })}
+     {shown.length === 0 && <p className="px-3 py-6 text-center text-sm text-[var(--dim)]">مفيش اختيار بالاسم ده.</p>}
+    </div>
+   </div>
+  </div>, document.body)}
+ </span>;
+}
+
 function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const [token,setToken]=useState(()=>currentToken("admin")||"cookie");
  const [tab,setTab]=useState("volunteers"); const [error,setError]=useState(""); const [msg,setMsg]=useState(""); const [busy,setBusy]=useState(false);
  const [volunteers,setVolunteers]=useState<AdminVolunteer[]>([]); const [status,setStatus]=useState(""); const [q,setQ]=useState(""); const [committee,setCommittee]=useState(""); const [committeeCounts,setCommitteeCounts]=useState<Record<string,number>>({}); const [admin,setAdmin]=useState<Row|null>(()=>{try{return JSON.parse(localStorage.getItem("qwafel-admin-profile")||"null")}catch{return null}}); const [cadre,setCadre]=useState<Row[]>([]); const [editCadre,setEditCadre]=useState<Row|null>(null);
  const [content,setContent]=useState<{events:Row[];announcements:Row[];polls:Row[]}>({events:[],announcements:[],polls:[]}); const [feedback,setFeedback]=useState<Row[]>([]);
- const [apps,setApps]=useState<Record<number,Row[]>>({}); const [editEvent,setEditEvent]=useState<Row|null>(null); const [selectedVolunteerId,setSelectedVolunteerId]=useState<number|null>(null); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [applyGate,setApplyGate]=useState<{event:Row;checked:boolean[]}|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
+ const [apps,setApps]=useState<Record<number,Row[]>>({}); const [roleReset,setRoleReset]=useState(0); const [editEvent,setEditEvent]=useState<Row|null>(null); const [selectedVolunteerId,setSelectedVolunteerId]=useState<number|null>(null); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [applyGate,setApplyGate]=useState<{event:Row;checked:boolean[]}|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
  const [statusChoice,setStatusChoice]=useState<Record<number,string>>(()=>{try{return JSON.parse(localStorage.getItem("qwafel-admin-status-choice")||"{}")}catch{return {}}});
  const [showScopeNotice,setShowScopeNotice]=useState(()=>{try{const at=Number(localStorage.getItem("qwafel-admin-scope-notice-at")||0);return !at||Date.now()-at>7*24*60*60*1000;}catch{return false;}});
  const dismissScopeNotice=()=>{setShowScopeNotice(false);try{localStorage.setItem("qwafel-admin-scope-notice-at",String(Date.now()));}catch{}};
@@ -1943,21 +2026,12 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     {admin?.role==="board"&&admin?.scopeAll&&<div className="mt-4 rounded-2xl border border-[var(--border)] p-4 text-sm font-bold">
      <form key={`${selected.id}-${selected.admin_role||""}-${selected.admin_board_rank||""}-${selected.admin_committee||""}`} className="grid gap-3" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const board=fd.get("board")==="board";void act(()=>setVolunteerRole(token,selected.id,board,String(fd.get("rank")||"leader"),String(fd.get("committee")||"")),board?"بقى بورد، يدخل لوحة الإدارة بنفس إيميله وباسورده.":"رجع متطوع عادي.");}}>
       <label className="grid gap-1">الدور
-       <select name="board" defaultValue={selected.admin_role?"board":"volunteer"} className={inputCls} onChange={e=>{const f=e.currentTarget.form;if(f){const extra=f.querySelector("[data-board-extra]") as HTMLElement|null;if(extra)extra.style.display=e.currentTarget.value==="board"?"grid":"none";}}}>
-        <option value="volunteer">متطوع عادي</option>
-        <option value="board">بورد</option>
-       </select></label>
+       <FilterPicker label="الدور" title="الدور" name="board" defaultValue={selected.admin_role?"board":"volunteer"} onChange={(v,f)=>{const extra=f?.querySelector("[data-board-extra]") as HTMLElement|null;if(extra)extra.style.display=v==="board"?"grid":"none";}} options={[{value:"volunteer",label:"متطوع عادي"},{value:"board",label:"بورد"}]}/></label>
       <div data-board-extra className="grid gap-3 sm:grid-cols-2" style={{display:selected.admin_role?"grid":"none"}}>
        <label className="grid gap-1">ليدر ولا نائب؟
-        <select name="rank" defaultValue={selected.admin_board_rank||"leader"} className={inputCls}>
-         <option value="leader">ليدر</option>
-         <option value="deputy">نائب</option>
-        </select></label>
+        <FilterPicker label="ليدر ولا نائب؟" title="ليدر ولا نائب؟" name="rank" defaultValue={selected.admin_board_rank||"leader"} options={[{value:"leader",label:"ليدر"},{value:"deputy",label:"نائب"}]}/></label>
        <label className="grid gap-1">يمسك لجنة إيه؟
-        <select name="committee" defaultValue={selected.admin_committee||selected.committee||""} className={inputCls}>
-         <option value="">ليدر الفرع / نائب (يشوف كل حاجة)</option>
-         {COMMITTEES.filter(c=>c!=="أخرى").map(c=><option key={c} value={c}>{c}{c==="الموارد البشرية (HR)"?" (يشوف كل حاجة)":""}</option>)}
-        </select></label>
+        <FilterPicker label="يمسك لجنة إيه؟" title="يمسك لجنة إيه؟" name="committee" searchable defaultValue={selected.admin_committee||selected.committee||""} options={[{value:"",label:"ليدر الفرع / نائب",note:"يشوف كل حاجة"},...COMMITTEES.filter(c=>c!=="أخرى").map(c=>({value:c,label:c,note:c==="الموارد البشرية (HR)"?"يشوف كل حاجة":undefined}))]}/></label>
       </div>
       <button className={btnPrimary}>حفظ الدور</button>
      </form>
@@ -1978,8 +2052,8 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
      {q&&<button type="button" aria-label="مسح البحث" title="مسح" className="absolute end-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-lg font-bold leading-none text-[var(--dim)] hover:text-[var(--accent)]" onClick={()=>setQ("")}>×</button>}
     </div>
     <div className="grid grid-cols-2 gap-2">
-     <select aria-label="فلترة بالحالة" className={`${inputCls} min-w-0 px-3`} value={status} onChange={e=>setStatus(e.target.value)}><option value="">كل الحالات</option><option value="pending">قيد المراجعة</option><option value="approved">مقبول</option><option value="rejected">مرفوض</option><option value="suspended">موقوف</option></select>
-     <select aria-label="فلترة باللجنة" className={`${inputCls} min-w-0 px-3`} value={committee} onChange={e=>setCommittee(e.target.value)}><option value="">كل اللجان</option>{COMMITTEES.map(c=><option key={c} value={c}>{c} ({committeeCounts[c]||0})</option>)}</select>
+     <FilterPicker label="فلترة بالحالة" title="الحالة" value={status} onChange={setStatus} options={[{value:"",label:"كل الحالات"},{value:"pending",label:"قيد المراجعة"},{value:"approved",label:"مقبول"},{value:"rejected",label:"مرفوض"},{value:"suspended",label:"موقوف"}]}/>
+     <FilterPicker label="فلترة باللجنة" title="اللجنة" value={committee} onChange={setCommittee} searchable options={[{value:"",label:"كل اللجان"},...COMMITTEES.map(c=>({value:c,label:c,count:committeeCounts[c]||0}))]}/>
     </div>
     <p aria-live="polite" className="px-1 text-xs font-medium text-[var(--dim)]">{searching?"بندور…":`${volunteers.length} متطوع`}</p>
    </div>
@@ -1995,15 +2069,15 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
       <button disabled={!started} className={a.attendance==="absent"?btnPrimary:btnGhost} onClick={()=>{if(confirm("تسجيل غياب؟ أول غياب بيحظر فعاليتين، وتكراره بيوقف الحساب."))void act(async()=>{await setApplicationAttendance(token,a.id,"absent");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتسجل إنه ما جاش واتطبقت القاعدة.");}}>✕ ما جاش</button>
       {a.attendance&&<button disabled={!started} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationAttendance(token,a.id,null);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتمسح تسجيل الحضور.")}>مسح</button>}
     </>}
-    applicantActions={(a:Row)=><>{admin?.scopeAll&&<span className="flex flex-wrap gap-1"><select aria-label="دوره في الإيفنت" defaultValue={a.event_role||""} className={inputCls} onChange={ev=>{const role=ev.currentTarget.value||null;const committee=role&&role!=="event_leader"?(prompt("يمسك لجنة إيه في الإيفنت؟ اكتب اسم اللجنة",a.event_committee||a.committee||"")||""):undefined;if(role&&role!=="event_leader"&&!committee){ev.currentTarget.value=a.event_role||"";return;}void act(async()=>{await setApplicationEventRole(token,a.id,role,committee);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحفظ دوره في الإيفنت.");}}><option value="">متطوع عادي في الإيفنت</option><option value="event_leader">ليدر الإيفنت</option><option value="committee_leader">ليدر لجنة في الإيفنت</option><option value="committee_deputy">نائب لجنة في الإيفنت</option></select></span>}<AdminRating value={a.rating} onRate={rating=>void act(async()=>{await setVolunteerRating(token,a.volunteer_id,rating);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحفظ التقييم.")}/>{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحدثت الحالة.")}>{st==="approved"?"اعتماد":st==="rejected"?"رفض":"مراجعة"}</button>)}</>}
+    applicantActions={(a:Row)=><>{admin?.scopeAll&&<span className="flex flex-wrap gap-1"><FilterPicker key={`${a.id}-${a.event_role||""}-${roleReset}`} label="دوره في الإيفنت" title="دوره في الإيفنت" defaultValue={a.event_role||""} onChange={v=>{const role=v||null;const committee=role&&role!=="event_leader"?(prompt("يمسك لجنة إيه في الإيفنت؟ اكتب اسم اللجنة",a.event_committee||a.committee||"")||""):undefined;if(role&&role!=="event_leader"&&!committee){setRoleReset(r=>r+1);return;}void act(async()=>{await setApplicationEventRole(token,a.id,role,committee);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحفظ دوره في الإيفنت.");}} options={[{value:"",label:"متطوع عادي في الإيفنت"},{value:"event_leader",label:"ليدر الإيفنت"},{value:"committee_leader",label:"ليدر لجنة في الإيفنت"},{value:"committee_deputy",label:"نائب لجنة في الإيفنت"}]}/></span>}<AdminRating value={a.rating} onRate={rating=>void act(async()=>{await setVolunteerRating(token,a.volunteer_id,rating);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحفظ التقييم.")}/>{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحدثت الحالة.")}>{st==="approved"?"اعتماد":st==="rejected"?"رفض":"مراجعة"}</button>)}</>}
    />:null;})()}
   {tab==="events"&&selectedEventId===null&&<>
-   {admin?.scopeAll&&<><div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] p-4 text-sm"><span><strong>إيميلات الموافقة والشهادات</strong><span className="block text-[var(--dim)]">بتتجهز تلقائيًا. الإرسال الفعلي محتاج مفتاح Brevo المجاني محفوظ سرًا في Cloudflare باسم BREVO_API_KEY.</span></span>
-   <button className={btnGhost} onClick={()=>void act(async()=>{const r=await processEmailOutbox(token) as Row;if(!r.configured)throw new Error("خدمة الإيميل لسه مش مفعلة: ضيف BREVO_API_KEY في أسرار Cloudflare.");},"اتعالجت قائمة الإيميلات.")}>معالجة الإيميلات دلوقتي</button></div>
+   {admin?.scopeAll&&<><div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] p-4 text-sm"><span><strong>إيميلات الموافقة والشهادات</strong><span className="block text-[var(--dim)]">الإيميلات بتتجهز تلقائيًا — الإرسال لسه مش مفعّل.</span></span>
+   <button className={btnGhost} onClick={()=>void act(async()=>{const r=await processEmailOutbox(token) as Row;if(!r.configured)throw new Error("الإرسال لسه مش مفعّل، الإيميلات بتتجهز وتستنى التفعيل.");},"اتعالجت قائمة الإيميلات.")}>معالجة الإيميلات دلوقتي</button></div>
    <form key={editEvent?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;const fd=new FormData(form);const d:Row=Object.fromEntries(fd.entries());try{await adminSaveEvent(token,{...d,id:editEvent?.id,capacity:d.capacity?Number(d.capacity):null});setMsg(editEvent?"اتعدلت الفعالية ✓":"اتحفظت الفعالية ✓");setError("");setEditEvent(null);form.reset();await load();}catch(err){setError(err instanceof Error?err.message:"حصلت مشكلة في حفظ الفعالية.");}}}>
     <strong className="sm:col-span-2">{editEvent?`✏️ تعديل فعالية: ${editEvent.title}`:"فعالية أو قافلة جديدة"}</strong>
     <input name="title" required defaultValue={editEvent?.title||""} className={inputCls} placeholder="العنوان"/>
-    <select name="kind" defaultValue={editEvent?.kind||"convoy"} className={inputCls}>{Object.entries(KIND_LABELS).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select>
+    <FilterPicker label="نوع الفعالية" title="نوع الفعالية" name="kind" defaultValue={editEvent?.kind||"convoy"} options={Object.entries(KIND_LABELS).map(([k,t])=>({value:k,label:t}))}/>
     <label className="grid gap-1 text-sm font-semibold">تاريخ البداية<input name="date" type="date" required defaultValue={editEvent?.date||""} className={inputCls}/></label>
     <label className="grid gap-1 text-sm font-semibold">تاريخ النهاية (لو أكتر من يوم)<input name="end_date" type="date" defaultValue={editEvent?.end_date||editEvent?.date||""} className={inputCls}/></label>
     <input name="time" defaultValue={editEvent?.time||""} className={inputCls} placeholder="الوقت"/>
@@ -2027,7 +2101,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
    <form className="grid gap-3 rounded-2xl border border-[var(--border)] p-4" onSubmit={e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget).entries());void act(()=>adminCreateAnnouncement(token,d),"اتنشر الإعلان.");e.currentTarget.reset();}}>
     <input name="title" required className={inputCls} placeholder="عنوان الإعلان"/>
     <textarea name="body" required rows={4} className={inputCls} placeholder="نص الإعلان"/>
-    <select name="audience" className={inputCls}><option value="all">كل المتطوعين</option>{COMMITTEES.map(c=><option key={c} value={c}>{c}</option>)}</select>
+    <FilterPicker label="الإعلان يروح لمين؟" title="الإعلان يروح لمين؟" name="audience" searchable defaultValue="all" options={[{value:"all",label:"كل المتطوعين"},...COMMITTEES.map(c=>({value:c,label:c}))]}/>
     <button className={btnPrimary}>نشر</button></form>
    {content.announcements.map((a:Row)=><article key={a.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{a.title}</strong>
     <p className="text-sm text-[var(--dim)]">{a.body} · {a.audience==="all"?"الكل":a.audience}</p>
@@ -2050,8 +2124,8 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <strong className="sm:col-span-2">{editCadre?"تعديل كادر":"إضافة كادر"}</strong>
     <input name="name" required defaultValue={editCadre?.name||""} className={inputCls} placeholder="الاسم"/>
     <input name="email" type="email" required defaultValue={editCadre?.email||""} className={inputCls} placeholder="الإيميل"/>
-    <select name="role" defaultValue={editCadre?.role||"project"} className={inputCls}><option value="project">قائد الإيفنت (لجنته بس)</option><option value="board">بورد (لجنته بس، وHR ومن غير لجنة يشوف الكل)</option></select>
-    <select name="committee" defaultValue={editCadre?.committee||""} className={inputCls}><option value="">من غير لجنة (ليدر فرع / نائب)</option>{COMMITTEES.map(c=><option key={c} value={c}>{c}</option>)}</select>
+    <FilterPicker label="دور الكادر" title="دور الكادر" name="role" defaultValue={editCadre?.role||"project"} options={[{value:"project",label:"قائد الإيفنت",note:"لجنته بس"},{value:"board",label:"بورد",note:"لجنته بس، وHR ومن غير لجنة يشوف الكل"}]}/>
+    <FilterPicker label="لجنة الكادر" title="لجنة الكادر" name="committee" searchable defaultValue={editCadre?.committee||""} options={[{value:"",label:"من غير لجنة",note:"ليدر فرع / نائب"},...COMMITTEES.map(c=>({value:c,label:c}))]}/>
     <input name="password" type="password" className={inputCls} placeholder={editCadre?"باسورد جديد (اختياري)":"الباسورد"} dir="ltr"/>
     <button className={btnPrimary}>{editEvent?"حفظ التعديل":"حفظ"}</button>{editCadre&&<button type="button" className={btnGhost} onClick={()=>setEditCadre(null)}>إلغاء التعديل</button>}
    </form>
