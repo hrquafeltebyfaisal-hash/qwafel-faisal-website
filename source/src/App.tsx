@@ -1719,12 +1719,12 @@ function BottomNav({items,tab,onChange,primary}:{items:[string,string,string,(nu
  const many=items.length>6;
  const ordered=(()=>{if(!primary)return items;const i=items.findIndex(x=>x[0]===primary);if(i<0)return items;const rest=items.filter((_,j)=>j!==i);const at=items.length%2===0?items.length/2-1:Math.floor(items.length/2);return [...rest.slice(0,at),items[i] as typeof items[number],...rest.slice(at)];})();
  return <nav aria-label="التنقل" className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--border)] bg-[var(--surface)]/96 shadow-[0_-10px_30px_-18px_rgba(1,42,85,0.45)] backdrop-blur" style={{paddingBottom:"env(safe-area-inset-bottom)"}}>
-  <div className="mx-auto flex max-w-6xl items-end gap-0.5 px-1 py-2 sm:gap-1 sm:px-2">
+  <div className="mx-auto flex max-w-6xl items-end gap-1 px-1 py-2">
    {ordered.map(([k,t,icon,badge])=>{
     const isPrimary=k===primary;
     const hasBadge=badge!==undefined&&badge!==0&&badge!=="";
     return (
-    <button key={k} type="button" style={{flexGrow:isPrimary?1.5:Math.max(1,t.length/6.5)}} aria-current={tab===k?"page":undefined} onClick={()=>{onChange(k);window.scrollTo({top:0,behavior:"smooth"});}}
+    <button key={k} type="button" style={{flex:"1 1 0"}} aria-current={tab===k?"page":undefined} onClick={()=>{onChange(k);window.scrollTo({top:0,behavior:"smooth"});}}
      className={`relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-0 py-2 leading-tight transition ${many?"text-[9px] sm:text-[11px]":"text-[10.5px] sm:text-[11px]"} ${isPrimary?"font-extrabold text-[var(--accent)]":tab===k?"bg-[var(--accent)] font-bold text-[var(--on-accent)]":hasBadge?"font-extrabold text-[var(--accent)]":"font-bold text-[var(--dim)] hover:bg-[var(--surface-alt)] hover:text-[var(--accent)]"}`}>
      {isPrimary
        ? <span className="flex h-12 w-12 -translate-y-4 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)] shadow-[0_10px_20px_-8px_rgba(1,42,85,0.65)] ring-4 ring-[var(--surface)]"><Icon d={icon}/></span>
