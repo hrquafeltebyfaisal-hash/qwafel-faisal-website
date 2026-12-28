@@ -1797,32 +1797,28 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <textarea name="message" required minLength={3} rows={5} className={inputCls} placeholder="اكتب اقتراحك أو شكواك"/>
      <button className={btnPrimary}>ابعت للإدارة</button></form>}
    {tab==="profile"&&(()=>{const me=home?.profile||profile;const ivLabel=me.interviewStatus==="attended"?"حضر الانترفيو ✓":me.interviewStatus==="skip_approved"?"اتخطى باعتماد الأدمن ✓":me.interviewStatus==="skip_pending"?"طلب تخطي مستني اعتماد الأدمن":me.interviewRequired?`لازم يحضر انترفيو آخر سبت من الشهر${me.nextInterviewDate?` — الجاي ${formatDateAr(me.nextInterviewDate)}`:""}`:"مش مطلوب";const initials=profile.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("");const rowIcon=(k:string)=>k.includes("موبايل")||k.includes("طوارئ")&&k.includes("رقم")?ICONS.phone:k.includes("إيميل")?ICONS.mail:k.includes("لجنة")?ICONS.users:k.includes("حالة")||k.includes("انترفيو")?ICONS.check:k.includes("تاريخ")?ICONS.calendar:k.includes("محافظة")||k.includes("عنوان")?ICONS.home:k.includes("صحة")||k.includes("سفر")?ICONS.heart:k.includes("حظر")?ICONS.shield:ICONS.user;return <div className="grid gap-3">
-     <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
-      <div className="bg-[var(--brand-50)]/70 px-4 py-5">
-       <div className="mb-2 flex items-end justify-between gap-3">
-        {me.personalPhoto?<img src={me.personalPhoto} alt={`صورة ${profile.name}`} width={800} height={800} className="h-28 w-28 rounded-full border-4 border-[var(--surface)] object-cover shadow-md sm:h-32 sm:w-32"/>
-        :<div aria-hidden className="flex h-28 w-28 items-center justify-center rounded-full border-4 border-[var(--surface)] bg-[var(--accent)] font-[family-name:var(--font-display)] text-4xl font-bold text-white shadow-md sm:h-32 sm:w-32">{initials}</div>}
-       </div>
-       <h3 className="font-[family-name:var(--font-display)] text-3xl font-bold leading-tight">{profile.name}{me.status==="approved"&&<span role="img" aria-label="حساب معتمد" title="حساب معتمد" className="mr-2 align-middle text-2xl">⭐</span>}</h3>
-       <p className="mt-2"><span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 py-1 text-sm font-bold text-white shadow-sm">🛡️ {me.rankLabel||"متطوع"}</span></p>
-       <p className="mt-2 text-sm font-semibold text-[var(--dim)]">{me.committee}</p>
-       <div className="mt-4 flex flex-wrap gap-2">
-        <button className={`${btnPrimary} flex-1`} onClick={()=>setTab("events")}>الفعاليات</button>
-        <button className={`${btnGhost} flex-1`} onClick={onLogout}>تسجيل خروج</button>
-       </div>
+     <div className="overflow-hidden rounded-[28px] shadow-md" style={{background:"linear-gradient(135deg,var(--accent-deep) 0%,var(--accent) 55%,var(--teal-dark) 130%)"}}>
+      <div className="flex flex-col items-center px-4 py-7 text-center text-white">
+        {me.personalPhoto?<img src={me.personalPhoto} alt={`صورة ${profile.name}`} width={800} height={800} className="h-24 w-24 shrink-0 rounded-full object-cover shadow-lg ring-4 ring-white/25 sm:h-28 sm:w-28"/>
+        :<div aria-hidden className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-white/15 font-[family-name:var(--font-display)] text-4xl font-bold text-white shadow-lg ring-4 ring-white/25 sm:h-28 sm:w-28">{initials}</div>}
+       <h3 className="mt-3.5 max-w-full break-words font-[family-name:var(--font-display)] text-[28px] font-bold leading-tight">{profile.name}{me.status==="approved"&&<span role="img" aria-label="حساب معتمد" title="حساب معتمد" className="mr-2 align-middle text-[22px]">⭐</span>}</h3>
+       <p className="mt-3 flex max-w-full flex-wrap items-center justify-center gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1 text-sm font-bold text-[var(--accent-deep)] shadow-sm">🛡️ {me.rankLabel||"متطوع"}</span>
+        {me.committee&&<span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1 text-sm font-bold text-white ring-1 ring-white/30">{me.committee}</span>}
+       </p>
       </div>
      </div>
      {[
-      ["نبذة",[["الاسم",profile.name],["تاريخ الميلاد",profile.birthDate],["الجنسية",profile.nationality],["المحافظة",profile.governorate],["العنوان",profile.address],["الكلية والفرقة",profile.college]]],
-      ["التواصل والحساب",[["الموبايل",profile.phone],["الإيميل",profile.email],["اللجنة",profile.committee],["الرتبة",me.rankLabel||"متطوع"],["حالة الحساب",me.statusLabel],["الانترفيو",ivLabel],["عدد مرات الغياب",me.absenceCount??0],["الحظر/الإيقاف",me.penaltyLabel||"لا يوجد"],["تاريخ التسجيل",profile.createdAt?formatDateAr(profile.createdAt.slice(0,10)):""]]],
+      ["نبذة",[["تاريخ الميلاد",profile.birthDate],["الجنسية",profile.nationality],["المحافظة",profile.governorate],["العنوان",profile.address],["الكلية والفرقة",profile.college]]],
+      ["التواصل والحساب",[["الموبايل",profile.phone],["الإيميل",profile.email],["حالة الحساب",me.statusLabel],["الانترفيو",ivLabel],["عدد مرات الغياب",me.absenceCount??0],["الحظر/الإيقاف",me.penaltyLabel||"لا يوجد"],["تاريخ التسجيل",profile.createdAt?formatDateAr(profile.createdAt.slice(0,10)):""]]],
       ["التطوع",[["الإتاحة",profile.availability],["الخبرة السابقة",profile.experience],["مقاس التيشيرت",profile.tshirt],["عايز يتعلم",profile.wantsToLearn],["الأهداف",profile.goals],["عرف عننا منين",profile.heardFrom]]],
       ["الصحة والسفر",[["مشكلة صحية",profile.hasHealthIssue?"أيوه":"لا"],["تفاصيل المشكلة الصحية",profile.healthIssueDetails],["مشكلة سفر للقوافل/الكامبات",profile.travelIssue==="none"?"مفيش":profile.travelIssue],["تفاصيل مشكلة السفر",profile.travelIssueDetails]]],
       ["الطوارئ",[["اسم قريب الطوارئ",profile.emergencyName],["صلة القرابة",profile.emergencyRelation],["رقم الطوارئ",profile.emergencyPhone]]],
      ].map(([title,rows]:Pair)=>(
-      <div key={title} className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm shadow-sm">
-       <h4 className="mb-3 font-[family-name:var(--font-display)] text-lg font-bold">{title}</h4>
-       <div className="grid gap-2.5">
-       {rows.filter(([,v]:Pair)=>v!==undefined&&v!==null&&v!=="").map(([k,v]:Pair)=><p key={k} className="flex items-start gap-2.5 leading-relaxed"><span className="mt-0.5 shrink-0 text-[var(--accent)]"><Icon d={rowIcon(k)}/></span><span className="text-[var(--dim)]">{k}:</span> <strong className="break-words">{v}</strong></p>)}
+      <div key={title} className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm shadow-sm sm:p-5">
+       <h4 className="mb-2 flex items-center gap-2 font-[family-name:var(--font-display)] text-lg font-bold"><span aria-hidden className="h-5 w-1.5 rounded-full bg-[var(--teal)]"/>{title}</h4>
+       <div className="divide-y divide-[var(--border)]/60">
+       {rows.filter(([,v]:Pair)=>v!==undefined&&v!==null&&v!=="").map(([k,v]:Pair)=><p key={k} className="flex items-start gap-2.5 py-2.5 leading-relaxed first:pt-1 last:pb-0"><span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--surface-alt)] text-[var(--accent)]"><Icon d={rowIcon(k)}/></span><span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-[var(--dim)]">{k}</span><strong className="block break-words" dir={/موبايل|إيميل|طوارئ|تاريخ/.test(k)?"ltr":undefined} style={/موبايل|إيميل|طوارئ|تاريخ/.test(k)?{textAlign:"right"}:undefined}>{v}</strong></span></p>)}
        </div>
       </div>))}
      <p className="text-sm text-[var(--dim)]">سجل تقديمك بيظهر في تبويب القوافل والفعاليات جنب كل فعالية قدمت فيها.</p></div>;})()}
