@@ -1594,13 +1594,14 @@ function PortalAccess() {
 }
 
 function BottomNav({items,tab,onChange}:{items:[string,string,string,(number|string)?][];tab:string;onChange:(k:string)=>void}){
+ const many=items.length>6;
  return <nav aria-label="التنقل" className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--border)] bg-[var(--surface)]/96 shadow-[0_-10px_30px_-18px_rgba(1,42,85,0.45)] backdrop-blur" style={{paddingBottom:"env(safe-area-inset-bottom)"}}>
-  <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+  <div className="mx-auto flex max-w-6xl gap-0.5 px-1 py-2 sm:gap-1 sm:px-2">
    {items.map(([k,t,icon,badge])=>(
-    <button key={k} type="button" aria-current={tab===k?"page":undefined} onClick={()=>{onChange(k);window.scrollTo({top:0,behavior:"smooth"});}}
-     className={`relative flex min-w-[72px] flex-1 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2 text-[11px] font-bold leading-tight transition ${tab===k?"bg-[var(--accent)] text-[var(--on-accent)]":"text-[var(--dim)] hover:bg-[var(--surface-alt)] hover:text-[var(--accent)]"}`}>
-     <Icon d={icon}/><span className="whitespace-nowrap">{t}</span>
-     {badge!==undefined&&badge!==0&&badge!==""&&<span className="absolute left-2 top-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{badge}</span>}
+    <button key={k} type="button" style={{flexGrow:Math.max(1,t.length/6.5)}} aria-current={tab===k?"page":undefined} onClick={()=>{onChange(k);window.scrollTo({top:0,behavior:"smooth"});}}
+     className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-0 py-2 font-bold leading-tight transition ${many?"text-[9px] sm:text-[11px]":"text-[10.5px] sm:text-[11px]"} ${tab===k?"bg-[var(--accent)] text-[var(--on-accent)]":"text-[var(--dim)] hover:bg-[var(--surface-alt)] hover:text-[var(--accent)]"}`}>
+     <Icon d={icon}/><span className="max-w-full truncate whitespace-nowrap">{t}</span>
+     {badge!==undefined&&badge!==0&&badge!==""&&<span className="absolute left-1 top-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{badge}</span>}
     </button>))}
   </div>
  </nav>;
