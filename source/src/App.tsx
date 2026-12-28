@@ -1739,7 +1739,7 @@ function BottomNav({items,tab,onChange,primary}:{items:[string,string,string,(nu
 function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;notice:string;onLogout:()=>void}){
  const token=currentToken("volunteer");
  const [home,setHome]=useState<VolunteerHome|null>(null);
- const [tab,setTab]=useState("home"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||""); const [acting,setActing]=useState(false); const actingRef=useRef(false); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [applyGate,setApplyGate]=useState<{event:Row;checked:boolean[]}|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
+ const [tab,setTab]=useState("events"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||""); const [acting,setActing]=useState(false); const actingRef=useRef(false); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [applyGate,setApplyGate]=useState<{event:Row;checked:boolean[]}|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
  const load=()=>fetchHome(token).then(setHome).catch(e=>setError(e.message));
  useEffect(()=>{void load();},[]);
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{if(actingRef.current)return;actingRef.current=true;setActing(true);setError("");try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}finally{actingRef.current=false;setActing(false);}};
@@ -1769,24 +1769,17 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
     </div>
    </div>
   </div>;})()}
-  <BottomNav primary="events" tab={tab} onChange={k=>{setTab(k);setSelectedEventId(null);}} items={[["home","الرئيسية",ICONS.home],["events","الفعاليات",ICONS.calendar],["announcements","الإعلانات",ICONS.bell,home?.unreadCount||0],["polls","الاستطلاعات",ICONS.chart],["feedback","اقتراح",ICONS.message],["profile","ملفي",ICONS.user]]}/>
+  <BottomNav primary="events" tab={tab} onChange={k=>{setTab(k);setSelectedEventId(null);}} items={[["announcements","الإعلانات",ICONS.bell,home?.unreadCount||0],["polls","الاستطلاعات",ICONS.chart],["events","الفعاليات",ICONS.calendar],["feedback","اقتراح",ICONS.message],["profile","ملفي",ICONS.user]]}/>
   {!home?<Loading/>:<>
-  {tab==="home"&&<div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-    {[[home.events.length,"قافلة وفعالية"],[home.announcements.length,"إعلان"],[home.polls.length,"استطلاع"],[home.unreadCount,"إشعار جديد"]].map(([n,t]:Pair)=>(
-      <div key={t} className="rounded-2xl bg-[var(--surface-alt)] p-4 text-center">
-        <p className="font-[family-name:var(--font-display)] text-3xl font-bold text-[var(--accent)]">{n}</p>
-        <p className="mt-1 text-sm font-semibold text-[var(--dim)]">{t}</p>
-      </div>))}
-  </div>}
   <div className="mt-5 grid gap-3">
-   {(tab==="home"||tab==="announcements")&&home.announcements.map(a=>(
+   {tab==="announcements"&&home.announcements.map(a=>(
     <article key={a.id} className="rounded-2xl border border-[var(--border)] p-4">
      <strong>{a.title}</strong>{!a.isRead&&<span className="mr-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">جديد</span>}
      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{a.body}</p>
      {!a.isRead&&<button className={`${btnGhost} mt-2`} onClick={()=>void act(()=>readAnnouncement(token,a.id),"اتعلم كمقروء.")}>علّم كمقروء</button>}
     </article>))}
-   {(tab==="home"||tab==="events")&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span><button className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.")}>إلغاء التقديم</button>{e.myAttendance==="present"&&<button className={btnPrimary} onClick={()=>downloadCertificate(e,home?.profile||profile)}>شهادة الحضور</button>}</>:<button className={btnPrimary} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={()=>e.kind==="interview"?void act(()=>applyEvent(token,e.id),"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل."):setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)})}>{e.kind==="interview"?"سجّل في الانترفيو":"قدّم"}</button>}/>:null;})()}
-   {(tab==="home"||tab==="events")&&selectedEventId===null&&home.events.map(e=>(
+   {tab==="events"&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span><button className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.")}>إلغاء التقديم</button>{e.myAttendance==="present"&&<button className={btnPrimary} onClick={()=>downloadCertificate(e,home?.profile||profile)}>شهادة الحضور</button>}</>:<button className={btnPrimary} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={()=>e.kind==="interview"?void act(()=>applyEvent(token,e.id),"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل."):setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)})}>{e.kind==="interview"?"سجّل في الانترفيو":"قدّم"}</button>}/>:null;})()}
+   {tab==="events"&&selectedEventId===null&&home.events.map(e=>(
     <article key={e.id} role="button" tabIndex={0} onClick={()=>{setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}} onKeyDown={ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();setSelectedEventId(e.id);}}} className="cursor-pointer rounded-2xl border border-[var(--border)] p-4 transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
      <div className="flex flex-wrap items-center justify-between gap-2"><strong>{e.title}</strong><span className="rounded-full bg-[var(--brand-50)] px-2.5 py-0.5 text-xs font-bold text-[var(--brand-700)]">{KIND_LABELS[e.kind]??e.kind}</span></div>
      <p className="mt-1 text-sm text-[var(--dim)]">{formatDateRangeAr(e.date,e.end_date)}{e.time?` · ${e.time}`:""}</p>
@@ -1838,7 +1831,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
        </div>
       </div>))}
      <p className="text-sm text-[var(--dim)]">سجل تقديمك بيظهر في تبويب القوافل والفعاليات جنب كل فعالية قدمت فيها.</p></div>;})()}
-   {tab==="home"&&home.announcements.length===0&&home.events.length===0&&<p className="text-sm text-[var(--dim)]">مفيش إعلانات أو فعاليات معلنة دلوقتي.</p>}
+   {tab==="events"&&home.events.length===0&&<p className="text-sm text-[var(--dim)]">مفيش إعلانات أو فعاليات معلنة دلوقتي.</p>}
   </div></>}
  </section>;
 }
