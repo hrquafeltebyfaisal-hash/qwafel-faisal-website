@@ -1873,6 +1873,9 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const [statusChoice,setStatusChoice]=useState<Record<number,string>>(()=>{try{return JSON.parse(localStorage.getItem("qwafel-admin-status-choice")||"{}")}catch{return {}}});
  const [showScopeNotice,setShowScopeNotice]=useState(()=>{try{const at=Number(localStorage.getItem("qwafel-admin-scope-notice-at")||0);return !at||Date.now()-at>7*24*60*60*1000;}catch{return false;}});
  const dismissScopeNotice=()=>{setShowScopeNotice(false);try{localStorage.setItem("qwafel-admin-scope-notice-at",String(Date.now()));}catch{}};
+ const [searching,setSearching]=useState(false); const firstFilterRef=useRef(true);
+ const loadVolunteers=async(st=status,qq=q,com=committee,t=token)=>{setSearching(true);try{const v=await fetchAdminVolunteers(t,st,qq,com);setVolunteers(v.volunteers);setCommitteeCounts(v.committeeCounts||{});}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة في البحث.");}finally{setSearching(false);}};
+ useEffect(()=>{if(firstFilterRef.current){firstFilterRef.current=false;return;}const id=setTimeout(()=>{void loadVolunteers(status,q,committee);},350);return ()=>clearTimeout(id);},[q,status,committee]);
  async function load(t=token){setBusy(true);try{
    const me=await fetchAdminMe(t); setAdmin(me.admin); localStorage.setItem('qwafel-admin-profile',JSON.stringify(me.admin));
    const v=await fetchAdminVolunteers(t,status,q,committee);const c=await fetchAdminContent(t).catch(()=>({events:[],announcements:[],polls:[]}));const f=await fetchFeedback(t).catch(()=>({feedback:[]}));
@@ -1968,12 +1971,18 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     </div>
    </article>
   </>:<>
-   <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
-    <input className={inputCls} placeholder="دور بالاسم أو الرقم أو اللجنة" value={q} onChange={e=>setQ(e.target.value)}/>
-    <select className={inputCls} value={status} onChange={e=>setStatus(e.target.value)}><option value="">كل الحالات</option><option value="pending">قيد المراجعة</option><option value="approved">مقبول</option><option value="rejected">مرفوض</option><option value="suspended">موقوف</option></select>
-    <select className={inputCls} value={committee} onChange={e=>setCommittee(e.target.value)}><option value="">من غير لجنة (ليدر فرع / نائب)</option>{COMMITTEES.map(c=><option key={c} value={c}>{c} ({committeeCounts[c]||0})</option>)}</select>
-    <button className={btnPrimary} disabled={busy} onClick={()=>void load()}>بحث</button></div>
-   <div className="flex gap-2 overflow-x-auto pb-1"><button className={!committee?btnPrimary:btnGhost} onClick={()=>setCommittee("")}>كل اللجان</button>{COMMITTEES.filter(c=>c!=="أخرى").map(c=><button key={c} className={`${committee===c?btnPrimary:btnGhost} shrink-0 whitespace-nowrap`} onClick={()=>setCommittee(c)}>{c} ({committeeCounts[c]||0})</button>)}</div>
+   <div className="grid gap-2">
+    <div className="relative">
+     <input className={`${inputCls} min-w-0 ps-11 pe-11 text-right`} type="search" aria-label="بحث بالاسم أو الرقم أو اللجنة" placeholder="دور بالاسم أو الرقم أو اللجنة" value={q} onChange={e=>setQ(e.target.value)}/>
+     <svg className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+     {q&&<button type="button" aria-label="مسح البحث" title="مسح" className="absolute end-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-lg font-bold leading-none text-[var(--dim)] hover:text-[var(--accent)]" onClick={()=>setQ("")}>×</button>}
+    </div>
+    <div className="grid grid-cols-2 gap-2">
+     <select aria-label="فلترة بالحالة" className={`${inputCls} min-w-0 px-3`} value={status} onChange={e=>setStatus(e.target.value)}><option value="">كل الحالات</option><option value="pending">قيد المراجعة</option><option value="approved">مقبول</option><option value="rejected">مرفوض</option><option value="suspended">موقوف</option></select>
+     <select aria-label="فلترة باللجنة" className={`${inputCls} min-w-0 px-3`} value={committee} onChange={e=>setCommittee(e.target.value)}><option value="">كل اللجان</option>{COMMITTEES.map(c=><option key={c} value={c}>{c} ({committeeCounts[c]||0})</option>)}</select>
+    </div>
+    <p aria-live="polite" className="px-1 text-xs font-medium text-[var(--dim)]">{searching?"بندور…":`${volunteers.length} متطوع`}</p>
+   </div>
    {volunteers.map((v:Row)=><button key={v.id} type="button" onClick={async()=>{setSelectedVolunteerId(v.id);setSelectedPhotos(null);try{setSelectedPhotos(await fetchAdminVolunteerPhotos(token,v.id));}catch{setSelectedPhotos({});}}} className="w-full rounded-2xl border border-[var(--border)] p-4 text-right transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
     <strong className="block">{v.name}</strong>
     <span className="mt-1 block text-sm text-[var(--dim)]">{v.committee} · <span dir="ltr">{v.phone}</span>{v.admin_role?" · 🛡️ بورد":""}{v.interview_status==="required"?" · ⏳ مستني الانترفيو":v.interview_status==="skip_pending"?" · ⏳ طلب تخطي انترفيو":""}</span>
