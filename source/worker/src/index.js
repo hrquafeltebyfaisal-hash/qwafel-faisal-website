@@ -72,6 +72,8 @@ export default {
       else if (route === 'GET /api/push/public-key') data = await pushPublicKey(env);
       else if (route === 'POST /api/push/subscribe') data = await pushSubscribe(request, env);
       else if (route === 'POST /api/push/unsubscribe') data = await pushUnsubscribe(request, env);
+      else if (route === 'POST /api/push/subscribe-public') data = await pushSubscribePublic(request, env);
+      else if (route === 'POST /api/push/unsubscribe-public') data = await pushUnsubscribePublic(request, env);
       else if (route === 'POST /api/ai/chat') data = await aiChat(request, env);
       else if (route === 'GET /api/home') data = await volunteerHome(request, env);
       else if (route === 'POST /api/events/apply') data = await applyEvent(request, env);
@@ -769,7 +771,8 @@ async function ensureSchema(env){
  `CREATE TABLE IF NOT EXISTS email_outbox(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,application_id INTEGER NOT NULL,volunteer_id INTEGER NOT NULL,event_id INTEGER NOT NULL,to_email TEXT NOT NULL,subject TEXT NOT NULL,html TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'queued',attempts INTEGER NOT NULL DEFAULT 0,last_error TEXT,sent_at TEXT,created_at TEXT NOT NULL DEFAULT(datetime('now')),updated_at TEXT NOT NULL DEFAULT(datetime('now')),UNIQUE(kind,application_id))`,
  `CREATE TABLE IF NOT EXISTS ai_usage(day TEXT NOT NULL,key TEXT NOT NULL,count INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(day,key))`,
  `CREATE TABLE IF NOT EXISTS ai_chats(id INTEGER PRIMARY KEY AUTOINCREMENT,question TEXT NOT NULL,reply TEXT NOT NULL,source TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT(datetime('now')))`,
- `CREATE TABLE IF NOT EXISTS push_subscriptions(id INTEGER PRIMARY KEY AUTOINCREMENT,volunteer_id INTEGER NOT NULL,endpoint TEXT NOT NULL UNIQUE,p256dh TEXT NOT NULL,auth TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT(datetime('now')),updated_at TEXT NOT NULL DEFAULT(datetime('now')))`
+ `CREATE TABLE IF NOT EXISTS push_subscriptions(id INTEGER PRIMARY KEY AUTOINCREMENT,volunteer_id INTEGER NOT NULL,endpoint TEXT NOT NULL UNIQUE,p256dh TEXT NOT NULL,auth TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT(datetime('now')),updated_at TEXT NOT NULL DEFAULT(datetime('now')))`,
+ `CREATE TABLE IF NOT EXISTS push_subscriptions_public(id INTEGER PRIMARY KEY AUTOINCREMENT,endpoint TEXT NOT NULL UNIQUE,p256dh TEXT NOT NULL,auth TEXT NOT NULL,topics TEXT NOT NULL DEFAULT 'stories,donations,events',created_at TEXT NOT NULL DEFAULT(datetime('now')),updated_at TEXT NOT NULL DEFAULT(datetime('now')))`
  ];
  for(const q of stmts) await env.DB.prepare(q).run();
  const cols=(await env.DB.prepare(`PRAGMA table_info(volunteers)`).all()).results.map(r=>r.name);
@@ -848,6 +851,28 @@ async function pushUnsubscribe(request,env){
  await env.DB.prepare('DELETE FROM push_subscriptions WHERE volunteer_id=? AND endpoint=?').bind(v.id,clean(b.endpoint,2000)).run();
  return {unsubscribed:true};
 }
+// اشتراك زائر مجهول في الإشعارات (حكايات/تبرعات/فعاليات) من غير حساب ولا بيانات شخصية
+async function ensurePublicPushTable(env){
+ await env.DB.prepare(`CREATE TABLE IF NOT EXISTS push_subscriptions_public(id INTEGER PRIMARY KEY AUTOINCREMENT,endpoint TEXT NOT NULL UNIQUE,p256dh TEXT NOT NULL,auth TEXT NOT NULL,topics TEXT NOT NULL DEFAULT 'stories,donations,events',created_at TEXT NOT NULL DEFAULT(datetime('now')),updated_at TEXT NOT NULL DEFAULT(datetime('now')))`).run();
+}
+async function pushSubscribePublic(request,env){
+ await rateLimit(env,`push-public:${clientIp(request)}`,20);
+ const b=await body(request);
+ const endpoint=clean(b.endpoint,2000),p256dh=clean(b.keys?.p256dh,500),auth=clean(b.keys?.auth,500);
+ if(!/^https:\/\//.test(endpoint)||!p256dh||!auth) throw httpError('اشتراك الإشعارات مش صحيح.');
+ const topics=(Array.isArray(b.topics)?b.topics:[]).filter(t=>['stories','donations','events'].includes(t));
+ await ensurePublicPushTable(env);
+ await env.DB.prepare(`INSERT INTO push_subscriptions_public(endpoint,p256dh,auth,topics) VALUES(?,?,?,?)
+  ON CONFLICT(endpoint) DO UPDATE SET p256dh=excluded.p256dh,auth=excluded.auth,topics=excluded.topics,updated_at=datetime('now')`)
+  .bind(endpoint,p256dh,auth,(topics.length?topics:['stories','donations','events']).join(',')).run();
+ return {subscribed:true};
+}
+async function pushUnsubscribePublic(request,env){
+ const b=await body(request);
+ await ensurePublicPushTable(env);
+ await env.DB.prepare('DELETE FROM push_subscriptions_public WHERE endpoint=?').bind(clean(b.endpoint,2000)).run();
+ return {unsubscribed:true};
+}
 async function vapidJwt(env,endpoint){
  const keys=await vapidKeys(env);
  const aud=new URL(endpoint).origin;
@@ -856,17 +881,27 @@ async function vapidJwt(env,endpoint){
  const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,new TextEncoder().encode(unsigned));
  return {jwt:`${unsigned}.${b64url(sig)}`,publicKey:keys.public_key};
 }
-async function sendPushToVolunteers(env){
- const subs=(await env.DB.prepare(`SELECT ps.* FROM push_subscriptions ps JOIN volunteers v ON v.id=ps.volunteer_id WHERE v.status IN ('approved','pending')`).all()).results;
+async function sendPushToSubs(env,subs,table){
  let sent=0;
  for(const sub of subs){
    try{
      const {jwt,publicKey}=await vapidJwt(env,sub.endpoint);
      const res=await fetch(sub.endpoint,{method:'POST',headers:{TTL:'86400',Urgency:'high',Authorization:`vapid t=${jwt}, k=${publicKey}`}});
-     if(res.status===404||res.status===410) await env.DB.prepare('DELETE FROM push_subscriptions WHERE id=?').bind(sub.id).run();
+     if(res.status===404||res.status===410) await env.DB.prepare(`DELETE FROM ${table} WHERE id=?`).bind(sub.id).run();
      else if(res.ok||res.status===201) sent++;
    }catch{}
  }
+ return sent;
+}
+async function sendPushToVolunteers(env){
+ const subs=(await env.DB.prepare(`SELECT ps.* FROM push_subscriptions ps JOIN volunteers v ON v.id=ps.volunteer_id WHERE v.status IN ('approved','pending')`).all()).results;
+ let sent=await sendPushToSubs(env,subs,'push_subscriptions');
+ // زوار مشتركين في موضوع الفعاليات يوصلهم نفس إشعار الفعالية الجديدة
+ try{
+   await ensurePublicPushTable(env);
+   const pub=(await env.DB.prepare(`SELECT * FROM push_subscriptions_public WHERE topics LIKE '%events%'`).all()).results;
+   sent+=await sendPushToSubs(env,pub,'push_subscriptions_public');
+ }catch{}
  return sent;
 }
 

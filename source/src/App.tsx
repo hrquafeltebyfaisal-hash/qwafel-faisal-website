@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { sliderDeparture, sliderOrganization, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, atharDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
-import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, askAi, processEmailOutbox, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
+import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, subscribePublicPush, unsubscribePublicPush, askAi, processEmailOutbox, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 
 import {
   COMMITTEES,
@@ -124,7 +124,8 @@ function urlBase64ToUint8Array(base64String:string){
  for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
  return out;
 }
-function PushButton({token}:{token:string}){
+const PUSH_DECISION_KEY="qwafel-push-decision";
+function usePush(){
  const [state,setState]=useState<"loading"|"unsupported"|"denied"|"off"|"on"|"busy">("loading");
  const [note,setNote]=useState("");
  useEffect(()=>{void (async()=>{
@@ -133,41 +134,98 @@ function PushButton({token}:{token:string}){
    try{
      const reg=await navigator.serviceWorker.register(new URL("sw.js",window.location.href));
      const sub=await reg.pushManager.getSubscription();
-     setState(sub?"on":"off");
+     setState(sub&&Notification.permission==="granted"?"on":"off");
    }catch{setState("unsupported");}
  })();},[]);
  const enable=async()=>{
    setState("busy");setNote("");
    try{
      const permission=await Notification.requestPermission();
-     if(permission!=="granted"){setState(permission==="denied"?"denied":"off");return;}
+     if(permission!=="granted"){setState(permission==="denied"?"denied":"off");return permission;}
      const reg=await navigator.serviceWorker.register(new URL("sw.js",window.location.href));
      await navigator.serviceWorker.ready;
      const {publicKey}=await fetchPushPublicKey();
      let sub=await reg.pushManager.getSubscription();
      if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(publicKey)});
-     await subscribePush(token,sub.toJSON());
-     setState("on");setNote("الإشعارات شغالة. أي فعالية جديدة هتوصلك على الموبايل.");
-   }catch(e){setState("off");setNote(e instanceof Error?e.message:"ما عرفناش نفعّل الإشعارات.");}
+     await subscribePublicPush(sub.toJSON());
+     // لو مسجل متطوع، اربط نفس الجهاز بحسابه كمان عشان إشعارات الفعاليات
+     try{await subscribePush(currentToken("volunteer"),sub.toJSON());}catch{}
+     localStorage.setItem(PUSH_DECISION_KEY,"on");
+     setState("on");setNote("الإشعارات شغالة على الجهاز ده.");
+     return "granted";
+   }catch(e){setState("off");setNote(e instanceof Error?e.message:"ما عرفناش نفعّل الإشعارات.");return "error";}
  };
  const disable=async()=>{
    setState("busy");
    try{
      const reg=await navigator.serviceWorker.getRegistration(new URL("sw.js",window.location.href));
      const sub=await reg?.pushManager.getSubscription();
-     if(sub){await unsubscribePush(token,sub.endpoint);await sub.unsubscribe();}
+     if(sub){await unsubscribePublicPush(sub.endpoint).catch(()=>{});try{await unsubscribePush(currentToken("volunteer"),sub.endpoint);}catch{}await sub.unsubscribe();}
+     localStorage.setItem(PUSH_DECISION_KEY,"off");
      setState("off");setNote("الإشعارات اتقفلت على الجهاز ده.");
    }catch{setState("on");}
  };
- if(state==="loading")return null;
- return <div className="mt-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-sm">
-  <div className="flex flex-wrap items-center justify-between gap-2">
-   <span><strong>إشعارات الفعاليات الجديدة</strong><span className="block text-[var(--dim)]">{state==="on"?"شغالة على الجهاز ده.":state==="denied"?"الإشعارات محظورة من إعدادات المتصفح.":state==="unsupported"?"المتصفح ده مش بيدعم إشعارات الموبايل. على آيفون ضيف الموقع للشاشة الرئيسية الأول.":"فعّلها عشان أي فعالية جديدة توصلك على موبايلك."}</span></span>
-   {state==="on"?<button type="button" className={btnGhost} onClick={()=>void disable()}>قفل الإشعارات</button>
-    :(state==="off"||state==="busy")&&<button type="button" disabled={state==="busy"} className={btnPrimary} onClick={()=>void enable()}>{state==="busy"?"بنفعّل…":"تفعيل الإشعارات"}</button>}
+ const refresh=async()=>{
+   if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){setState("unsupported");return "unsupported";}
+   if(Notification.permission==="denied"){setState("denied");return "denied";}
+   try{const reg=await navigator.serviceWorker.register(new URL("sw.js",window.location.href));const sub=await reg.pushManager.getSubscription();const st=sub&&Notification.permission==="granted"?"on":"off";setState(st);return st;}catch{setState("unsupported");return "unsupported";}
+ };
+ return {state,note,enable,disable,refresh};
+}
+// رسالة الإشعارات: اختيارية للزائر أول مرة، وإجبارية للمتطوع المسجل جوه البوابة
+function PushPrompt({mandatory=false}:{mandatory?:boolean}){
+ const {state,note,enable,refresh}=usePush();
+ const [show,setShow]=useState(false);
+ const [decided,setDecided]=useState(()=>{try{const d=localStorage.getItem(PUSH_DECISION_KEY);return mandatory?(d==="on"||d==="unsupported"):!!d;}catch{return true;}});
+ useEffect(()=>{
+   if(decided||state==="loading"||state==="on")return;
+   if(state==="unsupported"&&!mandatory)return;
+   const t=setTimeout(()=>setShow(true),mandatory?400:1500);
+   return ()=>clearTimeout(t);
+ },[decided,state,mandatory]);
+ if(!show||decided||state==="on")return null;
+ const close=(decision:string)=>{try{localStorage.setItem(PUSH_DECISION_KEY,decision);}catch{}setDecided(true);setShow(false);};
+ return <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="تفعيل الإشعارات">
+  <div className="w-full max-w-md rounded-3xl bg-[var(--surface)] p-5 shadow-xl">
+   <p className="text-3xl" aria-hidden>🔔</p>
+   <h3 className="mt-2 font-[family-name:var(--font-display)] text-2xl font-bold">{mandatory?"فعّل إشعارات الفعاليات":"فعّل الإشعارات"}</h3>
+   <p className="mt-2 leading-relaxed text-[var(--dim)]">{mandatory
+     ?"تفعيل الإشعارات إجباري للمتطوعين عشان توصلك الفعاليات الجديدة ومواعيد القوافل والكامبات أول ما تنزل، وما يفوتكش تقديم. فعّلها عشان تكمل استخدام البوابة."
+     :"عشان توصلك الحكايات الجديدة من القوافل، وحملات التبرع، والفعاليات الجاية أول ما تنزل. تقدر تقفلها في أي وقت من تحت في الموقع أو من ملفك."}</p>
+   {state==="unsupported"
+    ?<><p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">جهازك أو متصفحك مش بيدعم إشعارات الموقع. على آيفون ضيف الموقع للشاشة الرئيسية الأول وبعدين افتحه منها. تقدر تكمل دلوقتي، بس خليك متابع الفعاليات من البوابة بنفسك.</p>
+      <button type="button" className={`${btnPrimary} mt-4 w-full`} onClick={()=>close("unsupported")}>أكمل من غير إشعارات</button></>
+    :state==="denied"
+    ?<><div className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold leading-relaxed text-amber-900">
+       الإشعارات محظورة من المتصفح. عشان تسمح بيها:
+       <ol className="mt-1 list-decimal pr-5">
+        <li>دوس أيقونة القفل أو الإعدادات جنب عنوان الموقع فوق.</li>
+        <li>اختار «الإشعارات» وخليها «سماح».</li>
+        <li>ارجع هنا ودوس إعادة المحاولة.</li>
+       </ol></div>
+      <div className="mt-4 flex gap-2">
+       <button type="button" className={`${btnPrimary} flex-1`} onClick={async()=>{const st=await refresh();if(st==="off"){const r=await enable();if(r==="granted")close("on");}}}>إعادة المحاولة</button>
+       {!mandatory&&<button type="button" className={`${btnGhost} flex-1`} onClick={()=>close("denied")}>مش دلوقتي</button>}
+      </div></>
+    :<div className="mt-4 flex gap-2">
+      <button type="button" disabled={state==="busy"} className={`${btnPrimary} flex-1`} onClick={async()=>{const r=await enable();if(r==="granted")close("on");}}>{state==="busy"?"بنفعّل…":"فعّل الإشعارات"}</button>
+      {!mandatory&&<button type="button" className={`${btnGhost} flex-1`} onClick={()=>close("later")}>مش دلوقتي</button>}
+     </div>}
+   {note&&state!=="denied"&&<p className="mt-3 text-sm font-semibold">{note}</p>}
   </div>
-  {note&&<p className="mt-2 font-semibold">{note}</p>}
  </div>;
+}
+// زر صغير لفتح/قفل الإشعارات بعد كده، من غير كارت كبير
+function PushToggle({light=false}:{light?:boolean}){
+ const {state,note,enable,disable}=usePush();
+ if(state==="loading"||state==="unsupported")return null;
+ return <span className="inline-flex flex-wrap items-center gap-2">
+  <button type="button" disabled={state==="busy"} className={light?"text-white/80 underline-offset-4 hover:text-white hover:underline":"text-sm font-bold text-[var(--accent)] underline-offset-4 hover:underline"}
+   onClick={()=>void (state==="on"?disable():enable())}>
+   🔔 الإشعارات {state==="on"?"شغالة — اقفلها":state==="denied"?"محظورة من المتصفح":"مقفولة — فعّلها"}
+  </button>
+  {note&&<span className="text-xs font-semibold">{note}</span>}
+ </span>;
 }
 function linkify(text:string){
  return text.split(/(https?:\/\/[^\s]+)/g).map((part,i)=>/^https?:\/\//.test(part)
@@ -305,6 +363,7 @@ export function App() {
       ) : (
         <PublicSite />
       )}
+      {view!=="admin"&&<PushPrompt mandatory={view==="volunteer"} />}
       <AiAssistant />
     </div>
   );
@@ -1119,6 +1178,7 @@ function PublicSite() {
             <span>الخط الساخن <a href="tel:19450" dir="ltr" className="text-white/90">19450</a></span>
           </p>
           <p className="text-white/55">قوافل طبية رسالة فيصل — كشف وتحاليل وعلاج مجانًا لأهالينا في القرى.</p>
+          <p><PushToggle light /></p>
         </div>
       </footer>
     </div>
@@ -1690,7 +1750,6 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
   {profile.status==="pending"&&!(home?.profile||profile).interviewRequired&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">طلبك قيد المراجعة عند الإدارة. أول ما يتعتمد هتقدر تقدم في القوافل والفعاليات.</p>}
   {(home?.profile||profile).status==="suspended"&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-800">حسابك موقوف بسبب تكرار الغياب بعد القبول في فعالية. مش هتقدر تقدم في فعاليات، كلّم الإدارة.</p>}
   {(home?.profile||profile).status!=="suspended"&&((home?.profile||profile).banEventsRemaining||0)>0&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">إنت محظور من التقديم في {(home?.profile||profile).banEventsRemaining===1?"فعالية واحدة جاية":"فعاليتين جايين"} بسبب الغياب{((home?.profile||profile).bannedEvents||[]).length?`: ${((home?.profile||profile).bannedEvents||[]).map((e:Row)=>`${e.title} (${formatDateRangeAr(e.date,e.end_date)})`).join("، ")}`:""}. لو الغياب اتكرر حسابك هيتوقف تلقائيًا.</p>}
-  {tab!=="profile"&&<PushButton token={token}/>}
   {acting&&<p role="status" className="mt-3 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold text-[var(--accent)]">بننفذ طلبك… استنى لحظة.</p>}
   {msg&&<p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {msg}</p>}
   {error&&<p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {error}</p>}
@@ -1760,7 +1819,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
         <button className={`${btnPrimary} flex-1`} onClick={()=>setTab("events")}>الفعاليات</button>
         <button className={`${btnGhost} flex-1`} onClick={onLogout}>تسجيل خروج</button>
        </div>
-       <PushButton token={token}/>
+       <div className="mt-3"><PushToggle/></div>
       </div>
      </div>
      {[

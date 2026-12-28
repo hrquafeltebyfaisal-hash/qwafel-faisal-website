@@ -101,6 +101,8 @@ export const setVolunteerNote=(token:string,id:number,note:string)=>call("/api/a
 export const fetchPushPublicKey=()=>call("/api/push/public-key") as Promise<{publicKey:string}>;
 export const subscribePush=(token:string,subscription:unknown)=>postAuth(token,"/api/push/subscribe",subscription);
 export const unsubscribePush=(token:string,endpoint:string)=>postAuth(token,"/api/push/unsubscribe",{endpoint});
+export const subscribePublicPush=(subscription:unknown)=>post("/api/push/subscribe-public",{...(subscription as Record<string,unknown>),topics:["stories","donations","events"]});
+export const unsubscribePublicPush=(endpoint:string)=>post("/api/push/unsubscribe-public",{endpoint});
 export const askAi=(messages:{role:string;content:string}[])=>post("/api/ai/chat",{messages}) as Promise<{reply:string;remainingToday?:number}>;
 
 export const processEmailOutbox=(token:string)=>postAuth(token,"/api/admin/email/process",{});
