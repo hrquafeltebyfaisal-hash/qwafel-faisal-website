@@ -359,7 +359,7 @@ export function App() {
           }} />
         </AppShell>
       ) : view === "admin" ? (
-        <AppShell title="لوحة الإدارة" subtitle="المتطوعين والفعاليات والإعلانات والاستطلاعات" onBack={backToSite}>
+        <AppShell title="لوحة الإدارة" subtitle="المتطوعين والفعاليات والإعلانات والاستطلاعات" onBack={backToSite} hideHero>
           <AdminPanel onLogout={backToSite} />
         </AppShell>
       ) : (
@@ -371,7 +371,7 @@ export function App() {
   );
 }
 
-function AppShell({ title, subtitle, onBack, children }: { title: string; subtitle: string; onBack: () => void; children: ReactNode }) {
+function AppShell({ title, subtitle, onBack, hideHero, children }: { title: string; subtitle: string; onBack: () => void; hideHero?: boolean; children: ReactNode }) {
   return (
     <div>
       <header className="sticky top-0 z-30 border-b border-[var(--border)]/60 bg-[var(--surface)]/94 pt-safe backdrop-blur">
@@ -380,12 +380,14 @@ function AppShell({ title, subtitle, onBack, children }: { title: string; subtit
           <button type="button" onClick={onBack} className={btnGhost}>الموقع الرئيسي</button>
         </div>
       </header>
+      {!hideHero && (
       <div className="hero-brand text-white">
         <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:py-10">
           <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold sm:text-4xl">{title}</h1>
           <p className="mt-2 text-white/85">{subtitle}</p>
         </div>
       </div>
+      )}
       <main className="mx-auto w-full max-w-6xl px-4 py-6 pb-16 sm:py-8">
         <div className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-5 shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)] sm:p-7">
           {children}
@@ -1869,6 +1871,8 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const [content,setContent]=useState<{events:Row[];announcements:Row[];polls:Row[]}>({events:[],announcements:[],polls:[]}); const [feedback,setFeedback]=useState<Row[]>([]);
  const [apps,setApps]=useState<Record<number,Row[]>>({}); const [editEvent,setEditEvent]=useState<Row|null>(null); const [selectedVolunteerId,setSelectedVolunteerId]=useState<number|null>(null); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [applyGate,setApplyGate]=useState<{event:Row;checked:boolean[]}|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
  const [statusChoice,setStatusChoice]=useState<Record<number,string>>(()=>{try{return JSON.parse(localStorage.getItem("qwafel-admin-status-choice")||"{}")}catch{return {}}});
+ const [showScopeNotice,setShowScopeNotice]=useState(()=>{try{const at=Number(localStorage.getItem("qwafel-admin-scope-notice-at")||0);return !at||Date.now()-at>7*24*60*60*1000;}catch{return false;}});
+ const dismissScopeNotice=()=>{setShowScopeNotice(false);try{localStorage.setItem("qwafel-admin-scope-notice-at",String(Date.now()));}catch{}};
  async function load(t=token){setBusy(true);try{
    const me=await fetchAdminMe(t); setAdmin(me.admin); localStorage.setItem('qwafel-admin-profile',JSON.stringify(me.admin));
    const v=await fetchAdminVolunteers(t,status,q,committee);const c=await fetchAdminContent(t).catch(()=>({events:[],announcements:[],polls:[]}));const f=await fetchFeedback(t).catch(()=>({feedback:[]}));
@@ -1890,11 +1894,12 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
   <button disabled={busy} aria-busy={busy} className={btnPrimary}>{busy?"بنراجع…":"دخول الأدمن"}</button></form>;
  const download=(name:string,text:string,type:string)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();};
  return <section className="pb-28 pt-6" aria-label="لوحة الأدمن">
-  <div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">لوحة الإدارة</h2>{admin&&<p className="mt-1 text-sm font-bold text-[var(--dim)]">{admin.name} · {admin.roleLabel}{admin.committee?` · ${admin.committee}`:""}</p>}</div>
-   <button className={btnGhost} onClick={()=>{void logoutApi(token).catch(()=>{});localStorage.removeItem("qwafel-admin-token");sessionWindow().__qwafelAdminToken="";localStorage.removeItem("qwafel-admin-profile");setAdmin(null);setToken("");onLogout?.();}}>خروج</button></div>
+  <div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">لوحة الإدارة</h2>{admin&&<p className="mt-0.5 max-w-[70vw] truncate text-xs font-medium text-[var(--dim)]" title={`${admin.name} · ${admin.roleLabel}${admin.committee?` · ${admin.committee}`:""}`}>{admin.name} · {admin.roleLabel}{admin.committee&&admin.committee!=="الموارد البشرية (HR)"?` · ${admin.committee}`:""}</p>}</div>
+   <button type="button" aria-label="خروج" title="خروج" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--accent)] transition hover:border-red-300 hover:text-red-600" onClick={()=>{void logoutApi(token).catch(()=>{});localStorage.removeItem("qwafel-admin-token");sessionWindow().__qwafelAdminToken="";localStorage.removeItem("qwafel-admin-profile");setAdmin(null);setToken("");onLogout?.();}}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button></div>
   {acting&&<p role="status" className="mt-3 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold text-[var(--accent)]">بننفذ طلبك… استنى لحظة.</p>}
   {msg&&<p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {msg}</p>}
   {error&&<p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {error}</p>}
+  {showScopeNotice&&<div role="note" className="mt-3 flex items-start justify-between gap-3 rounded-xl bg-[var(--surface-alt)] p-3 text-sm text-[var(--dim)]"><p>بورد HR وليدر الفرع ونوابه يشوفوا كل حاجة. بورد أي لجنة تانية مسؤول عن لجنته بس: متطوعينها وتسجيلاتها في القوافل ويقبلها.</p><button type="button" aria-label="إغلاق التنبيه" title="إغلاق" className="shrink-0 rounded-full px-2 text-lg font-bold leading-none text-[var(--accent)]" onClick={dismissScopeNotice}>×</button></div>}
   <BottomNav primary="volunteers" tab={tab} onChange={(k)=>{setTab(k);setSelectedVolunteerId(null);setSelectedEventId(null);setSelectedPhotos(null);}} items={[["volunteers","المتطوعين",ICONS.users,volunteers.length],["events","الفعاليات",ICONS.calendar],...(admin?.scopeAll?[["announcements","الإعلانات",ICONS.bell],["polls","الاستطلاعات",ICONS.chart],["feedback","الاقتراحات",ICONS.message,feedback.length]] as [string,string,string,number?][]:[]),...(admin?.role==="board"&&admin?.scopeAll?[["cadre","الكادر",ICONS.shield,cadre.length] as [string,string,string,number]]:[]),...(admin?.scopeAll?[["export","تصدير",ICONS.download]] as [string,string,string,number?][]:[])]}/>
   <div className="mt-5 grid gap-3">
   {tab==="volunteers"&&(()=>{const selected=volunteers.find((v:Row)=>v.id===selectedVolunteerId); const decided=selected?(statusChoice[selected.id]||(selected.status==="approved"||selected.status==="rejected"?selected.status:null)):null; const rememberChoice=(st:string)=>{if(!selected)return;const next={...statusChoice,[selected.id]:st};setStatusChoice(next);try{localStorage.setItem("qwafel-admin-status-choice",JSON.stringify(next));}catch{}}; const chooseStatus=(st:string,ok:string)=>{if(!selected)return;void act(async()=>{await setVolunteerStatus(token,selected.id,st);rememberChoice(st);},ok);}; return selected?<>
@@ -1953,7 +1958,6 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
       </div>
       <button className={btnPrimary}>حفظ الدور</button>
      </form>
-     <p className="mt-2 text-xs font-normal text-[var(--dim)]">البورد بيدخل لوحة الإدارة بنفس إيميله وباسورد حسابه كمتطوع، ومسؤول عن لجنته بس. بورد HR وليدر الفرع ونوابه يشوفوا كل حاجة.</p>
     </div>}
     <div className="mt-4 flex flex-wrap gap-2">
      {(!decided||decided==="approved")&&<button className={btnPrimary} disabled={decided==="approved"} onClick={()=>chooseStatus("approved","اتعتمد.")}>اعتماد{decided==="approved"?" ✓":""}</button>}
@@ -2033,7 +2037,6 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
   {tab==="feedback"&&feedback.map((f:Row)=><article key={f.id} className="rounded-2xl border border-[var(--border)] p-4">
     <strong>{f.kind==="complaint"?"شكوى":"اقتراح"} — {f.name}</strong><p className="text-sm text-[var(--dim)]">{f.committee} · <span dir="ltr">{f.phone}</span></p><p className="mt-1">{f.message}</p></article>)}
   {tab==="cadre"&&admin?.role==="board"&&admin?.scopeAll&&<>
-   <p className="text-sm text-[var(--dim)]">بورد HR وليدر الفرع ونوابه يشوفوا كل حاجة. بورد أي لجنة تانية مسؤول عن لجنته بس: متطوعينها وتسجيلاتها في القوافل ويقبلها.</p>
    <form key={editCadre?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();const d:Row=Object.fromEntries(new FormData(e.currentTarget).entries());void act(()=>saveCadre(token,{...d,id:editCadre?.id}),"اتحفظ الكادر.");setEditCadre(null);e.currentTarget.reset();}}>
     <strong className="sm:col-span-2">{editCadre?"تعديل كادر":"إضافة كادر"}</strong>
     <input name="name" required defaultValue={editCadre?.name||""} className={inputCls} placeholder="الاسم"/>
