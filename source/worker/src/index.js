@@ -3,6 +3,8 @@ import { PWA_ICONS } from './icons.js';
 import { SITE_IMAGES, BRANCH_LOGO_B64 } from './images.js';
 const COMMITTEES = ['استكشاف وتغذية','الدعاية','العيادات','مكافحة العدوى (الانفكشن)','دكاترة','تنظيم','المعمل','الصيدلية','التوعية والفحص المبدئي','الميديا','حفلة الأطفال (كيدزينيا)','الورشة','الأسنان','الموارد البشرية (HR)','أخرى'];
 const FULL_COMMITTEES = ['العيادات','دكاترة','الموارد البشرية (HR)'];
+// الأنواع اللي تظهر للزائر برا البوابة بس: كامبات وقوافل وحفلات (نشاط) وكورسات (تدريب)
+const PUBLIC_EVENT_KINDS = ['camp','convoy','activity','training'];
 const LEGACY_COMMITTEES = {'الدعايا':'الدعاية','الانفكشن':'مكافحة العدوى (الانفكشن)','التوعية والسكريننج':'التوعية والفحص المبدئي','HR':'الموارد البشرية (HR)'};
 const canonicalCommittee = (c) => LEGACY_COMMITTEES[c] || c;
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -836,7 +838,7 @@ async function vapidKeys(env){
 }
 async function pushPublicKey(env){const k=await vapidKeys(env);return {publicKey:k.public_key};}
 async function latestEvent(env){
- const e=await env.DB.prepare('SELECT id,title,kind,date,end_date,time,location FROM events ORDER BY id DESC LIMIT 1').first();
+ const e=await env.DB.prepare(`SELECT id,title,kind,date,end_date,time,location FROM events WHERE kind IN (${PUBLIC_EVENT_KINDS.map(()=>'?').join(',')}) ORDER BY id DESC LIMIT 1`).bind(...PUBLIC_EVENT_KINDS).first();
  return {event:e||null};
 }
 async function pushSubscribe(request,env){
@@ -1111,7 +1113,7 @@ async function publicHome(env){
  const today=new Date().toISOString().slice(0,10);
  // 309 = volunteers in branch records (not yet migrated to D1); committeeCount = the branch's 14 committees.
  // approvedVolunteerCount = approved accounts actually in this database. Keep the three numbers separate.
- return {volunteerCount:c.c,approvedVolunteerCount:c.c,branchVolunteerRecords:309,committeeCount:COMMITTEES.filter(x=>x!=='أخرى').length,upcomingEvents:(await eventRows(env)).filter(e=>(e.end_date||e.date)>=today)};
+ return {volunteerCount:c.c,approvedVolunteerCount:c.c,branchVolunteerRecords:309,committeeCount:COMMITTEES.filter(x=>x!=='أخرى').length,upcomingEvents:(await eventRows(env)).filter(e=>(e.end_date||e.date)>=today&&PUBLIC_EVENT_KINDS.includes(e.kind))};
 }
 async function volunteerHome(request,env){
  const s=await requireSession(request,env,'volunteer');

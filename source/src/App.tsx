@@ -8,6 +8,7 @@ import {
   FULL_COMMITTEES,
   FIELDS,
   KIND_LABELS,
+  PUBLIC_EVENT_KINDS,
   STATIC_PUBLIC_HOME,
   btnAmber,
   btnGhost,
@@ -660,7 +661,7 @@ function PublicSite() {
   const [data, setData] = useState<Row>(STATIC_PUBLIC_HOME as Row);
   useEffect(()=>{fetchPublicHome().then(d=>setData(d as Row)).catch(()=>{});},[]);
   useEffect(()=>{
-    const events=(data?.upcomingEvents??[]).filter((e:Row)=>e?.title&&e?.date);
+    const events=(data?.upcomingEvents??[]).filter((e:Row)=>e?.title&&e?.date&&PUBLIC_EVENT_KINDS.includes(e.kind));
     let el=document.getElementById("qwafel-events-schema") as HTMLScriptElement|null;
     if(!events.length){el?.remove();return;}
     if(!el){el=document.createElement("script");el.id="qwafel-events-schema";el.type="application/ld+json";document.head.appendChild(el);}
@@ -678,8 +679,8 @@ function PublicSite() {
         "url":"https://qwafeltebyfaisal.dpdns.org/"
       }}))});
   },[data]);
-  const upcoming = data?.upcomingEvents ?? [];
-  const nextEvent = upcoming.find((e: Row) => e.kind !== 'interview') || upcoming[0];
+  const upcoming = (data?.upcomingEvents ?? []).filter((e: Row) => PUBLIC_EVENT_KINDS.includes(e.kind));
+  const nextEvent = upcoming[0];
   const eventKinds = [...new Set(upcoming.map((e:Row) => e.kind))];
   const visibleEvents =
     eventFilter === "all"

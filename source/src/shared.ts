@@ -63,6 +63,10 @@ export const COMMITTEES = [
 /** لجان مكتملة: التسجيل الجديد فيها مقفول (المتطوعين الحاليين ما يتأثروش) */
 export const FULL_COMMITTEES = ["العيادات", "دكاترة", "الموارد البشرية (HR)"];
 
+/** الأنواع اللي تظهر للزائر برا البوابة بس: كامبات وقوافل وحفلات (نشاط) وكورسات (تدريب).
+ * الانترفيو والاجتماعات داخلية وما تظهرش برا. */
+export const PUBLIC_EVENT_KINDS = ["camp", "convoy", "activity", "training"];
+
 export const KIND_LABELS: Record<string, string> = {
   convoy: "قافلة طبية",
   camp: "كامب",
