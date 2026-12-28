@@ -640,18 +640,17 @@ function PublicSite() {
       {/* الهيرو: سلايدر صور القوافل */}
       <section id="home" className="relative scroll-mt-20 overflow-hidden bg-[#012a55] text-white">
         <HeroSlider />
-        <div className="relative z-[5] mx-auto flex min-h-[400px] w-full max-w-6xl flex-col justify-center px-4 pb-14 pt-10 sm:min-h-[440px] sm:pb-12">
+        <div className="relative z-[5] mx-auto flex min-h-[360px] w-full max-w-6xl flex-col justify-center px-4 pb-12 pt-8 sm:min-h-[400px] sm:pb-10">
           <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/30 bg-white/12 px-3.5 py-1 text-sm font-semibold text-white backdrop-blur">
             <Icon d={ICONS.heart} />
             قوافل طبية رسالة فيصل
           </span>
           <h1 className="mt-4 max-w-2xl font-[family-name:var(--font-display)] text-4xl font-bold leading-[1.3] sm:text-5xl">
-            مستشفى متنقلة طبية متكاملة ليوم واحد… في قلب القرى المحتاجة
+            مستشفى متنقلة ليوم واحد في قلب القرى
           </h1>
           <p className="mt-3.5 max-w-xl text-lg leading-relaxed text-white">
-            بنساعد أهالينا في القرى الضعيفة اللي مفيهاش خدمات طبية،
-            وبنقدّم لهم كشف وتحاليل وعلاج مجانًا بعيادات ومعمل وصيدلية
-            وتوعية — بمتطوعين من كل التخصصات.
+            كشف وتحاليل وعلاج مجانًا لأهالينا في القرى المحتاجة،
+            بعيادات ومعمل وصيدلية وتوعية ومتطوعين من كل التخصصات.
           </p>
           <div ref={heroCtaRef} className="mt-7 flex flex-wrap gap-3">
             <a
@@ -677,24 +676,17 @@ function PublicSite() {
               دخول المتطوعين
             </a>
           </div>
-          <div className="mt-8 flex flex-wrap items-center gap-2 text-sm font-semibold">
-            <span className="rounded-full bg-black/40 px-3.5 py-1.5 backdrop-blur">
-              كشف مجاني
-            </span>
-            <span className="rounded-full bg-black/40 px-3.5 py-1.5 backdrop-blur">
-              تحاليل وعلاج مجاني
-            </span>
-            <span className="rounded-full bg-black/40 px-3.5 py-1.5 backdrop-blur">
-              {committees.length} لجنة متخصصة
-            </span>
-            {nextEvent && (
-              <a
-                href="#events"
-                className="max-w-full rounded-2xl bg-white px-3.5 py-1.5 text-center leading-relaxed text-[#013a75] transition hover:bg-white/90"
-              >
-                القافلة الجاية: {nextEvent.title} · {formatDateRangeAr(nextEvent.date,nextEvent.end_date)}
+          <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl bg-black/40 px-4 py-2.5 text-sm font-semibold backdrop-blur w-fit max-w-full">
+            <span>{committees.length} لجنة متخصصة</span>
+            <span aria-hidden="true" className="text-white/50">·</span>
+            <span>كشف وعلاج مجاني</span>
+            {nextEvent && (<>
+              <span aria-hidden="true" className="text-white/50">·</span>
+              <a href="#events" className="text-white underline-offset-4 hover:underline">
+                الجاية: {nextEvent.title} · {formatDateRangeAr(nextEvent.date,nextEvent.end_date)}
               </a>
-            )}
+              {(()=>{const days=Math.ceil((new Date(`${nextEvent.date}T00:00:00`).getTime()-new Date(new Date().toDateString()).getTime())/86400000);return days>0?<span className="rounded-full bg-[var(--teal)] px-2.5 py-0.5 text-[13px] font-bold text-white">فاضل {days} {days===1?"يوم":"يومًا"}</span>:days===0?<span className="rounded-full bg-[var(--teal)] px-2.5 py-0.5 text-[13px] font-bold text-white">النهاردة</span>:null;})()}
+            </>)}
           </div>
         </div>
       </section>
