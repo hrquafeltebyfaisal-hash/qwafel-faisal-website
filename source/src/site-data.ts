@@ -95,6 +95,7 @@ export const COMMITTEE_ICONS: Record<string, string> = {
 export const NAV_LINKS = [
   { href: "#about", label: "عن القوافل" },
   { href: "#events", label: "الفعاليات" },
+  { href: "#athar", label: "أثر نرى" },
   { href: "#portal", label: "بوابة المتطوعين" },
   { href: "#branch", label: "الفرع والتواصل" },
 ];
@@ -193,6 +194,9 @@ export const COMMITTEE_IMAGES: Record<string, string> = {
 export const WHATSAPP_NUMBER = "201125437834";
 export const donateHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
   "أهلًا، عايز أتبرع لقوافل طبية رسالة فيصل",
+)}`;
+export const atharDonateHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+  "أهلًا، عايز أتبرع لحملة أثر نرى",
 )}`;
 export const sponsorHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
   "أهلًا، عايز أرعى قافلة طبية مع رسالة فيصل",

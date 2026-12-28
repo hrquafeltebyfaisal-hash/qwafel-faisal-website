@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { sliderDeparture, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE } from "./site-data";
+import { sliderDeparture, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, atharDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
 import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, askAi, processEmailOutbox, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 
@@ -789,6 +789,67 @@ function PublicSite() {
               ))}
             </div>
           )}
+        </div>
+      </section>
+
+
+      {/* حملة أثر نرى */}
+      <section id="athar" className="scroll-mt-20 bg-[var(--surface)] py-9 lg:py-11">
+        <div className="mx-auto w-full max-w-6xl px-4">
+          <SectionHeading
+            title="حملة أثر نرى"
+            sub="حملة مستقلة للعيون، منفصلة عن تبرعات كامب الوادي. التبرع بيتم بالتواصل مع واتساب الفرع وتحديد إن التبرع لحملة أثر نرى."
+          />
+          <div className={`${cardCls} mt-7`}>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <p className="font-[family-name:var(--font-display)] text-xl font-bold">
+                اتجمع {arNum(1400)} من {arNum(3000)} جنيه
+              </p>
+              <p className="text-sm font-semibold text-[var(--dim)]">
+                فاضل {arNum(1600)} جنيه
+              </p>
+            </div>
+            <div
+              className="mt-4 h-3 overflow-hidden rounded-full bg-[var(--brand-50)]"
+              role="progressbar"
+              aria-label="تقدم حملة أثر نرى"
+              aria-valuemin={0}
+              aria-valuemax={3000}
+              aria-valuenow={1400}
+            >
+              <div
+                className="h-full rounded-full bg-[var(--teal)]"
+                style={{ width: `${(1400 / 3000) * 100}%` }}
+              />
+            </div>
+            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                { t: "الهدف", s: `${arNum(3000)} جنيه` },
+                { t: "قيمة السهم", s: `${arNum(100)} جنيه` },
+                { t: "اتجمع", s: `${arNum(1400)} جنيه (${arNum(14)} سهم)` },
+                { t: "فاضل", s: `${arNum(1600)} جنيه (${arNum(16)} سهم)` },
+              ].map((f) => (
+                <div
+                  key={f.t}
+                  className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--brand-50)]/60 p-4 text-center"
+                >
+                  <h3 className="text-sm font-bold text-[var(--dim)]">{f.t}</h3>
+                  <p className="mt-1 font-[family-name:var(--font-display)] text-lg font-bold text-[var(--accent-deep)] dark:text-[var(--text)]">
+                    {f.s}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <a
+              href={atharDonateHref}
+              target="_blank"
+              rel="noreferrer"
+              className={`${btnAmber} mt-6`}
+            >
+              <Icon d={ICONS.heart} />
+              اتبرع لحملة أثر نرى
+            </a>
+          </div>
         </div>
       </section>
 
