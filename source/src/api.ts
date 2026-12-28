@@ -106,3 +106,7 @@ export const unsubscribePublicPush=(endpoint:string)=>post("/api/push/unsubscrib
 export const askAi=(messages:{role:string;content:string}[])=>post("/api/ai/chat",{messages}) as Promise<{reply:string;remainingToday?:number}>;
 
 export const processEmailOutbox=(token:string)=>postAuth(token,"/api/admin/email/process",{});
+
+export type PushStats={topics:Record<string,{total:number;volunteers:number;visitors:number}>};
+export const fetchPushStats=(token:string)=>call("/api/admin/push/stats",{headers:auth(token)}) as Promise<PushStats>;
+export const sendPushBroadcast=(token:string,data:{topic:string;title:string;body:string;url?:string})=>postAuth(token,"/api/admin/push/send",data) as Promise<{topic:string;audience:number;sent:number;failed:number;removed:number}>;

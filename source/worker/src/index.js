@@ -98,6 +98,8 @@ export default {
       else if (route === 'PATCH /api/admin/applications/attendance') data = await adminApplicationAttendance(request, env, ctx);
       else if (route === 'PATCH /api/admin/applications/event-role') data = await adminApplicationEventRole(request, env);
       else if (route === 'POST /api/admin/email/process') data = await adminProcessEmail(request, env);
+      else if (route === 'GET /api/admin/push/stats') data = await adminPushStats(request, env);
+      else if (route === 'POST /api/admin/push/send') data = await adminPushSend(request, env);
       else if (route === 'PATCH /api/admin/volunteers/penalty-reset') data = await adminResetPenalty(request, env);
       else if (route === 'POST /api/admin/volunteers/reset-password') data = await adminResetPassword(request, env);
       else if (route === 'GET /api/admin/feedback') data = await adminFeedback(request, env);
@@ -885,17 +887,93 @@ async function vapidJwt(env,endpoint){
  const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,new TextEncoder().encode(unsigned));
  return {jwt:`${unsigned}.${b64url(sig)}`,publicKey:keys.public_key};
 }
-async function sendPushToSubs(env,subs,table){
- let sent=0;
+const b64urlDecode=str=>{const b=String(str).replace(/-/g,'+').replace(/_/g,'/');const pad=b.length%4?'='.repeat(4-b.length%4):'';const bin=atob(b+pad);const out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out;};
+async function hmacSha256(keyBytes,dataBytes){
+ const key=await crypto.subtle.importKey('raw',keyBytes,{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ return new Uint8Array(await crypto.subtle.sign('HMAC',key,dataBytes));
+}
+const concatBytes=(...parts)=>{const out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let o=0;for(const p of parts){out.set(p,o);o+=p.length;}return out;};
+// تشفير payload الإشعار حسب RFC 8291 (aes128gcm) عشان العنوان والنص يوصلوا زي ما الأدمن كتبهم
+async function encryptPushPayload(sub,payloadText){
+ const receiverPub=b64urlDecode(sub.p256dh), auth=b64urlDecode(sub.auth);
+ const senderPair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
+ const senderPub=new Uint8Array(await crypto.subtle.exportKey('raw',senderPair.publicKey));
+ const receiverKey=await crypto.subtle.importKey('raw',receiverPub,{name:'ECDH',namedCurve:'P-256'},false,[]);
+ const shared=new Uint8Array(await crypto.subtle.deriveBits({name:'ECDH',public:receiverKey},senderPair.privateKey,256));
+ const enc=new TextEncoder();
+ const prk=await hmacSha256(auth,shared);
+ const ikm=(await hmacSha256(prk,concatBytes(enc.encode('WebPush: info\0'),receiverPub,senderPub,new Uint8Array([1])))).slice(0,32);
+ const salt=crypto.getRandomValues(new Uint8Array(16));
+ const prk2=await hmacSha256(salt,ikm);
+ const cek=(await hmacSha256(prk2,concatBytes(enc.encode('Content-Encoding: aes128gcm\0'),new Uint8Array([1])))).slice(0,16);
+ const nonce=(await hmacSha256(prk2,concatBytes(enc.encode('Content-Encoding: nonce\0'),new Uint8Array([1])))).slice(0,12);
+ const aesKey=await crypto.subtle.importKey('raw',cek,{name:'AES-GCM'},false,['encrypt']);
+ const plain=concatBytes(enc.encode(payloadText),new Uint8Array([2]));
+ const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:nonce},aesKey,plain));
+ const header=new Uint8Array(21+senderPub.length);
+ header.set(salt,0); new DataView(header.buffer).setUint32(16,4096); header[20]=senderPub.length; header.set(senderPub,21);
+ return concatBytes(header,cipher);
+}
+async function sendPushToSubs(env,subs,table,payload=null){
+ let sent=0,failed=0,removed=0;
  for(const sub of subs){
    try{
      const {jwt,publicKey}=await vapidJwt(env,sub.endpoint);
-     const res=await fetch(sub.endpoint,{method:'POST',headers:{TTL:'86400',Urgency:'high',Authorization:`vapid t=${jwt}, k=${publicKey}`}});
-     if(res.status===404||res.status===410) await env.DB.prepare(`DELETE FROM ${table} WHERE id=?`).bind(sub.id).run();
+     const headers={TTL:'86400',Urgency:'high',Authorization:`vapid t=${jwt}, k=${publicKey}`};
+     let bodyBytes;
+     if(payload){bodyBytes=await encryptPushPayload(sub,JSON.stringify(payload));headers['Content-Encoding']='aes128gcm';headers['Content-Type']='application/octet-stream';}
+     const res=await fetch(sub.endpoint,{method:'POST',headers,body:bodyBytes});
+     if(res.status===404||res.status===410){await env.DB.prepare(`DELETE FROM ${table} WHERE id=?`).bind(sub.id).run();removed++;}
      else if(res.ok||res.status===201) sent++;
-   }catch{}
+     else failed++;
+   }catch{failed++;}
  }
- return sent;
+ return payload?{sent,failed,removed}:sent;
+}
+const PUSH_TOPICS={stories:'حكايات القوافل',donations:'حملات التبرع',events:'الفعاليات'};
+async function pushAudience(env,topic){
+ const volunteers=(await env.DB.prepare(`SELECT ps.*,'push_subscriptions' AS _table FROM push_subscriptions ps JOIN volunteers v ON v.id=ps.volunteer_id WHERE v.status IN ('approved','pending')`).all()).results;
+ let visitors=[];
+ try{await ensurePublicPushTable(env);
+  visitors=(await env.DB.prepare(`SELECT *,'push_subscriptions_public' AS _table FROM push_subscriptions_public WHERE (','||topics||',') LIKE ?`).bind(`%,${topic},%`).all()).results;
+ }catch{}
+ const seen=new Set();const subs=[];
+ for(const sub of [...volunteers,...visitors]){if(seen.has(sub.endpoint))continue;seen.add(sub.endpoint);subs.push(sub);}
+ return {subs,volunteers:volunteers.length,visitors:visitors.length};
+}
+async function adminPushStats(request,env){
+ const me=await requireBoard(request,env);requireAllScope(me);
+ const topics={};
+ for(const topic of Object.keys(PUSH_TOPICS)){const a=await pushAudience(env,topic);topics[topic]={total:a.subs.length,volunteers:a.volunteers,visitors:a.visitors};}
+ return {topics};
+}
+async function adminPushSend(request,env){
+ const me=await requireBoard(request,env);requireAllScope(me);
+ const b=await body(request);
+ const topic=clean(b.topic,20);
+ if(!PUSH_TOPICS[topic]) throw httpError('اختار موضوع الإشعار: حكايات أو تبرعات أو فعاليات.');
+ const title=clean(b.title,80),text=clean(b.body,240);
+ if(title.length<3) throw httpError('اكتب عنوان الإشعار.');
+ if(text.length<3) throw httpError('اكتب نص الإشعار.');
+ let url=clean(b.url,500);
+ if(url&&!/^https:\/\//.test(url)&&!url.startsWith('#')&&!url.startsWith('./')) throw httpError('اللينك لازم يبدأ بـ https:// أو يكون قسم في الموقع زي #stories.');
+ if(!url) url=topic==='stories'?'#stories':topic==='donations'?'#athar':'./';
+ const audience=await pushAudience(env,topic);
+ if(b.dryRun===true) return {dryRun:true,topic,audience:audience.subs.length,volunteers:audience.volunteers,visitors:audience.visitors};
+ await env.DB.prepare(`CREATE TABLE IF NOT EXISTS push_broadcasts(id INTEGER PRIMARY KEY AUTOINCREMENT,topic TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,url TEXT,sent INTEGER NOT NULL DEFAULT 0,failed INTEGER NOT NULL DEFAULT 0,removed INTEGER NOT NULL DEFAULT 0,created_by INTEGER,created_at TEXT NOT NULL DEFAULT(datetime('now')))`).run();
+ const recent=await env.DB.prepare(`SELECT id FROM push_broadcasts WHERE topic=? AND title=? AND body=? AND created_at>datetime('now','-2 minutes')`).bind(topic,title,text).first();
+ if(recent) throw httpError('الإشعار ده اتبعت من شوية، استنى دقيقتين لو عايز تبعته تاني.');
+ const payload={title,body:text,url,tag:`qwafel-${topic}-${Date.now()}`};
+ let sent=0,failed=0,removed=0;
+ for(const table of ['push_subscriptions','push_subscriptions_public']){
+   const subs=audience.subs.filter(s=>s._table===table);
+   if(!subs.length) continue;
+   const r=await sendPushToSubs(env,subs,table,payload);
+   sent+=r.sent;failed+=r.failed;removed+=r.removed;
+ }
+ await env.DB.prepare('INSERT INTO push_broadcasts(topic,title,body,url,sent,failed,removed,created_by) VALUES(?,?,?,?,?,?,?,?)')
+  .bind(topic,title,text,url,sent,failed,removed,me.id).run();
+ return {topic,audience:audience.subs.length,sent,failed,removed};
 }
 async function sendPushToVolunteers(env){
  const subs=(await env.DB.prepare(`SELECT ps.* FROM push_subscriptions ps JOIN volunteers v ON v.id=ps.volunteer_id WHERE v.status IN ('approved','pending')`).all()).results;

@@ -6,6 +6,24 @@ self.addEventListener("push", (event) => {
     let title = "فعالية جديدة في قوافل رسالة فيصل";
     let body = "اتفتحت فعالية جديدة. ادخل بوابة المتطوعين وقدم.";
     let tag = "qwafel-new-event";
+    let url = "./";
+    // إشعار يدوي من الأدمن: العنوان والنص واللينك جايين في الـpayload نفسه
+    try {
+      const data = event.data ? event.data.json() : null;
+      if (data && data.title) {
+        title = data.title;
+        body = data.body || "";
+        tag = data.tag || "qwafel-broadcast";
+        url = data.url || "./";
+        await self.registration.showNotification(title, {
+          body, tag,
+          icon: "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/icon-192.png",
+          badge: "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/icon-192.png",
+          dir: "rtl", lang: "ar", data: { url },
+        });
+        return;
+      }
+    } catch {}
     try {
       const res = await fetch(`${API}/api/public/latest-event`, { cache: "no-store" });
       const json = await res.json();
