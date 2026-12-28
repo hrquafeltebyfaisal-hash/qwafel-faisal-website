@@ -479,11 +479,109 @@ function HeroSlider() {
   );
 }
 
+
+// ---------------------------------------------------------------------------
+// حكايات القوافل — مدونة تجريبية بمحتوى ثابت (حقائق مؤكدة فقط)
+// ---------------------------------------------------------------------------
+const BLOG_POSTS = [
+  {
+    id: "kafr-elzayat",
+    img: sliderDeparture,
+    alt: "تجمع متطوعي الفرع قبل تحرك قافلة",
+    title: "السطر الأخير: قافلة كفر الزيات",
+    date: "الجمعة 25 ديسمبر 2026",
+    excerpt: "آخر قافلة في السنة، وختام هدف «البنيان» اللي اشتغلنا عليه طول السنة.",
+    body: [
+      "يوم الجمعة 25 ديسمبر 2026 طلعت قافلة قوافل طبية رسالة فيصل لكفر الزيات، والشغل كان في المعهد الأزهري بنين بمنشأة سليمان.",
+      "القافلة دي ماكانتش قافلة عادية: كانت آخر قافلة في السنة، والسطر الأخير في هدف «البنيان» اللي الفريق اشتغل عليه طول السنة.",
+      "زي كل قافلة، اليوم كان مستشفى متنقلة متكاملة ليوم واحد: عيادات ومعمل وصيدلية وتوعية، بمتطوعين من كل اللجان، وكشف وتحاليل وعلاج مجانًا لأهالينا.",
+      "شكرًا لكل متطوع طلع واشتغل، ولكل حد ساهم إن اليوم يطلع بالشكل ده. اللي جاي أكتر بإذن الله.",
+    ],
+  },
+  {
+    id: "mahattet-amal",
+    img: sliderOrganization,
+    alt: "متطوعو لجنة التنظيم في قافلة طبية",
+    title: "محطة أمل في منيل هاني",
+    date: "الجمعة 11 ديسمبر 2026",
+    excerpt: "قافلة «محطة أمل» وصلت منيل هاني، وكل لجنة كانت في مكانها من أول اليوم.",
+    body: [
+      "يوم الجمعة 11 ديسمبر 2026 كانت قافلة «محطة أمل» في منيل هاني.",
+      "اسم القافلة بيقول الفكرة: محطة أمل صغيرة بتقف عند أهالينا ليوم واحد، تقدم كشف وتحاليل وعلاج مجانًا، وبعدين تكمل طريقها لقرية تانية.",
+      "من الاستكشاف والتغذية للعيادات والمعمل والصيدلية والتنظيم، كل لجنة ليها دور بيكمّل التانية عشان اليوم يمشي بهدوء وكرامة لكل مستفيد.",
+    ],
+  },
+  {
+    id: "choose-committee",
+    img: committeeHr,
+    alt: "متطوعون بيراجعوا كشوف التسجيل في القافلة",
+    title: "إزاي تختار لجنتك؟ دليل المتطوع الجديد",
+    date: "دليل للمتطوعين الجدد",
+    excerpt: "14 لجنة، وكل واحدة ليها شغلها. اختار اللي شبهك وابدأ من الانترفيو.",
+    body: [
+      "عندنا 14 لجنة: الاستكشاف والتغذية، الدعايا، العيادات، الانفكشن كنترول، الدكاترة، التنظيم، المعمل، الصيدلية، التوعية والفحص، الميديا، KidZenia، الورشة الفنية، الأسنان، وHR والمتابعة.",
+      "مش لازم تكون دكتور عشان تتطوع. بتحب التنظيم والحركة؟ لجنة التنظيم. بتحب التصوير والمونتاج؟ الميديا. بتحب التعامل مع الأطفال؟ KidZenia. ولو تخصصك طبي، العيادات والمعمل والصيدلية والأسنان والدكاترة مكانك.",
+      "قبل ما تطلع أي قافلة أو كامب، لازم تحضر انترفيو المتطوعين الجدد. الانترفيو بيكون آخر سبت من كل شهر، والاستثناء الجاي الجمعة 22 يناير 2027 من 1 لـ5 مساءً في فرع فيصل، وبعده السبت 27 فبراير 2027.",
+      "سجّل من الموقع، اختار لجنتك، واحضر الانترفيو… ومكانك مستنيك.",
+    ],
+  },
+];
+
+function BlogOverlay({ onClose }: { onClose: () => void }) {
+  const [postId, setPostId] = useState<string | null>(null);
+  const post = BLOG_POSTS.find((b) => b.id === postId) || null;
+  return (
+    <div className="fixed inset-0 z-40 overflow-y-auto bg-[var(--bg,#f4f7fb)]" role="dialog" aria-label="حكايات القوافل">
+      <div className="mx-auto w-full max-w-3xl px-4 py-6 pb-28">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[var(--accent-deep)]">حكايات القوافل</h2>
+          <button type="button" onClick={post ? () => setPostId(null) : onClose} className="inline-flex min-h-10 items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-1.5 text-sm font-bold text-[var(--accent)]">
+            {post ? "→ كل الحكايات" : "✕ رجوع للموقع"}
+          </button>
+        </div>
+        {!post && (
+          <>
+            <p className="mt-2 text-sm text-[var(--dim)]">حكايات من قوافلنا ومتطوعينا — نسخة تجريبية.</p>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {BLOG_POSTS.map((b) => (
+                <button key={b.id} type="button" onClick={() => setPostId(b.id)} className="overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] text-start shadow-[0_10px_28px_-18px_rgba(1,42,85,0.35)] transition hover:border-[var(--brand-500)]/50">
+                  <img src={b.img} alt={b.alt} loading="lazy" decoding="async" className="aspect-[16/9] w-full object-cover" />
+                  <span className="block p-4">
+                    <span className="block text-xs font-semibold text-[var(--dim)]">{b.date}</span>
+                    <span className="mt-1 block text-lg font-extrabold leading-snug text-[var(--text)]">{b.title}</span>
+                    <span className="mt-1.5 block text-sm leading-relaxed text-[var(--dim)]">{b.excerpt}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {post && (
+          <article className="mt-5 overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)]">
+            <img src={post.img} alt={post.alt} decoding="async" className="aspect-[16/9] w-full object-cover" />
+            <div className="p-5 sm:p-7">
+              <p className="text-sm font-semibold text-[var(--dim)]">{post.date}</p>
+              <h3 className="mt-1.5 font-[family-name:var(--font-display)] text-2xl font-bold leading-snug text-[var(--text)]">{post.title}</h3>
+              {post.body.map((para, i) => (
+                <p key={i} className="mt-4 leading-loose text-[var(--text)]">{para}</p>
+              ))}
+            </div>
+          </article>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function PublicSite() {
   const [menuOpen,setMenuOpen]=useState(false);
   const [portalOpen,setPortalOpen]=useState(()=>typeof window!=="undefined"&&window.location.hash==="#portal");
   const [atharOpen,setAtharOpen]=useState(false);
   const [heroCtaVisible,setHeroCtaVisible]=useState(true);
+  const [blogOpen,setBlogOpen]=useState(false);
+  const touchStart=useRef<{x:number;y:number;skip:boolean}|null>(null);
+  const onTouchStart=(e:React.TouchEvent)=>{const t=e.touches[0];if(!t)return;const target=e.target as HTMLElement;touchStart.current={x:t.clientX,y:t.clientY,skip:Boolean(target.closest("#home,button,a,input,textarea,select,[data-no-swipe]"))};};
+  const onTouchEnd=(e:React.TouchEvent)=>{const start=touchStart.current;touchStart.current=null;if(!start||start.skip||blogOpen)return;const t=e.changedTouches[0];if(!t)return;const dx=t.clientX-start.x;const dy=t.clientY-start.y;if(dx<-70&&Math.abs(dy)<60)setBlogOpen(true);};
   const heroCtaRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     const el=heroCtaRef.current;
@@ -586,7 +684,8 @@ function PublicSite() {
   ];
 
   return (
-    <div>
+    <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      {blogOpen&&<BlogOverlay onClose={()=>setBlogOpen(false)} />}
       {/* الهيدر */}
       <header className="sticky top-0 z-30 border-b border-[var(--border)]/60 bg-[var(--surface)]/94 pt-safe backdrop-blur">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
@@ -633,6 +732,7 @@ function PublicSite() {
         </div>
         {menuOpen&&<nav aria-label="قائمة الموبايل" className="border-t border-[var(--border)]/60 px-4 py-2 xl:hidden">
           {NAV_LINKS.map(l=><a key={l.href} href={l.href} onClick={(e)=>{setMenuOpen(false);if(l.href==="#portal"){e.preventDefault();openPortal();}}} className="block rounded-xl px-3 py-2.5 font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">{l.label}</a>)}
+          <button type="button" onClick={()=>{setMenuOpen(false);setBlogOpen(true);}} className="block w-full rounded-xl px-3 py-2.5 text-start font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">حكايات القوافل</button>
           <a href="#privacy" onClick={()=>setMenuOpen(false)} className="block rounded-xl px-3 py-2.5 font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">سياسة الخصوصية</a>
         </nav>}
       </header>
@@ -991,6 +1091,7 @@ function PublicSite() {
               <a href="#about" className="text-white/80 hover:text-white">عن القوافل</a>
               <a href="#events" className="text-white/80 hover:text-white">الفعاليات</a>
               <a href="#branch" className="text-white/80 hover:text-white">الفرع</a>
+              <button type="button" onClick={()=>setBlogOpen(true)} className="text-white/80 hover:text-white">حكايات القوافل</button>
               <a href="#privacy" className="text-white/80 hover:text-white">سياسة الخصوصية</a>
               <a href={FACEBOOK_PAGE} target="_blank" rel="noreferrer" className="text-white/80 hover:text-white">فيسبوك</a>
               <span aria-disabled="true" className="text-white/45">يوتيوب — قريبًا</span>
