@@ -8,7 +8,7 @@
     "@types/react-dom": "19.2.3",
     "bun-plugin-tailwind": "0.0.15",
     "tailwindcss": "4.1.13",
-    "tailwindcss-safe-area": "1.3.0",
+    "tailwindcss-safe-area": "2.0.0",
     "typescript": "5.6.3"
   },
   "name": "qwafel-faisal-github-pages",
