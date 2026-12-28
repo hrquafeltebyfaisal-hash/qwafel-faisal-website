@@ -1002,74 +1002,33 @@ function PublicSite() {
       </section>
 
       {/* الفوتر */}
-      <footer className="bg-[var(--accent-deep)] py-9 text-sm text-white/72">
-        <div className="mx-auto grid w-full max-w-6xl gap-5 px-4 pb-safe">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+      <footer className="bg-[var(--accent-deep)] pt-5 pb-24 text-[13px] leading-relaxed text-white/72">
+        <div className="mx-auto grid w-full max-w-6xl gap-2 px-4 pb-safe">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <Brand light />
-            <nav aria-label="روابط الفوتر" className="flex flex-wrap gap-x-5 gap-y-1">
-              <a href="#about" className="text-white/80 hover:text-white">عن القوافل الطبية</a>
+            <nav aria-label="روابط الفوتر" className="flex flex-wrap gap-x-4 gap-y-1">
+              <a href="#about" className="text-white/80 hover:text-white">عن القوافل</a>
               <a href="#events" className="text-white/80 hover:text-white">الفعاليات</a>
-              
               <a href="#branch" className="text-white/80 hover:text-white">الفرع</a>
               <a href="#privacy" className="text-white/80 hover:text-white">سياسة الخصوصية</a>
-              
+              <a href={FACEBOOK_PAGE} target="_blank" rel="noreferrer" className="text-white/80 hover:text-white">فيسبوك</a>
+              <span aria-disabled="true" className="text-white/45">يوتيوب — قريبًا</span>
             </nav>
           </div>
-          <div className="grid gap-1.5 leading-loose">
-            <p>
-              العنوان: شارع فيصل، الطوابق — قدام بنزينة غازتك{" "}
-              <a
-                href="https://maps.app.goo.gl/kZoVsgLhMXCrdvri9?g_st=ac"
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold text-white/90 underline underline-offset-4"
-              >
-                الخريطة
-              </a>
-            </p>
-            <p>
-              واتساب:{" "}
-              <a
-                href={`https://wa.me/${WHATSAPP_NUMBER}`}
-                target="_blank"
-                rel="noreferrer"
-                dir="ltr"
-                className="text-white/90"
-              >
-                01125437834
-              </a>{" "}· إنستجرام:{" "}
-              <a href={INSTAGRAM_PAGE} target="_blank" rel="noreferrer" dir="ltr" className="text-white/90 underline underline-offset-4">
-                @qawafel_tebyah_fa
-              </a>
-            </p>
-            <p>
-              إيميل الموارد البشرية (HR):{" "}
-              <a href="mailto:hr.quafeltebyfaisal@gmail.com" dir="ltr" className="text-white/90">
-                hr.quafeltebyfaisal@gmail.com
-              </a>
-            </p>
-            <p>
-              الخط الساخن لجمعية رسالة:{" "}
-              <a href="tel:19450" dir="ltr" className="text-white/90">
-                19450
-              </a>
-            </p>
-            <p>
-              <a
-                href={FACEBOOK_PAGE}
-                target="_blank"
-                rel="noreferrer"
-                className="text-white/90 underline underline-offset-4"
-              >
-                صفحتنا على فيسبوك
-              </a>
-              {" "}· يوتيوب وتيك توك قريبًا
-            </p>
-          </div>
-          <p className="text-white/55">
-            جمعية رسالة — فرع فيصل · قوافل طبية رسالة فيصل — كشف وتحاليل
-            وعلاج مجانًا لأهالينا في القرى.
+          <p>
+            شارع فيصل، الطوابق — قدام بنزينة غازتك{" "}
+            <a href="https://maps.app.goo.gl/kZoVsgLhMXCrdvri9?g_st=ac" target="_blank" rel="noreferrer" className="font-semibold text-white/90 underline underline-offset-4">الخريطة</a>
           </p>
+          <p className="flex flex-wrap gap-x-2">
+            <a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noreferrer" className="text-white/90">واتساب <span dir="ltr">01125437834</span></a>
+            <span aria-hidden="true">·</span>
+            <a href={INSTAGRAM_PAGE} target="_blank" rel="noreferrer" dir="ltr" className="text-white/90">@qawafel_tebyah_fa</a>
+            <span aria-hidden="true">·</span>
+            <a href="mailto:hr.quafeltebyfaisal@gmail.com" dir="ltr" className="break-all text-white/90">hr.quafeltebyfaisal@gmail.com</a>
+            <span aria-hidden="true">·</span>
+            <span>الخط الساخن <a href="tel:19450" dir="ltr" className="text-white/90">19450</a></span>
+          </p>
+          <p className="text-white/55">قوافل طبية رسالة فيصل — كشف وتحاليل وعلاج مجانًا لأهالينا في القرى.</p>
         </div>
       </footer>
     </div>

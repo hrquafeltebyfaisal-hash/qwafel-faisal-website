@@ -99,6 +99,16 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+
+// Hide the splash once React has painted; safety timeout so it never sticks.
+function hideSplash() {
+  const splash = document.getElementById("qwafel-splash");
+  if (!splash || splash.classList.contains("qwafel-splash-hide")) return;
+  splash.classList.add("qwafel-splash-hide");
+  window.setTimeout(() => splash.remove(), 500);
+}
+window.setTimeout(hideSplash, 6000);
+
 createRoot(rootEl).render(
   <StrictMode>
     <div className="hatch-space-root" data-hatch-space-root>
@@ -106,3 +116,5 @@ createRoot(rootEl).render(
     </div>
   </StrictMode>,
 );
+
+requestAnimationFrame(() => requestAnimationFrame(hideSplash));
