@@ -187,7 +187,7 @@ function AiAssistant(){
    const rect=e.currentTarget.getBoundingClientRect();
    const state={timer:0,active:false,moved:false,startX:e.clientX,startY:e.clientY,offsetX:e.clientX-rect.left,offsetY:e.clientY-rect.top};
    dragRef.current=state;
-   state.timer=window.setTimeout(()=>{state.active=true;setDragging(true);try{navigator.vibrate?.(30);}catch{}},450);
+   state.timer=window.setTimeout(()=>{state.active=true;setDragging(true);try{navigator.vibrate?.(30);}catch{}},250);
    e.currentTarget.setPointerCapture?.(e.pointerId);
  };
  const onPointerMove=(e:React.PointerEvent<HTMLButtonElement>)=>{
@@ -591,7 +591,8 @@ function PublicSite() {
     obs.observe(el);
     return ()=>obs.disconnect();
   },[]);
-  const openPortal=()=>{setPortalOpen(true);try{history.replaceState(null,"","#portal");}catch{}window.setTimeout(()=>document.getElementById("portal")?.scrollIntoView({behavior:"smooth",block:"start"}),60);};
+  const openPortal=()=>{setPortalOpen(true);try{history.replaceState(null,"","#portal");}catch{}};
+  const closePortal=()=>{setPortalOpen(false);try{history.replaceState(null,"",window.location.pathname+window.location.search);}catch{}};
   const openAthar=()=>{setAtharOpen(true);window.setTimeout(()=>document.getElementById("athar")?.scrollIntoView({behavior:"smooth",block:"start"}),60);};
   const [eventFilter, setEventFilter] = useState<string>("all");
   const [selectedEvent,setSelectedEvent]=useState<Row|null>(null);
@@ -1053,13 +1054,19 @@ function PublicSite() {
 
       {/* بوابة المتطوعين: دخول بالاسم أو الرقم أو الإيميل + الباسورد / تسجيل 3 خطوات */}
       {portalOpen&&(
-      <section id="portal" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-9 lg:py-11">
-        <div className="mx-auto grid max-w-2xl overflow-hidden rounded-[18px] border border-[var(--border)]/70 shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]">
-          <div className="bg-[var(--surface)] p-6 sm:p-8">
-            <PortalAccess />
+      <div id="portal" role="dialog" aria-label="بوابة المتطوعين" className="fixed inset-0 z-40 overflow-y-auto bg-[var(--bg,#f4f7fb)]">
+        <div className="mx-auto w-full max-w-2xl px-4 py-6 pb-28">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[var(--accent-deep)]">بوابة المتطوعين</h2>
+            <button type="button" onClick={closePortal} className="inline-flex min-h-10 items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-1.5 text-sm font-bold text-[var(--accent)]">✕ رجوع للرئيسية</button>
+          </div>
+          <div className="grid overflow-hidden rounded-[18px] border border-[var(--border)]/70 shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]">
+            <div className="bg-[var(--surface)] p-6 sm:p-8">
+              <PortalAccess />
+            </div>
           </div>
         </div>
-      </section>)}
+      </div>)}
 
 
       <section id="privacy" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-6">
