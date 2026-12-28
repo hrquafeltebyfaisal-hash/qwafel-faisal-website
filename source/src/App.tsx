@@ -169,6 +169,11 @@ function PushButton({token}:{token:string}){
   {note&&<p className="mt-2 font-semibold">{note}</p>}
  </div>;
 }
+function linkify(text:string){
+ return text.split(/(https?:\/\/[^\s]+)/g).map((part,i)=>/^https?:\/\//.test(part)
+  ? <a key={i} href={part} target="_blank" rel="noreferrer" dir="ltr" className="font-bold text-[var(--accent)] underline underline-offset-2">{part}</a>
+  : part);
+}
 function AiAssistant(){
  const [open,setOpen]=useState(false);
  const [messages,setMessages]=useState<{role:string;content:string}[]>([{role:"assistant",content:"أهلًا بيك، أنا سميع القوافل 👂🧠 بسمع الخير اللي بيدور في دماغ المتطوعين. اسألني عن القوافل والتطوع واللجان والفرع بس."}]);
@@ -186,22 +191,22 @@ function AiAssistant(){
  return <>
   {open&&<section aria-label="سميع القوافل، مساعد الذكاء الاصطناعي" className="fixed bottom-40 left-3 z-[70] flex max-h-[65vh] w-[min(92vw,390px)] flex-col overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-2xl sm:left-5">
    <header className="hero-brand flex items-center justify-between p-4 text-white">
-    <div className="flex items-center gap-3"><img src={sameeLogo} alt="سميع القوافل" className="h-12 w-12 rounded-full object-cover ring-2 ring-white/70"/><div><strong className="block">سميع القوافل</strong><span className="text-xs text-white/85">بيسمعك ويساعدك في أسئلة القوافل والتطوع واللجان والفرع بس</span></div></div>
+    <div className="flex items-center gap-3"><img src={sameeLogo} alt="سميع القوافل" width="48" height="48" decoding="async" className="h-12 w-12 rounded-full object-cover ring-2 ring-white/70"/><div><strong className="block">سميع القوافل</strong><span className="text-xs text-white/85">بيسمعك ويساعدك في أسئلة القوافل والتطوع واللجان والفرع بس</span></div></div>
     <button type="button" aria-label="قفل سميع القوافل" className="rounded-full bg-white/15 px-3 py-1 font-bold" onClick={()=>setOpen(false)}>×</button>
    </header>
    <div className="grid flex-1 gap-2 overflow-y-auto p-3 text-sm leading-relaxed">
-    {messages.map((m,i)=><p key={i} className={`max-w-[88%] whitespace-pre-wrap rounded-2xl p-3 ${m.role==="user"?"justify-self-start bg-[var(--accent)] text-[var(--on-accent)]":"justify-self-end bg-[var(--surface-alt)]"}`}>{m.content}</p>)}
-    {busy&&<p className="justify-self-end rounded-2xl bg-[var(--surface-alt)] p-3">بيفكر…</p>}
-    {error&&<p className="rounded-2xl bg-red-50 p-3 font-semibold text-red-700">{error}</p>}
+    {messages.map((m,i)=><p key={i} className={`max-w-[88%] whitespace-pre-wrap rounded-2xl p-3 ${m.role==="user"?"justify-self-start bg-[var(--accent)] text-[var(--on-accent)]":"justify-self-end bg-[var(--surface-alt)]"}`}>{linkify(m.content)}</p>)}
+    {busy&&<p role="status" className="justify-self-end rounded-2xl bg-[var(--surface-alt)] p-3">بيفكر…</p>}
+    {error&&<p role="alert" className="rounded-2xl bg-red-50 p-3 font-semibold text-red-700">⚠ {error}</p>}
    </div>
    <form className="flex gap-2 border-t border-[var(--border)] p-3" onSubmit={e=>{e.preventDefault();void send();}}>
-    <input className={inputCls} value={input} maxLength={1000} onChange={e=>setInput(e.target.value)} placeholder="اسأل سميع عن القوافل أو التطوع…"/>
-    <button disabled={busy||!input.trim()} className={btnPrimary}>ابعت</button>
+    <input className={inputCls} value={input} maxLength={1000} aria-label="سؤالك لسميع القوافل" onChange={e=>setInput(e.target.value)} placeholder="اسأل سميع عن القوافل أو التطوع…"/>
+    <button disabled={busy||!input.trim()} aria-busy={busy} className={btnPrimary}>{busy?"بيبعت…":"ابعت"}</button>
    </form>
    <p className="px-3 pb-3 text-[11px] text-[var(--dim)]">إجابات سميع ممكن تغلط. ما تبعتلوش باسورد أو بيانات شخصية أو حساسة، وهو مش للأسئلة الطبية أو الطوارئ — في الطوارئ كلّم الإسعاف 123 فورًا.</p>
   </section>}
   <button type="button" onClick={()=>setOpen(v=>!v)} aria-label={open?"قفل سميع القوافل":"اسأل سميع القوافل"} className="fixed bottom-24 left-3 z-[70] flex items-center gap-2 rounded-full bg-[var(--accent)] py-2 pl-4 pr-2 font-bold text-[var(--on-accent)] shadow-2xl sm:left-5">
-   <img src={sameeLogo} alt="" className="h-10 w-10 rounded-full object-cover ring-2 ring-white/70"/>
+   <img src={sameeLogo} alt="" width="40" height="40" decoding="async" className="h-10 w-10 rounded-full object-cover ring-2 ring-white/70"/>
    {open?"قفل سميع":"اسأل سميع القوافل"}
   </button>
  </>;
@@ -312,6 +317,9 @@ function LogoMark({ light = false }: { light?: boolean }) {
       <img
         src={branchLogo}
         alt="لوجو قوافل رسالة فيصل"
+        width="36"
+        height="36"
+        decoding="async"
         className="h-9 w-9 object-contain"
       />
     </span>
@@ -434,6 +442,8 @@ function HeroSlider() {
           loading={i === 0 ? "eager" : "lazy"}
           fetchPriority={i === 0 ? "high" : "low"}
           decoding="async"
+          width="1600"
+          height="900"
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
             i === index ? "opacity-100" : "opacity-0"
           }`}
@@ -682,6 +692,9 @@ function PublicSite() {
               src={aboutConvoy}
               alt="أهالي القرية متجمعين في انتظار الكشف في قافلة طبية"
               loading="lazy"
+              decoding="async"
+              width="1200"
+              height="900"
               className="aspect-[4/3] w-full rounded-[18px] object-cover shadow-[0_22px_48px_-26px_rgba(1,42,85,0.5)]"
             />
             <p className="absolute bottom-4 right-4 rounded-full bg-[#013a75]/90 px-4 py-1.5 text-sm font-bold text-white">
@@ -1332,7 +1345,7 @@ function CommitteesGuide() {
         <div className="mt-4 grid gap-4">
           {list.map((c) => (
             <article key={c} className="overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)]">
-              <img src={COMMITTEE_IMAGES[c]} alt={`لجنة ${committeeLabel(c)} في القافلة الطبية`} loading="lazy" className="aspect-[16/9] w-full object-cover" />
+              <img src={COMMITTEE_IMAGES[c]} alt={`لجنة ${committeeLabel(c)} في القافلة الطبية`} loading="lazy" decoding="async" width="1280" height="720" className="aspect-[16/9] w-full object-cover" />
               <div className="p-4">
                 <h4 className="font-[family-name:var(--font-display)] text-lg font-bold">لجنة {committeeLabel(c)}</h4>
                 <p className="mt-0.5 text-sm leading-relaxed text-[var(--dim)]">{COMMITTEE_DESCRIPTIONS[c]}</p>
@@ -1451,12 +1464,12 @@ function PortalAccess() {
   const photoField=(label:string,key:"id"|"personal",value:string,setter:(v:string)=>void,maxSide:number)=>(
     <div className="rounded-2xl border border-[var(--border)] p-3">
       <label htmlFor={`reg-${key}-photo`} className={labelCls}>{label} *</label>
-      <input id={`reg-${key}-photo`} type="file" accept="image/*" required={regStep===3&&!value} className={inputCls}
+      <input id={`reg-${key}-photo`} type="file" accept="image/*" aria-describedby={`reg-${key}-photo-hint`} required={regStep===3&&!value} className={inputCls}
         onChange={async e=>{const f=e.target.files?.[0]; if(!f)return; setPhotoBusy(key); setError("");
           try{setter(await compressPhoto(f,maxSide));}catch(err){setter("");setError(err instanceof Error?err.message:"الصورة مش صحيحة.");}
           finally{setPhotoBusy("");}}} />
-      <p className="mt-1 text-xs text-[var(--dim)]">{photoBusy===key?"بنضغط الصورة…":value?"اترفعت واتضغطت ✓":"هتتضغط في متصفحك قبل الإرسال، وتظهر للإدارة بس."}</p>
-      {value&&<img src={value} alt={label} className="mt-2 max-h-44 w-full rounded-xl object-contain bg-[var(--surface-alt)]"/>}
+      <p id={`reg-${key}-photo-hint`} className="mt-1 text-xs text-[var(--dim)]">{photoBusy===key?"بنضغط الصورة…":value?"اترفعت واتضغطت ✓":"هتتضغط في متصفحك قبل الإرسال، وتظهر للإدارة بس."}</p>
+      {value&&<img src={value} alt={label} decoding="async" className="mt-2 max-h-44 w-full rounded-xl object-contain bg-[var(--surface-alt)]"/>}
     </div>
   );
 
@@ -1470,7 +1483,7 @@ function PortalAccess() {
           </button>
         ))}
       </div>
-      {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
+      {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {error}</p>}
 
       {mode === "admin" ? <AdminPanel /> : mode === "login" ? (
         <form className="pt-6" onSubmit={submitLogin}>
@@ -1483,7 +1496,7 @@ function PortalAccess() {
             <input id="login-password" name="password" {...FIELDS.loginWithPassword.password} type={showPassword ? "text" : "password"} autoComplete="current-password" dir="ltr" className={`${inputCls} pl-20 text-left`} placeholder="••••••••" />
             <button type="button" className="absolute left-2 top-1/2 min-h-9 -translate-y-1/2 rounded-full px-3 text-sm font-bold text-[var(--accent)]" onClick={() => setShowPassword((v) => !v)}>{showPassword ? "إخفاء" : "إظهار"}</button>
           </div>
-          <button type="submit" disabled={busy} className={`${btnPrimary} mt-5 w-full`}>{busy ? "بنراجع…" : "دخول"}</button>
+          <button type="submit" disabled={busy} aria-busy={busy} className={`${btnPrimary} mt-5 w-full`}>{busy ? "بنراجع…" : "دخول"}</button>
           <p className="mt-3 text-center text-sm text-[var(--dim)]">نسيت الباسورد؟ <a className="font-bold text-[var(--accent)]" target="_blank" rel="noreferrer" href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("أهلًا، أنا متطوع في قوافل طبية فيصل ونسيت باسورد بوابة المتطوعين.")}`}>كلمنا واتساب على 01125437834</a></p>
         </form>
       ) : (
@@ -1513,14 +1526,14 @@ function PortalAccess() {
               <span className={labelCls}>تاريخ الميلاد * (يوم / شهر / سنة)</span>
               {(()=>{const bd=(draft?.fields?.birthDate||"").split("-");const y=bd[0]||"",mo=bd[1]||"",d=bd[2]||"";const nowY=new Date().getFullYear();return (
               <div className="grid grid-cols-3 gap-2" dir="rtl">
-                <select aria-label="يوم الميلاد" name="birthDay" required={regStep===1} className={inputCls} defaultValue={d}><option value="" disabled>اليوم</option>{Array.from({length:31},(_,i)=>String(i+1).padStart(2,"0")).map(v=><option key={v} value={v}>{Number(v)}</option>)}</select>
-                <select aria-label="شهر الميلاد" name="birthMonth" required={regStep===1} className={inputCls} defaultValue={mo}><option value="" disabled>الشهر</option>{["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"].map((n,i)=>{const v=String(i+1).padStart(2,"0");return <option key={v} value={v}>{i+1} — {n}</option>;})}</select>
-                <select aria-label="سنة الميلاد" name="birthYear" required={regStep===1} className={inputCls} defaultValue={y}><option value="" disabled>السنة</option>{Array.from({length:90},(_,i)=>String(nowY-i)).map(v=><option key={v} value={v}>{v}</option>)}</select>
+                <select aria-label="يوم الميلاد" aria-describedby="reg-birth-hint" name="birthDay" required={regStep===1} className={inputCls} defaultValue={d}><option value="" disabled>اليوم</option>{Array.from({length:31},(_,i)=>String(i+1).padStart(2,"0")).map(v=><option key={v} value={v}>{Number(v)}</option>)}</select>
+                <select aria-label="شهر الميلاد" aria-describedby="reg-birth-hint" name="birthMonth" required={regStep===1} className={inputCls} defaultValue={mo}><option value="" disabled>الشهر</option>{["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"].map((n,i)=>{const v=String(i+1).padStart(2,"0");return <option key={v} value={v}>{i+1} — {n}</option>;})}</select>
+                <select aria-label="سنة الميلاد" aria-describedby="reg-birth-hint" name="birthYear" required={regStep===1} className={inputCls} defaultValue={y}><option value="" disabled>السنة</option>{Array.from({length:90},(_,i)=>String(nowY-i)).map(v=><option key={v} value={v}>{v}</option>)}</select>
               </div>);})()}
-              <p className="mt-1 text-xs font-semibold text-[var(--dim)]">اختار اليوم الأول، وبعده الشهر، وبعده السنة.</p>
+              <p id="reg-birth-hint" className="mt-1 text-xs font-semibold text-[var(--dim)]">اختار اليوم الأول، وبعده الشهر، وبعده السنة.</p>
             </div>
-            {field("رقم الموبايل *", "phone", { required: regStep===1, inputMode: "tel", placeholder: "01xxxxxxxxx" })}
-            {field("الإيميل *", "email", { required: regStep===1, type: "email", placeholder: "example@email.com" })}
+            {field("رقم الموبايل *", "phone", { required: regStep===1, inputMode: "tel", dir: "ltr", placeholder: "01xxxxxxxxx" })}
+            {field("الإيميل *", "email", { required: regStep===1, type: "email", dir: "ltr", placeholder: "example@email.com" })}
             {field("الجنسية", "nationality", { placeholder: "مصرية" })}
             <div>
               <label htmlFor="reg-governorate" className={labelCls}>المحافظة *</label>
@@ -1542,11 +1555,11 @@ function PortalAccess() {
             {field("متاح إمتى؟ *", "availability", { required: regStep===2, placeholder: "مثال: الجمعة والسبت / بعد الجامعة" })}
             <div>
               <label htmlFor="reg-returning" className={labelCls}>إنت متطوع قديم وحضرت معانا قبل كده؟ *</label>
-              <select id="reg-returning" name="isReturningVolunteer" className={inputCls} defaultValue={draft?.fields?.isReturningVolunteer || "no"}>
+              <select id="reg-returning" name="isReturningVolunteer" aria-describedby="reg-returning-hint" className={inputCls} defaultValue={draft?.fields?.isReturningVolunteer || "no"}>
                 <option value="no">لأ، أنا متطوع جديد</option>
                 <option value="yes">أيوه، حضرت قبل كده وبطلب تخطي الانترفيو</option>
               </select>
-              <p className="mt-1 text-xs font-semibold text-[var(--dim)]">الجديد بيحضر انترفيو آخر سبت من الشهر قبل أي تقديم. تخطي الانترفيو للقديم بيتم باعتماد الأدمن بس، مش تلقائي.</p>
+              <p id="reg-returning-hint" className="mt-1 text-xs font-semibold text-[var(--dim)]">الجديد بيحضر انترفيو آخر سبت من الشهر قبل أي تقديم. تخطي الانترفيو للقديم بيتم باعتماد الأدمن بس، مش تلقائي.</p>
             </div>
             {field("خبرة سابقة", "experience", { placeholder: "شاركت معانا أو في عمل تطوعي قبل كده؟" })}
             <div>
@@ -1573,11 +1586,11 @@ function PortalAccess() {
           <div className={regStep===3?"mt-5 grid gap-4 sm:grid-cols-2":"hidden"}>
             {field("اسم قريب للطوارئ *", "emergencyName", { required: regStep===3 })}
             {field("صلة القرابة", "emergencyRelation", { placeholder: "أب / أم / أخ" })}
-            {field("رقم موبايل الطوارئ *", "emergencyPhone", { required: regStep===3, inputMode: "tel", placeholder: "01xxxxxxxxx" })}
+            {field("رقم موبايل الطوارئ *", "emergencyPhone", { required: regStep===3, inputMode: "tel", dir: "ltr", placeholder: "01xxxxxxxxx" })}
             <div className="rounded-xl bg-[var(--surface-alt)] p-3 text-sm text-[var(--dim)]">راجع بياناتك، واعمل باسورد هتدخل بيه بعد كده برقمك أو اسمك أو إيميلك.</div>
             {photoField("صورة البطاقة","id",idPhoto,setIdPhoto,1200)}
             {photoField("الصورة الشخصية","personal",personalPhoto,setPersonalPhoto,800)}
-            <div>{field("الباسورد *", "password", { required: regStep===3, type: "password", minLength: 6, maxLength: 128, autoComplete: "new-password", dir: "ltr", placeholder: "6 حروف أو أرقام على الأقل" })}<p className="mt-1 text-xs font-semibold text-[var(--dim)]">الباسورد لازم يكون 6 حروف أو أرقام على الأقل، واكتبه زي ما هو في التأكيد.</p></div>
+            <div>{field("الباسورد *", "password", { required: regStep===3, type: "password", minLength: 6, maxLength: 128, autoComplete: "new-password", dir: "ltr", "aria-describedby": "reg-password-hint", placeholder: "6 حروف أو أرقام على الأقل" })}<p id="reg-password-hint" className="mt-1 text-xs font-semibold text-[var(--dim)]">الباسورد لازم يكون 6 حروف أو أرقام على الأقل، واكتبه زي ما هو في التأكيد.</p></div>
             {field("تأكيد الباسورد *", "passwordConfirm", { required: regStep===3, type: "password", minLength: 6, autoComplete: "new-password" })}
           </div>
 
@@ -1585,7 +1598,7 @@ function PortalAccess() {
             {regStep>1 && <button type="button" className={btnGhost} onClick={(e)=>{const n=regStep-1; setRegStep(n); if(e.currentTarget.form) saveDraft(e.currentTarget.form,n);}}>رجوع</button>}
             {regStep<4
               ? <button type="button" className={`${btnPrimary} flex-1`} onClick={(e)=>{const f=e.currentTarget.form; if(f?.reportValidity()){const n=regStep+1; setRegStep(n); if(f) saveDraft(f,n);}}}>التالي</button>
-              : <button type="submit" disabled={busy||!!photoBusy||!rulesChecked.every(Boolean)} className={`${btnPrimary} flex-1 disabled:opacity-50`}>{busy ? "بنبعت…" : photoBusy ? "بنضغط الصورة…" : "قريت اللايحة، سجّل"}</button>}
+              : <button type="submit" aria-busy={busy||!!photoBusy} disabled={busy||!!photoBusy||!rulesChecked.every(Boolean)} className={`${btnPrimary} flex-1 disabled:opacity-50`}>{busy ? "بنبعت…" : photoBusy ? "بنضغط الصورة…" : "قريت اللايحة، سجّل"}</button>}
           </div>
         </form>
       )}
@@ -1595,7 +1608,7 @@ function PortalAccess() {
 
 function BottomNav({items,tab,onChange,primary}:{items:[string,string,string,(number|string)?][];tab:string;onChange:(k:string)=>void;primary?:string}){
  const many=items.length>6;
- const ordered=(()=>{if(!primary)return items;const i=items.findIndex(x=>x[0]===primary);if(i<0)return items;const rest=items.filter((_,j)=>j!==i);const at=items.length%2===0?items.length/2-1:Math.floor(items.length/2);return [...rest.slice(0,at),items[i],...rest.slice(at)];})();
+ const ordered=(()=>{if(!primary)return items;const i=items.findIndex(x=>x[0]===primary);if(i<0)return items;const rest=items.filter((_,j)=>j!==i);const at=items.length%2===0?items.length/2-1:Math.floor(items.length/2);return [...rest.slice(0,at),items[i] as typeof items[number],...rest.slice(at)];})();
  return <nav aria-label="التنقل" className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--border)] bg-[var(--surface)]/96 shadow-[0_-10px_30px_-18px_rgba(1,42,85,0.45)] backdrop-blur" style={{paddingBottom:"env(safe-area-inset-bottom)"}}>
   <div className="mx-auto flex max-w-6xl items-end gap-0.5 px-1 py-2 sm:gap-1 sm:px-2">
    {ordered.map(([k,t,icon,badge])=>{
@@ -1617,11 +1630,11 @@ function BottomNav({items,tab,onChange,primary}:{items:[string,string,string,(nu
 function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;notice:string;onLogout:()=>void}){
  const token=currentToken("volunteer");
  const [home,setHome]=useState<VolunteerHome|null>(null);
- const [tab,setTab]=useState("home"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||""); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [applyGate,setApplyGate]=useState<{event:Row;checked:boolean[]}|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
+ const [tab,setTab]=useState("home"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||""); const [acting,setActing]=useState(false); const actingRef=useRef(false); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [applyGate,setApplyGate]=useState<{event:Row;checked:boolean[]}|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
  const load=()=>fetchHome(token).then(setHome).catch(e=>setError(e.message));
  useEffect(()=>{void load();},[]);
- const act=async(fn:()=>Promise<unknown>,ok:string)=>{try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}};
- return <section className="pb-28 pt-2" aria-label="بوابة المتطوع">
+ const act=async(fn:()=>Promise<unknown>,ok:string)=>{if(actingRef.current)return;actingRef.current=true;setActing(true);setError("");try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}finally{actingRef.current=false;setActing(false);}};
+ return <section className="pb-28 pt-2" aria-label="بوابة المتطوع" aria-busy={acting}>
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">أهلًا {profile.name}</h2>
    <p className="mt-1 text-sm text-[var(--dim)]">{(home?.profile||profile).committee} · حالة الحساب: <strong>{(home?.profile||profile).statusLabel}</strong>{home?.unreadCount?` · ${home.unreadCount} إشعار جديد`:""}</p></div>
@@ -1632,8 +1645,9 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
   {(home?.profile||profile).status==="suspended"&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-800">حسابك موقوف بسبب تكرار الغياب بعد القبول في فعالية. مش هتقدر تقدم في فعاليات، كلّم الإدارة.</p>}
   {(home?.profile||profile).status!=="suspended"&&((home?.profile||profile).banEventsRemaining||0)>0&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">إنت محظور من التقديم في {(home?.profile||profile).banEventsRemaining===1?"فعالية واحدة جاية":"فعاليتين جايين"} بسبب الغياب{((home?.profile||profile).bannedEvents||[]).length?`: ${((home?.profile||profile).bannedEvents||[]).map((e:Row)=>`${e.title} (${formatDateRangeAr(e.date,e.end_date)})`).join("، ")}`:""}. لو الغياب اتكرر حسابك هيتوقف تلقائيًا.</p>}
   <PushButton token={token}/>
-  {msg&&<p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
-  {error&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
+  {acting&&<p role="status" className="mt-3 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold text-[var(--accent)]">بننفذ طلبك… استنى لحظة.</p>}
+  {msg&&<p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {msg}</p>}
+  {error&&<p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {error}</p>}
   {applyGate&&(()=>{const conds=eventConditions(applyGate.event.kind);const all=[...BRANCH_RULES,...conds];return <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="لايحة الفرع وشروط الإيفنت">
    <div className="mx-auto my-4 max-w-2xl rounded-[18px] bg-[var(--surface)] p-5">
     <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">قبل ما تقدم على {applyGate.event.title}</h3>
@@ -1745,23 +1759,25 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
    if(me.admin.role==='board'&&me.admin.scopeAll){const cd=await fetchCadre(t);setCadre(cd.cadre);}else setCadre([]);
  }catch(e){if(t==="cookie")setToken("");setError(e instanceof Error?e.message:"حصلت مشكلة.");}finally{setBusy(false);}}
  useEffect(()=>{void load(token);},[]);
- const act=async(fn:()=>Promise<unknown>,ok:string)=>{try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}};
+ const [acting,setActing]=useState(false); const actingRef=useRef(false);
+ const act=async(fn:()=>Promise<unknown>,ok:string)=>{if(actingRef.current)return;actingRef.current=true;setActing(true);setError("");try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}finally{actingRef.current=false;setActing(false);}};
  if(!token)return <form className="grid gap-4 pt-6" onSubmit={async e=>{e.preventDefault();setBusy(true);const fd=new FormData(e.currentTarget);
    try{const r=await loginAdmin(String(fd.get("email")),String(fd.get("password")),String(fd.get("mfaCode")||""));await persistSession(r.token,"admin");localStorage.setItem("qwafel-admin-profile",JSON.stringify(r.admin));setAdmin(r.admin);setToken(r.token);window.dispatchEvent(new CustomEvent("qwafel-auth",{detail:{type:"admin"}}));await load(r.token);}
    catch(err){setError(err instanceof Error?err.message:"بيانات الدخول مش صحيحة.");}finally{setBusy(false);}}}>
   <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">دخول الإدارة</h3>
   <p className="mt-1 text-sm text-[var(--dim)]">للقادة والبورد بس، مش للمتطوعين.</p>
-  {error&&<p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
+  {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {error}</p>}
   <div><label className={labelCls} htmlFor="admin-email">الإيميل</label><input id="admin-email" name="email" type="email" required className={inputCls} autoComplete="username"/></div>
   <div><label className={labelCls} htmlFor="admin-password">الباسورد</label><input id="admin-password" name="password" type="password" required className={inputCls} autoComplete="current-password" dir="ltr"/></div>
   <div><label className={labelCls} htmlFor="admin-mfa">كود التحقق بخطوتين (لو مفعّله)</label><input id="admin-mfa" name="mfaCode" inputMode="numeric" autoComplete="one-time-code" className={inputCls} dir="ltr" placeholder="123456"/></div>
-  <button disabled={busy} className={btnPrimary}>{busy?"بنراجع…":"دخول الأدمن"}</button></form>;
+  <button disabled={busy} aria-busy={busy} className={btnPrimary}>{busy?"بنراجع…":"دخول الأدمن"}</button></form>;
  const download=(name:string,text:string,type:string)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();};
  return <section className="pb-28 pt-6" aria-label="لوحة الأدمن">
   <div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">لوحة الإدارة</h2>{admin&&<p className="mt-1 text-sm font-bold text-[var(--dim)]">{admin.name} · {admin.roleLabel}{admin.committee?` · ${admin.committee}`:""}</p>}</div>
    <button className={btnGhost} onClick={()=>{void logoutApi(token).catch(()=>{});localStorage.removeItem("qwafel-admin-token");sessionWindow().__qwafelAdminToken="";localStorage.removeItem("qwafel-admin-profile");setAdmin(null);setToken("");onLogout?.();}}>خروج</button></div>
-  {msg&&<p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
-  {error&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
+  {acting&&<p role="status" className="mt-3 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold text-[var(--accent)]">بننفذ طلبك… استنى لحظة.</p>}
+  {msg&&<p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {msg}</p>}
+  {error&&<p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {error}</p>}
   <BottomNav primary="volunteers" tab={tab} onChange={(k)=>{setTab(k);setSelectedVolunteerId(null);setSelectedEventId(null);setSelectedPhotos(null);}} items={[["volunteers","المتطوعين",ICONS.users,volunteers.length],["events","الفعاليات",ICONS.calendar],...(admin?.scopeAll?[["announcements","الإعلانات",ICONS.bell],["polls","الاستطلاعات",ICONS.chart],["feedback","الاقتراحات",ICONS.message,feedback.length]] as [string,string,string,number?][]:[]),...(admin?.role==="board"&&admin?.scopeAll?[["cadre","الكادر",ICONS.shield,cadre.length] as [string,string,string,number]]:[]),...(admin?.scopeAll?[["export","تصدير",ICONS.download]] as [string,string,string,number?][]:[])]}/>
   <div className="mt-5 grid gap-3">
   {tab==="volunteers"&&(()=>{const selected=volunteers.find((v:Row)=>v.id===selectedVolunteerId); const decided=selected?(statusChoice[selected.id]||(selected.status==="approved"||selected.status==="rejected"?selected.status:null)):null; const rememberChoice=(st:string)=>{if(!selected)return;const next={...statusChoice,[selected.id]:st};setStatusChoice(next);try{localStorage.setItem("qwafel-admin-status-choice",JSON.stringify(next));}catch{}}; const chooseStatus=(st:string,ok:string)=>{if(!selected)return;void act(async()=>{await setVolunteerStatus(token,selected.id,st);rememberChoice(st);},ok);}; return selected?<>
