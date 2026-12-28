@@ -13,6 +13,7 @@ export type VolunteerProfile = {
   interviewStatus?: "required" | "skip_pending" | "skip_approved" | "attended" | "exempt";
   interviewRequired?: boolean; nextInterviewDate?: string;
   absenceCount?: number; banEventsRemaining?: number; bannedEvents?: {id:number;title:string;date:string;end_date?:string|null}[]; penaltyLabel?: string;
+  rankLabel?: string;
 };
 export type AdminVolunteer = Record<string, any> & { id:number; name:string; phone:string; email:string; committee:string; status:string; created_at:string };
 export type AdminProfile={id:number;name:string;email:string;role:'board'|'project';roleLabel:string;committee?:string|null;mfaEnabled?:boolean;scopeAll?:boolean};

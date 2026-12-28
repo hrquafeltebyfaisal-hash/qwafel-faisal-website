@@ -1753,8 +1753,9 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
         {me.personalPhoto?<img src={me.personalPhoto} alt={`صورة ${profile.name}`} width={800} height={800} className="h-28 w-28 rounded-full border-4 border-[var(--surface)] object-cover shadow-md sm:h-32 sm:w-32"/>
         :<div aria-hidden className="flex h-28 w-28 items-center justify-center rounded-full border-4 border-[var(--surface)] bg-[var(--accent)] font-[family-name:var(--font-display)] text-4xl font-bold text-white shadow-md sm:h-32 sm:w-32">{initials}</div>}
        </div>
-       <h3 className="font-[family-name:var(--font-display)] text-3xl font-bold leading-tight">{profile.name}</h3>
-       <p className="mt-1 text-sm font-semibold text-[var(--dim)]">{me.committee} · حالة الحساب: {me.statusLabel} · الانترفيو: {ivLabel}</p>
+       <h3 className="font-[family-name:var(--font-display)] text-3xl font-bold leading-tight">{profile.name}{me.status==="approved"&&<span role="img" aria-label="حساب معتمد" title="حساب معتمد" className="mr-2 align-middle text-2xl">⭐</span>}</h3>
+       <p className="mt-2"><span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 py-1 text-sm font-bold text-white shadow-sm">🛡️ {me.rankLabel||"متطوع"}</span></p>
+       <p className="mt-2 text-sm font-semibold text-[var(--dim)]">{me.committee}</p>
        <div className="mt-4 flex flex-wrap gap-2">
         <button className={`${btnPrimary} flex-1`} onClick={()=>setTab("events")}>الفعاليات</button>
         <button className={`${btnGhost} flex-1`} onClick={onLogout}>تسجيل خروج</button>
@@ -1764,7 +1765,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      </div>
      {[
       ["نبذة",[["الاسم",profile.name],["تاريخ الميلاد",profile.birthDate],["الجنسية",profile.nationality],["المحافظة",profile.governorate],["العنوان",profile.address],["الكلية والفرقة",profile.college]]],
-      ["التواصل والحساب",[["الموبايل",profile.phone],["الإيميل",profile.email],["اللجنة",profile.committee],["حالة الحساب",me.statusLabel],["الانترفيو",ivLabel],["عدد مرات الغياب",me.absenceCount??0],["الحظر/الإيقاف",me.penaltyLabel||"لا يوجد"],["تاريخ التسجيل",profile.createdAt?formatDateAr(profile.createdAt.slice(0,10)):""]]],
+      ["التواصل والحساب",[["الموبايل",profile.phone],["الإيميل",profile.email],["اللجنة",profile.committee],["الرتبة",me.rankLabel||"متطوع"],["حالة الحساب",me.statusLabel],["الانترفيو",ivLabel],["عدد مرات الغياب",me.absenceCount??0],["الحظر/الإيقاف",me.penaltyLabel||"لا يوجد"],["تاريخ التسجيل",profile.createdAt?formatDateAr(profile.createdAt.slice(0,10)):""]]],
       ["التطوع",[["الإتاحة",profile.availability],["الخبرة السابقة",profile.experience],["مقاس التيشيرت",profile.tshirt],["عايز يتعلم",profile.wantsToLearn],["الأهداف",profile.goals],["عرف عننا منين",profile.heardFrom]]],
       ["الصحة والسفر",[["مشكلة صحية",profile.hasHealthIssue?"أيوه":"لا"],["تفاصيل المشكلة الصحية",profile.healthIssueDetails],["مشكلة سفر للقوافل/الكامبات",profile.travelIssue==="none"?"مفيش":profile.travelIssue],["تفاصيل مشكلة السفر",profile.travelIssueDetails]]],
       ["الطوارئ",[["اسم قريب الطوارئ",profile.emergencyName],["صلة القرابة",profile.emergencyRelation],["رقم الطوارئ",profile.emergencyPhone]]],

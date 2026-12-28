@@ -612,6 +612,7 @@ function profile(row) {
     interviewStatus: row.interview_status || 'exempt',
     interviewRequired: !interviewCleared(row),
     nextInterviewDate: nextInterviewDate(),
+    rankLabel: row.rankLabel || 'متطوع',
     status: row.status,
     statusLabel: row.status === 'approved' ? 'مقبول' : row.status === 'suspended' ? 'موقوف' : row.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'
   };
@@ -630,11 +631,25 @@ async function bannedEventRows(env,row){
  const today=cairoToday();
  return rows.filter(e=>(e.end_date||e.date)>=today);
 }
+function rankLabelFor(admin){
+ if(!admin) return 'متطوع';
+ const deputy=admin.board_rank==='deputy';
+ const committee=canonicalCommittee(admin.committee)||null;
+ if((admin.role||'board')!=='board') return committee?`بورد لجنة ${committee}`:'بورد';
+ if(!committee) return deputy?'نائب الفرع':'ليدر الفرع';
+ if(committee===HR_COMMITTEE) return deputy?'نائب HR':'ليدر HR';
+ return `${deputy?'نائب':'ليدر'} لجنة ${committee}`;
+}
 async function withPenaltyInfo(env,row){
  if(!row) return row;
  const refreshed=await refreshBan(env,row);
  refreshed.bannedEvents=await bannedEventRows(env,refreshed);
  refreshed.penaltyLabel=penaltyLabel(refreshed);
+ // رتبة المتطوع نفسه بس، من سجل الإدارة بنفس الإيميل، من غير كشف بيانات حد تاني
+ let admin=null;
+ try{admin=await env.DB.prepare('SELECT role,committee,board_rank FROM admins WHERE lower(email)=lower(?) LIMIT 1').bind(refreshed.email).first();}
+ catch{try{admin=await env.DB.prepare('SELECT role,committee FROM admins WHERE lower(email)=lower(?) LIMIT 1').bind(refreshed.email).first();}catch{admin=null;}}
+ refreshed.rankLabel=rankLabelFor(admin);
  return refreshed;
 }
 async function refreshBan(env,row){
