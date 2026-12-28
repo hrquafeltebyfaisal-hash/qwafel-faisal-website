@@ -1593,16 +1593,23 @@ function PortalAccess() {
   );
 }
 
-function BottomNav({items,tab,onChange}:{items:[string,string,string,(number|string)?][];tab:string;onChange:(k:string)=>void}){
+function BottomNav({items,tab,onChange,primary}:{items:[string,string,string,(number|string)?][];tab:string;onChange:(k:string)=>void;primary?:string}){
  const many=items.length>6;
+ const ordered=(()=>{if(!primary)return items;const i=items.findIndex(x=>x[0]===primary);if(i<0)return items;const rest=items.filter((_,j)=>j!==i);const at=items.length%2===0?items.length/2-1:Math.floor(items.length/2);return [...rest.slice(0,at),items[i],...rest.slice(at)];})();
  return <nav aria-label="التنقل" className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--border)] bg-[var(--surface)]/96 shadow-[0_-10px_30px_-18px_rgba(1,42,85,0.45)] backdrop-blur" style={{paddingBottom:"env(safe-area-inset-bottom)"}}>
-  <div className="mx-auto flex max-w-6xl gap-0.5 px-1 py-2 sm:gap-1 sm:px-2">
-   {items.map(([k,t,icon,badge])=>(
-    <button key={k} type="button" style={{flexGrow:Math.max(1,t.length/6.5)}} aria-current={tab===k?"page":undefined} onClick={()=>{onChange(k);window.scrollTo({top:0,behavior:"smooth"});}}
-     className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-0 py-2 font-bold leading-tight transition ${many?"text-[9px] sm:text-[11px]":"text-[10.5px] sm:text-[11px]"} ${tab===k?"bg-[var(--accent)] text-[var(--on-accent)]":"text-[var(--dim)] hover:bg-[var(--surface-alt)] hover:text-[var(--accent)]"}`}>
-     <Icon d={icon}/><span className="max-w-full truncate whitespace-nowrap">{t}</span>
-     {badge!==undefined&&badge!==0&&badge!==""&&<span className="absolute left-1 top-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{badge}</span>}
-    </button>))}
+  <div className="mx-auto flex max-w-6xl items-end gap-0.5 px-1 py-2 sm:gap-1 sm:px-2">
+   {ordered.map(([k,t,icon,badge])=>{
+    const isPrimary=k===primary;
+    const hasBadge=badge!==undefined&&badge!==0&&badge!=="";
+    return (
+    <button key={k} type="button" style={{flexGrow:isPrimary?1.5:Math.max(1,t.length/6.5)}} aria-current={tab===k?"page":undefined} onClick={()=>{onChange(k);window.scrollTo({top:0,behavior:"smooth"});}}
+     className={`relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-0 py-2 leading-tight transition ${many?"text-[9px] sm:text-[11px]":"text-[10.5px] sm:text-[11px]"} ${isPrimary?"font-extrabold text-[var(--accent)]":tab===k?"bg-[var(--accent)] font-bold text-[var(--on-accent)]":hasBadge?"font-extrabold text-[var(--accent)]":"font-bold text-[var(--dim)] hover:bg-[var(--surface-alt)] hover:text-[var(--accent)]"}`}>
+     {isPrimary
+       ? <span className="flex h-12 w-12 -translate-y-4 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)] shadow-[0_10px_20px_-8px_rgba(1,42,85,0.65)] ring-4 ring-[var(--surface)]"><Icon d={icon}/></span>
+       : <Icon d={icon}/>}
+     <span className={`max-w-full truncate whitespace-nowrap ${isPrimary?"-mt-3":""}`}>{t}</span>
+     {hasBadge&&<span className="absolute left-0.5 top-0.5 animate-pulse rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-extrabold leading-none text-white shadow ring-2 ring-[var(--surface)]">{badge}</span>}
+    </button>);})}
   </div>
  </nav>;
 }
@@ -1640,7 +1647,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
     </div>
    </div>
   </div>;})()}
-  <BottomNav tab={tab} onChange={k=>{setTab(k);setSelectedEventId(null);}} items={[["home","الرئيسية",ICONS.home],["events","الفعاليات",ICONS.calendar],["announcements","الإعلانات",ICONS.bell,home?.unreadCount||0],["polls","الاستطلاعات",ICONS.chart],["feedback","اقتراح",ICONS.message],["profile","ملفي",ICONS.user]]}/>
+  <BottomNav primary="events" tab={tab} onChange={k=>{setTab(k);setSelectedEventId(null);}} items={[["home","الرئيسية",ICONS.home],["events","الفعاليات",ICONS.calendar],["announcements","الإعلانات",ICONS.bell,home?.unreadCount||0],["polls","الاستطلاعات",ICONS.chart],["feedback","اقتراح",ICONS.message],["profile","ملفي",ICONS.user]]}/>
   {!home?<Loading/>:<>
   {tab==="home"&&<div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
     {[[home.events.length,"قافلة وفعالية"],[home.announcements.length,"إعلان"],[home.polls.length,"استطلاع"],[home.unreadCount,"إشعار جديد"]].map(([n,t]:Pair)=>(
@@ -1755,7 +1762,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
    <button className={btnGhost} onClick={()=>{void logoutApi(token).catch(()=>{});localStorage.removeItem("qwafel-admin-token");sessionWindow().__qwafelAdminToken="";localStorage.removeItem("qwafel-admin-profile");setAdmin(null);setToken("");onLogout?.();}}>خروج</button></div>
   {msg&&<p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
   {error&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
-  <BottomNav tab={tab} onChange={(k)=>{setTab(k);setSelectedVolunteerId(null);setSelectedEventId(null);setSelectedPhotos(null);}} items={[["volunteers","المتطوعين",ICONS.users,volunteers.length],["events","الفعاليات",ICONS.calendar],...(admin?.scopeAll?[["announcements","الإعلانات",ICONS.bell],["polls","الاستطلاعات",ICONS.chart],["feedback","الاقتراحات",ICONS.message,feedback.length]] as [string,string,string,number?][]:[]),...(admin?.role==="board"&&admin?.scopeAll?[["cadre","الكادر",ICONS.shield,cadre.length] as [string,string,string,number]]:[]),...(admin?.scopeAll?[["export","تصدير",ICONS.download]] as [string,string,string,number?][]:[])]}/>
+  <BottomNav primary="volunteers" tab={tab} onChange={(k)=>{setTab(k);setSelectedVolunteerId(null);setSelectedEventId(null);setSelectedPhotos(null);}} items={[["volunteers","المتطوعين",ICONS.users,volunteers.length],["events","الفعاليات",ICONS.calendar],...(admin?.scopeAll?[["announcements","الإعلانات",ICONS.bell],["polls","الاستطلاعات",ICONS.chart],["feedback","الاقتراحات",ICONS.message,feedback.length]] as [string,string,string,number?][]:[]),...(admin?.role==="board"&&admin?.scopeAll?[["cadre","الكادر",ICONS.shield,cadre.length] as [string,string,string,number]]:[]),...(admin?.scopeAll?[["export","تصدير",ICONS.download]] as [string,string,string,number?][]:[])]}/>
   <div className="mt-5 grid gap-3">
   {tab==="volunteers"&&(()=>{const selected=volunteers.find((v:Row)=>v.id===selectedVolunteerId); const decided=selected?(statusChoice[selected.id]||(selected.status==="approved"||selected.status==="rejected"?selected.status:null)):null; const rememberChoice=(st:string)=>{if(!selected)return;const next={...statusChoice,[selected.id]:st};setStatusChoice(next);try{localStorage.setItem("qwafel-admin-status-choice",JSON.stringify(next));}catch{}}; const chooseStatus=(st:string,ok:string)=>{if(!selected)return;void act(async()=>{await setVolunteerStatus(token,selected.id,st);rememberChoice(st);},ok);}; return selected?<>
    <button className={btnGhost} onClick={()=>{setSelectedVolunteerId(null);setSelectedPhotos(null);}}>← رجوع لقائمة المتطوعين</button>
