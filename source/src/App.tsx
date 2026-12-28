@@ -178,6 +178,39 @@ function AiAssistant(){
  const [open,setOpen]=useState(false);
  const [messages,setMessages]=useState<{role:string;content:string}[]>([{role:"assistant",content:"أهلًا بيك، أنا سميع القوافل 👂🧠 بسمع الخير اللي بيدور في دماغ المتطوعين. اسألني عن القوافل والتطوع واللجان والفرع بس."}]);
  const [input,setInput]=useState("");const [busy,setBusy]=useState(false);const [error,setError]=useState("");
+ const [pos,setPos]=useState<{x:number;y:number}|null>(()=>{try{const raw=localStorage.getItem("qwafel-samee-pos");return raw?JSON.parse(raw):null;}catch{return null;}});
+ const [dragging,setDragging]=useState(false);
+ const suppressClickUntil=useRef(0);
+ const dragRef=useRef<{timer:number;active:boolean;moved:boolean;startX:number;startY:number;offsetX:number;offsetY:number}|null>(null);
+ const clampPos=(x:number,y:number)=>({x:Math.min(Math.max(8,x),window.innerWidth-64),y:Math.min(Math.max(8,y),window.innerHeight-160)});
+ const onPointerDown=(e:React.PointerEvent<HTMLButtonElement>)=>{
+   const rect=e.currentTarget.getBoundingClientRect();
+   const state={timer:0,active:false,moved:false,startX:e.clientX,startY:e.clientY,offsetX:e.clientX-rect.left,offsetY:e.clientY-rect.top};
+   dragRef.current=state;
+   state.timer=window.setTimeout(()=>{state.active=true;setDragging(true);try{navigator.vibrate?.(30);}catch{}},450);
+   e.currentTarget.setPointerCapture?.(e.pointerId);
+ };
+ const onPointerMove=(e:React.PointerEvent<HTMLButtonElement>)=>{
+   const state=dragRef.current;if(!state)return;
+   if(!state.active){if(Math.hypot(e.clientX-state.startX,e.clientY-state.startY)>10){window.clearTimeout(state.timer);}return;}
+   state.moved=true;
+   setPos(clampPos(e.clientX-state.offsetX,e.clientY-state.offsetY));
+ };
+ const onPointerUp=()=>{
+   const state=dragRef.current;dragRef.current=null;
+   if(!state)return;
+   window.clearTimeout(state.timer);
+   if(state.active){
+     suppressClickUntil.current=Date.now()+400;
+     setDragging(false);
+     setPos((current)=>{if(current){try{localStorage.setItem("qwafel-samee-pos",JSON.stringify(current));}catch{}}return current;});
+   }
+ };
+ const onButtonClick=()=>{
+   // A long-press/drag ends with a click event too; only plain taps toggle chat.
+   if(dragging||Date.now()<suppressClickUntil.current)return;
+   setOpen(v=>!v);
+ };
  const send=async()=>{
    const text=input.trim();if(!text||busy)return;
    const next=[...messages,{role:"user",content:text}];
@@ -205,8 +238,8 @@ function AiAssistant(){
    </form>
    <p className="px-3 pb-3 text-[11px] text-[var(--dim)]">إجابات سميع ممكن تغلط. ما تبعتلوش باسورد أو بيانات شخصية أو حساسة، وهو مش للأسئلة الطبية أو الطوارئ — في الطوارئ كلّم الإسعاف 123 فورًا.</p>
   </section>}
-  <button type="button" onClick={()=>setOpen(v=>!v)} aria-label={open?"قفل سميع القوافل":"اسأل سميع القوافل"} title="اسأل سميع القوافل" className="fixed bottom-24 left-3 z-[70] flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)] p-1 shadow-2xl ring-2 ring-white/80 transition hover:scale-105 sm:left-5">
-   <img src={sameeLogo} alt="" width="48" height="48" decoding="async" className="h-12 w-12 rounded-full object-cover"/>
+  <button type="button" onClick={onButtonClick} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onContextMenu={(e)=>e.preventDefault()} aria-label={open?"قفل سميع القوافل":"اسأل سميع القوافل"} title="اسأل سميع القوافل — دوس مطولًا عشان تحركه" style={pos?{left:pos.x,top:pos.y,bottom:"auto"}:undefined} className={`fixed bottom-24 left-3 z-[70] flex h-14 w-14 touch-none select-none items-center justify-center rounded-full bg-[var(--accent)] p-1 shadow-2xl ring-2 ring-white/80 sm:left-5 ${dragging?"scale-110 ring-4 ring-[var(--teal)]":"transition hover:scale-105"}`}>
+   <img src={sameeLogo} alt="" width="48" height="48" decoding="async" draggable={false} className="pointer-events-none h-12 w-12 rounded-full object-cover"/>
   </button>
  </>;
 }
