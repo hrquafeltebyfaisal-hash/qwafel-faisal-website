@@ -350,7 +350,7 @@ export function App() {
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
       {view === "volunteer" && profile ? (
-        <AppShell title="بوابة المتطوعين" subtitle="قوافلك وإعلاماتك وملفك في مكان واحد" onBack={backToSite}>
+        <AppShell title="بوابة المتطوعين" subtitle="قوافلك وإعلاماتك وملفك في مكان واحد" onBack={backToSite} hideHero>
           <VolunteerPortal profile={profile} notice={notice} onLogout={() => {
             const t = currentToken("volunteer");
             void logoutApi(t).catch(() => {});
@@ -1740,9 +1740,9 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{if(actingRef.current)return;actingRef.current=true;setActing(true);setError("");try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}finally{actingRef.current=false;setActing(false);}};
  return <section className="pb-28 pt-2" aria-label="بوابة المتطوع" aria-busy={acting}>
   {tab!=="profile"&&<div className="flex flex-wrap items-start justify-between gap-3">
-   <div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">أهلًا {profile.name}</h2>
-   <p className="mt-1 text-sm text-[var(--dim)]">{(home?.profile||profile).committee} · حالة الحساب: <strong>{(home?.profile||profile).statusLabel}</strong>{home?.unreadCount?` · ${home.unreadCount} إشعار جديد`:""}</p></div>
-   <button className={btnGhost} onClick={onLogout}>تسجيل خروج</button>
+   <div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">أهلًا {profile.name}{(home?.profile||profile).status==="approved"&&<span role="img" aria-label="حساب معتمد" title="حساب معتمد" className="mr-2 align-middle text-2xl">⭐</span>}</h2>
+   <p className="mt-0.5 text-xs text-[var(--dim)]">{(home?.profile||profile).committee}{home?.unreadCount?` · ${home.unreadCount} إشعار جديد`:""}</p></div>
+   <button type="button" aria-label="تسجيل خروج" title="تسجيل خروج" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--accent)] transition hover:border-red-300 hover:text-red-600" onClick={onLogout}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
   </div>}
   {(()=>{const me=home?.profile||profile;const iv=(home?.events||[]).find(e=>e.kind==="interview"&&(e.end_date||e.date)>=todayCairo());if(me.interviewStatus==="skip_pending")return <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">طلبت تخطي الانترفيو كمتطوع قديم، والتخطي مستني اعتماد الأدمن. لحد ما يتعتمد مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت.</p>;if(me.interviewRequired)return <div className="mt-3 rounded-xl bg-amber-50 p-4 text-sm font-bold text-amber-900"><p>لازم تسجل في انترفيو المتطوعين الجدد وتحضره الأول. الانترفيو آخر سبت من كل شهر{me.nextInterviewDate?`، والجاي ${formatDateAr(me.nextInterviewDate)}`:""} في فرع فيصل. قبل حضور الانترفيو مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابك هيتعتمد.</p>{iv?(iv.myStatus?<p className="mt-2">إنت مسجل في الانترفيو الجاي ✓ متنساش تحضر.</p>:<button className={`${btnPrimary} mt-3`} onClick={()=>void act(()=>applyEvent(token,iv.id),"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.")}>سجّل في الانترفيو الجاي</button>):null}</div>;return null;})()}
   {profile.status==="pending"&&!(home?.profile||profile).interviewRequired&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">طلبك قيد المراجعة عند الإدارة. أول ما يتعتمد هتقدر تقدم في القوافل والفعاليات.</p>}
@@ -1779,7 +1779,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <div className="flex flex-wrap items-center justify-between gap-2"><strong>{e.title}</strong><span className="rounded-full bg-[var(--brand-50)] px-2.5 py-0.5 text-xs font-bold text-[var(--brand-700)]">{KIND_LABELS[e.kind]??e.kind}</span></div>
      <p className="mt-1 text-sm text-[var(--dim)]">{formatDateRangeAr(e.date,e.end_date)}{e.time?` · ${e.time}`:""}</p>
      {e.myStatus?<div className="mt-2 flex items-center gap-2"><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span>
-       <button className={btnGhost} onClick={ev=>{ev.stopPropagation();void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.");}}>إلغاء التقديم</button><button type="button" className={btnGhost} onClick={ev=>{ev.stopPropagation();setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}}>التفاصيل</button></div>
+       <button className={btnGhost} onClick={ev=>{ev.stopPropagation();void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.");}}>إلغاء التقديم</button></div>
       :<button className={`${btnPrimary} mt-2`} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={ev=>{ev.stopPropagation();if(e.kind==="interview")void act(()=>applyEvent(token,e.id),"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.");else setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)});}}>{e.kind==="interview"?"سجّل في الانترفيو":"قدّم"}</button>}<button type="button" className={`${btnGhost} mt-2 mr-2`} onClick={ev=>{ev.stopPropagation();setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}}>التفاصيل</button>
     </article>))}
    {tab==="polls"&&home.polls.map(p=>{const total=p.options.reduce((a,o)=>a+o.votes,0);return(
