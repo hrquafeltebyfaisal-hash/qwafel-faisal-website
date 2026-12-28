@@ -5,6 +5,7 @@ import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus,
 
 import {
   COMMITTEES,
+  FULL_COMMITTEES,
   FIELDS,
   KIND_LABELS,
   STATIC_PUBLIC_HOME,
@@ -1453,7 +1454,7 @@ function CommitteesGuide() {
             <article key={c} className="overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)]">
               <img src={COMMITTEE_IMAGES[c]} alt={`لجنة ${committeeLabel(c)} في القافلة الطبية`} loading="lazy" decoding="async" width="1280" height="720" className="aspect-[16/9] w-full object-cover" />
               <div className="p-4">
-                <h4 className="font-[family-name:var(--font-display)] text-lg font-bold">لجنة {committeeLabel(c)}</h4>
+                <h4 className="font-[family-name:var(--font-display)] text-lg font-bold">لجنة {committeeLabel(c)}{FULL_COMMITTEES.includes(c)&&<span className="mr-2 rounded-full bg-red-100 px-2.5 py-0.5 align-middle text-xs font-bold text-red-700">مكتمل</span>}</h4>
                 <p className="mt-0.5 text-sm leading-relaxed text-[var(--dim)]">{COMMITTEE_DESCRIPTIONS[c]}</p>
               </div>
             </article>
@@ -1477,9 +1478,10 @@ function PortalAccess() {
   const [regStep, setRegStep] = useState(() => Math.min(3, Math.max(1, draft?.step || 1)));
   const [rulesChecked, setRulesChecked] = useState<boolean[]>(() => BRANCH_RULES.map(() => false));
   const [idPhoto,setIdPhoto]=useState(""); const [personalPhoto,setPersonalPhoto]=useState(""); const [photoBusy,setPhotoBusy]=useState("");
-  const [committee, setCommittee] = useState(
-    () => draft?.committee || localStorage.getItem("qwafel-selected-committee") || (COMMITTEES[0] ?? "تنظيم"),
-  );
+  const [committee, setCommittee] = useState(() => {
+    const wanted = draft?.committee || localStorage.getItem("qwafel-selected-committee") || COMMITTEES[0];
+    return wanted && !FULL_COMMITTEES.includes(wanted) ? wanted : (COMMITTEES.find((c) => !FULL_COMMITTEES.includes(c)) ?? "تنظيم");
+  });
 
   useEffect(() => {
     if (profile) window.dispatchEvent(new CustomEvent("qwafel-auth", { detail: { type: "volunteer", profile, notice } }));
@@ -1487,7 +1489,8 @@ function PortalAccess() {
 
   useEffect(() => {
     const onCommittee = (e: Event) => {
-      setCommittee((e as CustomEvent<string>).detail);
+      const wanted=(e as CustomEvent<string>).detail;
+      if(wanted&&!FULL_COMMITTEES.includes(wanted))setCommittee(wanted);
       setMode("register");
     };
     window.addEventListener("qwafel-committee", onCommittee);
@@ -1655,7 +1658,7 @@ function PortalAccess() {
             <div>
               <label htmlFor="reg-committee" className={labelCls}>اللجنة *</label>
               <select id="reg-committee" value={committee} onChange={(e) => { setCommittee(e.target.value); if (e.currentTarget.form) saveDraft(e.currentTarget.form, regStep, e.target.value); }} className={inputCls}>
-                {COMMITTEES.map((c) => <option key={c} value={c}>{committeeLabel(c)}</option>)}
+                {COMMITTEES.map((c) => <option key={c} value={c} disabled={FULL_COMMITTEES.includes(c)}>{committeeLabel(c)}{FULL_COMMITTEES.includes(c)?" — مكتمل":""}</option>)}
               </select>
             </div>
             {field("متاح إمتى؟ *", "availability", { required: regStep===2, placeholder: "مثال: الجمعة والسبت / بعد الجامعة" })}

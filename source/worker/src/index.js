@@ -2,6 +2,7 @@ import { OG_IMAGE_B64 } from './og-image.js';
 import { PWA_ICONS } from './icons.js';
 import { SITE_IMAGES, BRANCH_LOGO_B64 } from './images.js';
 const COMMITTEES = ['استكشاف وتغذية','الدعاية','العيادات','مكافحة العدوى (الانفكشن)','دكاترة','تنظيم','المعمل','الصيدلية','التوعية والفحص المبدئي','الميديا','حفلة الأطفال (كيدزينيا)','الورشة','الأسنان','الموارد البشرية (HR)','أخرى'];
+const FULL_COMMITTEES = ['العيادات','دكاترة','الموارد البشرية (HR)'];
 const LEGACY_COMMITTEES = {'الدعايا':'الدعاية','الانفكشن':'مكافحة العدوى (الانفكشن)','التوعية والسكريننج':'التوعية والفحص المبدئي','HR':'الموارد البشرية (HR)'};
 const canonicalCommittee = (c) => LEGACY_COMMITTEES[c] || c;
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -179,6 +180,7 @@ async function register(request, env) {
   if (password.length < 6 || password.length > 128) throw httpError('الباسورد لازم يكون 6 حروف أو أرقام على الأقل.');
   if (/^(123456|12345678|password|qwerty|111111|000000|abcdef|iloveyou|admin123)$/i.test(password)) throw httpError('الباسورد ده سهل زيادة، اختار واحد أصعب.');
   if (!COMMITTEES.includes(committee)) throw httpError('اختار لجنة صحيحة.');
+  if (FULL_COMMITTEES.includes(committee)) throw httpError(`لجنة ${committee} مكتملة حاليًا والتسجيل فيها مقفول. اختار لجنة تانية.`);
   const governorate = clean(b.governorate, 80);
   if (!['القاهرة', 'الجيزة'].includes(governorate)) throw httpError('التسجيل لسكان القاهرة والجيزة بس.');
   const birthDate = clean(b.birthDate, 20);

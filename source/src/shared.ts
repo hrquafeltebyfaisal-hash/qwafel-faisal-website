@@ -60,6 +60,9 @@ export const COMMITTEES = [
   "أخرى",
 ];
 
+/** لجان مكتملة: التسجيل الجديد فيها مقفول (المتطوعين الحاليين ما يتأثروش) */
+export const FULL_COMMITTEES = ["العيادات", "دكاترة", "الموارد البشرية (HR)"];
+
 export const KIND_LABELS: Record<string, string> = {
   convoy: "قافلة طبية",
   camp: "كامب",
