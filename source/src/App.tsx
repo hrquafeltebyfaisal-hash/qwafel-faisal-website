@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { sliderDeparture, sliderOrganization, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, atharDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE } from "./site-data";
+import { sliderDeparture, sliderOrganization, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, atharDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE, imgSrcSet } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
 import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, subscribePublicPush, unsubscribePublicPush, askAi, processEmailOutbox, fetchPushStats, sendPushBroadcast, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, switchSession, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 
@@ -510,6 +510,8 @@ function HeroSlider() {
         <img
           key={s.caption}
           src={s.src}
+          srcSet={imgSrcSet(s.src)}
+          sizes="100vw"
           alt={i === index ? s.alt : ""}
           aria-hidden={i !== index}
           loading={i === 0 ? "eager" : "lazy"}
@@ -622,7 +624,7 @@ function BlogOverlay({ onClose }: { onClose: () => void }) {
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               {BLOG_POSTS.map((b) => (
                 <button key={b.id} type="button" onClick={() => setPostId(b.id)} className="overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] text-start shadow-[0_10px_28px_-18px_rgba(1,42,85,0.35)] transition hover:border-[var(--brand-500)]/50">
-                  <img src={b.img} alt={b.alt} loading="lazy" decoding="async" className="aspect-[16/9] w-full object-cover" />
+                  <img src={b.img} srcSet={imgSrcSet(b.img)} sizes="(max-width:640px) 100vw, 400px" alt={b.alt} loading="lazy" decoding="async" className="aspect-[16/9] w-full object-cover" />
                   <span className="block p-4">
                     <span className="block text-xs font-semibold text-[var(--dim)]">{b.date}</span>
                     <span className="mt-1 block text-lg font-extrabold leading-snug text-[var(--text)]">{b.title}</span>
@@ -635,7 +637,7 @@ function BlogOverlay({ onClose }: { onClose: () => void }) {
         )}
         {post && (
           <article className="mt-5 overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)]">
-            <img src={post.img} alt={post.alt} decoding="async" className="aspect-[16/9] w-full object-cover" />
+            <img src={post.img} srcSet={imgSrcSet(post.img)} sizes="(max-width:640px) 100vw, 800px" alt={post.alt} loading="lazy" decoding="async" className="aspect-[16/9] w-full object-cover" />
             <div className="p-4 sm:p-7">
               <p className="text-sm font-semibold text-[var(--dim)]">{post.date}</p>
               <h3 className="mt-1.5 font-[family-name:var(--font-display)] text-2xl font-bold leading-snug text-[var(--text)]">{post.title}</h3>
@@ -875,6 +877,8 @@ function PublicSite() {
           <div className="relative">
             <img
               src={aboutConvoy}
+              srcSet={imgSrcSet(aboutConvoy)}
+              sizes="(max-width:1024px) 100vw, 600px"
               alt="أهالي القرية متجمعين في انتظار الكشف في قافلة طبية"
               loading="lazy"
               decoding="async"
@@ -998,7 +1002,7 @@ function PublicSite() {
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <h2 className="font-[family-name:var(--font-display)] text-xl font-bold">حملة أثر نرى</h2>
               <p className="text-sm font-bold text-[var(--accent-deep)] dark:text-[var(--text)]">
-                اتجمع {arNum(1400)} من {arNum(3000)} جنيه · فاضل {arNum(1600)}
+                اتجمع {arNum(1400)} من {arNum(3000)} جنيه ({arNum(46.7)}٪) · فاضل {arNum(1600)}
               </p>
             </div>
             <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
@@ -1014,11 +1018,12 @@ function PublicSite() {
             >
               <div className="h-full rounded-full bg-[var(--teal)]" style={{ width: `${(1400 / 3000) * 100}%` }} />
             </div>
+            <p className="mt-2 text-xs text-[var(--dim)]">آخر تحديث لأرقام الحملة: 20 ديسمبر 2026</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" aria-expanded={atharOpen} onClick={()=>setAtharOpen(v=>!v)} className={btnAmber}>
+              <a href={atharDonateHref} target="_blank" rel="noreferrer" className={btnAmber}>
                 <Icon d={ICONS.heart} />
-                اتبرع لحملة أثر نرى
-              </button>
+                اتبرع لحملة أثر نرى واتساب
+              </a>
               <button type="button" aria-expanded={atharOpen} onClick={()=>setAtharOpen(v=>!v)} className={btnGhost}>
                 {atharOpen ? "إخفاء التفاصيل" : "تفاصيل الحملة"}
               </button>
@@ -1144,6 +1149,23 @@ function PublicSite() {
         </div>
       </div>)}
 
+
+      <section id="faq" className="mx-auto w-full max-w-6xl scroll-mt-20 px-3 sm:px-4 py-6">
+        <h2 className="font-[family-name:var(--font-display)] text-xl font-bold">أسئلة شائعة</h2>
+        <div className="mt-3 grid gap-2">
+          {[
+            { q: "إزاي أتطوع مع قوافل طبية رسالة فيصل؟", a: "سجّل بياناتك من الموقع واختار لجنتك، وبعدين احضر الانترفيو الإلزامي للمتطوعين الجدد قبل ما تقدم على القوافل والكامبات." },
+            { q: "الانترفيو إمتى؟", a: "الانترفيو آخر سبت من كل شهر، والجمعة 22 يناير 2027 استثناء من 1 لـ5 مساءً في فرع فيصل، ومفيش انترفيو 30 يناير 2027، واللي بعده السبت 27 فبراير 2027." },
+            { q: "كام لجنة في قوافل فيصل؟", a: "عندنا 14 لجنة، منها التنظيم والعيادات والمعمل والصيدلية والدكاترة والأسنان والتوعية والفحص المبدئي والميديا." },
+            { q: "إزاي أتبرع لحملة أثر نرى؟", a: "التبرع بيتم بالتواصل مع واتساب الفرع وتحديد إن التبرع لحملة أثر نرى، وقيمة السهم 100 جنيه." },
+          ].map((f) => (
+            <details key={f.q} className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--surface)] px-4 py-3">
+              <summary className="cursor-pointer font-bold">{f.q}</summary>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
 
       <section id="privacy" className="mx-auto w-full max-w-6xl scroll-mt-20 px-3 sm:px-4 py-6">
         <details className="group rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] px-4 py-4 sm:px-5">
@@ -1467,7 +1489,7 @@ function CommitteesGuide() {
         <div className="mt-4 grid gap-4">
           {list.map((c) => (
             <article key={c} className="overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)]">
-              <img src={COMMITTEE_IMAGES[c]} alt={`لجنة ${committeeLabel(c)} في القافلة الطبية`} loading="lazy" decoding="async" width="1280" height="720" className="aspect-[16/9] w-full object-cover" />
+              <img src={COMMITTEE_IMAGES[c]} srcSet={imgSrcSet(COMMITTEE_IMAGES[c]!)} sizes="(max-width:640px) 100vw, 400px" alt={`لجنة ${committeeLabel(c)} في القافلة الطبية`} loading="lazy" decoding="async" width="1280" height="720" className="aspect-[16/9] w-full object-cover" />
               <div className="p-4">
                 <h4 className="font-[family-name:var(--font-display)] text-lg font-bold">لجنة {committeeLabel(c)}{FULL_COMMITTEES.includes(c)&&<span className="mr-2 rounded-full bg-red-100 px-2.5 py-0.5 align-middle text-xs font-bold text-red-700">مكتمل</span>}</h4>
                 <p className="mt-0.5 text-sm leading-relaxed text-[var(--dim)]">{COMMITTEE_DESCRIPTIONS[c]}</p>

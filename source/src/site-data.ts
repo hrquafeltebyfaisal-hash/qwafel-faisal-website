@@ -27,6 +27,13 @@ export const branchLogo = "https://qwafel-faisal-website.hr-quafeltebyfaisal.wor
 export const sameeLogo = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/samee-alqawafel.webp?v=20261226";
 export const committeesOverview = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/committees-overview.webp?v=20261227";
 
+
+// نسخة موبايل 480px من نفس صورة الـWorker (WebP) — المتصفح يختار حسب الشاشة
+export const imgSrcSet = (src: string) =>
+  src.includes("/img/") && src.includes(".webp")
+    ? `${src.replace(".webp", "-480.webp")} 480w, ${src} 800w`
+    : undefined;
+
 export const ICONS = {
   home: "M3 10.5 12 3l9 7.5M5 9.8V21h14V9.8",
   calendar:

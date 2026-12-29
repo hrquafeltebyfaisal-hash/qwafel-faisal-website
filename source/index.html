@@ -47,42 +47,102 @@
     {
       "@context": "https://schema.org",
       "@graph": [
-        {
-          "@type": "NGO",
-          "@id": "https://qwafeltebyfaisal.dpdns.org/#organization",
-          "name": "قوافل طبية رسالة فيصل",
-          "alternateName": "Qwafel Tebya Resala Faisal",
-          "description": "قوافل طبية مجانية من جمعية رسالة فرع فيصل: مستشفى متنقلة طبية متكاملة ليوم واحد في قلب القرى المحتاجة، كشف وتحاليل وعلاج مجانًا.",
-          "url": "https://qwafeltebyfaisal.dpdns.org/",
-          "logo": "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/og-logo.jpg",
-          "image": "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/og-logo.jpg",
-          "telephone": "+201125437834",
-          "email": "hr.quafeltebyfaisal@gmail.com",
-          "address": {
-            "@type": "PostalAddress",
-            "streetAddress": "شارع فيصل، الطوابق، قدام بنزينة غازتك",
-            "addressLocality": "الجيزة",
-            "addressCountry": "EG"
-          },
-          "areaServed": ["القاهرة", "الجيزة"],
-          "sameAs": ["https://www.facebook.com/QwafTbytRsaltFysl", "https://www.instagram.com/qawafel_tebyah_fa/"],
-          "contactPoint": {
-            "@type": "ContactPoint",
-            "telephone": "+201125437834",
-            "contactType": "customer service",
-            "availableLanguage": "Arabic"
-          }
-        },
-        {
-          "@type": "WebSite",
-          "@id": "https://qwafeltebyfaisal.dpdns.org/#website",
-          "url": "https://qwafeltebyfaisal.dpdns.org/",
-          "name": "قوافل طبية رسالة فيصل",
-          "inLanguage": "ar-EG",
-          "publisher": { "@id": "https://qwafeltebyfaisal.dpdns.org/#organization" }
-        }
+            {
+                  "@type": "NGO",
+                  "@id": "https://qwafeltebyfaisal.dpdns.org/#organization",
+                  "name": "قوافل طبية رسالة فيصل",
+                  "alternateName": "Qwafel Tebya Resala Faisal",
+                  "description": "قوافل طبية مجانية من جمعية رسالة فرع فيصل: مستشفى متنقلة طبية متكاملة ليوم واحد في قلب القرى المحتاجة، كشف وتحاليل وعلاج مجانًا.",
+                  "url": "https://qwafeltebyfaisal.dpdns.org/",
+                  "logo": "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/og-logo.jpg",
+                  "image": "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/og-logo.jpg",
+                  "telephone": "+201125437834",
+                  "email": "hr.quafeltebyfaisal@gmail.com",
+                  "address": {
+                        "@type": "PostalAddress",
+                        "streetAddress": "شارع فيصل، الطوابق، قدام بنزينة غازتك",
+                        "addressLocality": "الجيزة",
+                        "addressCountry": "EG"
+                  },
+                  "areaServed": [
+                        "القاهرة",
+                        "الجيزة"
+                  ],
+                  "sameAs": [
+                        "https://www.facebook.com/QwafTbytRsaltFysl",
+                        "https://www.instagram.com/qawafel_tebyah_fa/"
+                  ],
+                  "contactPoint": {
+                        "@type": "ContactPoint",
+                        "telephone": "+201125437834",
+                        "contactType": "customer service",
+                        "availableLanguage": "Arabic"
+                  }
+            },
+            {
+                  "@type": "WebSite",
+                  "@id": "https://qwafeltebyfaisal.dpdns.org/#website",
+                  "url": "https://qwafeltebyfaisal.dpdns.org/",
+                  "name": "قوافل طبية رسالة فيصل",
+                  "inLanguage": "ar-EG",
+                  "publisher": {
+                        "@id": "https://qwafeltebyfaisal.dpdns.org/#organization"
+                  }
+            },
+            {
+                  "@type": "Event",
+                  "@id": "https://qwafeltebyfaisal.dpdns.org/#wadi-camp-2027",
+                  "name": "كامب الوادي — قوافل طبية رسالة فيصل",
+                  "description": "كامب الوادي لقوافل طبية رسالة فيصل في إجازة نص السنة، من 28 لـ30 يناير 2027.",
+                  "startDate": "2027-01-28",
+                  "endDate": "2027-01-30",
+                  "eventStatus": "https://schema.org/EventScheduled",
+                  "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+                  "organizer": {
+                        "@id": "https://qwafeltebyfaisal.dpdns.org/#organization"
+                  },
+                  "url": "https://qwafeltebyfaisal.dpdns.org/#events"
+            },
+            {
+                  "@type": "FAQPage",
+                  "@id": "https://qwafeltebyfaisal.dpdns.org/#faq",
+                  "mainEntity": [
+                        {
+                              "@type": "Question",
+                              "name": "إزاي أتطوع مع قوافل طبية رسالة فيصل؟",
+                              "acceptedAnswer": {
+                                    "@type": "Answer",
+                                    "text": "سجّل بياناتك من الموقع واختار لجنتك، وبعدين احضر الانترفيو الإلزامي للمتطوعين الجدد قبل ما تقدم على القوافل والكامبات."
+                              }
+                        },
+                        {
+                              "@type": "Question",
+                              "name": "الانترفيو إمتى؟",
+                              "acceptedAnswer": {
+                                    "@type": "Answer",
+                                    "text": "الانترفيو آخر سبت من كل شهر، والجمعة 22 يناير 2027 استثناء من 1 لـ5 مساءً في فرع فيصل، ومفيش انترفيو 30 يناير 2027، واللي بعده السبت 27 فبراير 2027."
+                              }
+                        },
+                        {
+                              "@type": "Question",
+                              "name": "كام لجنة في قوافل فيصل؟",
+                              "acceptedAnswer": {
+                                    "@type": "Answer",
+                                    "text": "عندنا 14 لجنة، منها التنظيم والعيادات والمعمل والصيدلية والدكاترة والأسنان والتوعية والفحص المبدئي والميديا."
+                              }
+                        },
+                        {
+                              "@type": "Question",
+                              "name": "إزاي أتبرع لحملة أثر نرى؟",
+                              "acceptedAnswer": {
+                                    "@type": "Answer",
+                                    "text": "التبرع بيتم بالتواصل مع واتساب الفرع وتحديد إن التبرع لحملة أثر نرى، وقيمة السهم 100 جنيه."
+                              }
+                        }
+                  ]
+            }
       ]
-    }
+}
     </script>
     <style>
       html{background:#003a74}
