@@ -389,15 +389,38 @@ export function App() {
 }
 
 function AppShell({ title, subtitle, onBack, hideHero, switchLabel, onSwitch, children }: { title: string; subtitle: string; onBack: () => void; hideHero?: boolean; switchLabel?: string; onSwitch?: () => void; children: ReactNode }) {
+  const { theme, lang, toggleTheme, toggleLang } = usePrefs();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDoc = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onKey); };
+  }, [menuOpen]);
+  const menuItem = "flex w-full min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-start text-sm font-bold text-[var(--text)] transition hover:bg-[var(--brand-50)]";
   return (
     <div>
       <header className="sticky top-0 z-30 border-b border-[var(--border)]/60 bg-[var(--surface)]/94 pt-safe backdrop-blur">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-3 sm:px-4 py-2.5">
           <Brand />
-          <span className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <PrefToggles className="flex" />
-            {switchLabel && <button type="button" onClick={onSwitch} aria-label={switchLabel} title={switchLabel} className="inline-flex min-h-10 items-center rounded-full bg-[var(--accent)] px-2.5 py-1.5 text-sm font-bold text-[var(--on-accent)] shadow-sm transition hover:opacity-90 sm:px-3.5"><span className="sm:hidden">{switchLabel.includes("الإدارة")?"🛡️":"👤"}</span><span className="hidden sm:inline">{switchLabel}</span></button>}
-            <button type="button" onClick={onBack} aria-label="الموقع الرئيسي" title="الموقع الرئيسي" className={`${btnGhost} !px-2.5 sm:!px-4`}><span className="sm:hidden">🏠</span><span className="hidden sm:inline">الموقع الرئيسي</span></button>
+          <span ref={menuRef} className="relative flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <span className="hidden items-center gap-2 sm:flex">
+              <PrefToggles className="flex" />
+              {switchLabel && <button type="button" onClick={onSwitch} className="inline-flex min-h-10 items-center rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-sm font-bold text-[var(--on-accent)] shadow-sm transition hover:opacity-90">{switchLabel}</button>}
+              <button type="button" onClick={onBack} className={`${btnGhost} !px-4`}>الموقع الرئيسي</button>
+            </span>
+            <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label="القائمة" title="القائمة" className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 text-lg font-extrabold text-[var(--accent)] transition hover:bg-[var(--brand-50)] sm:hidden">☰</button>
+            {menuOpen && (
+              <div role="menu" className="absolute end-0 top-[calc(100%+8px)] z-40 w-56 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-[0_18px_40px_-16px_rgba(1,42,85,0.45)] sm:hidden">
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onBack(); }} className={menuItem}><span aria-hidden="true">🏠</span>الموقع الرئيسي</button>
+                {switchLabel && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onSwitch?.(); }} className={menuItem}>{switchLabel}</button>}
+                <button type="button" role="menuitem" aria-pressed={theme === "dark"} onClick={() => { toggleTheme(); setMenuOpen(false); }} className={menuItem}><span aria-hidden="true">{theme === "dark" ? "☀️" : "🌙"}</span>{theme === "dark" ? "الوضع النهاري" : "الوضع الليلي"}</button>
+                <button type="button" role="menuitem" onClick={() => { toggleLang(); setMenuOpen(false); }} className={menuItem}><TranslateIcon className="h-5 w-5 shrink-0" />{lang === "en" ? "العربية" : "English"}</button>
+              </div>
+            )}
           </span>
         </div>
       </header>
