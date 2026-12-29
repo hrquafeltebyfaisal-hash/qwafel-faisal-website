@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { sliderDeparture, sliderOrganization, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, campDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE, imgSrcSet } from "./site-data";
+import { sliderDeparture, sliderOrganization, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, newsRemontada, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, campDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE, imgSrcSet } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
 import { PrefsProvider, usePrefs } from "./prefs";
 import { tr, trf, isEn, dateLabel, dateRangeLabel } from "./i18n";
@@ -613,12 +613,12 @@ function HeroSlider() {
 const BLOG_POSTS = [
   {
     id: "remontada-camp",
-    img: newsCampAila,
-    alt: "متطوعو قوافل طبية رسالة فيصل في كامب",
+    img: newsRemontada,
+    alt: "متطوعو قوافل طبية رسالة فيصل في كامب ريمونتادا",
     title: "كامب ريمونتادا",
     date: "23 ديسمبر 2022",
     excerpt: "فيديو كامب ريمونتادا من صفحة قوافل طبية رسالة فيصل.",
-    video: "https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2FQwafTbytRsaltFysl%2Fvideos%2F600877708470911%2F&show_text=false",
+    video: "https://www.facebook.com/QwafTbytRsaltFysl/videos/600877708470911/",
     body: [
       "مساء الإنجازات العظيمة 🤩 إليكم فيديو كامب ريمونتادا 🔥⚽ تمت بفضل الله ..",
       "#ريمونتادا ⚽ #في_عبق_التاريخ 🔥 #أسوان_لمطروح 🚆",
@@ -704,7 +704,13 @@ function BlogOverlay({ onClose }: { onClose: () => void }) {
         {post && (
           <article className="mt-5 overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)]">
             {"video" in post && post.video ? (
-              <iframe src={post.video} title={post.title} loading="lazy" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowFullScreen className="aspect-[16/9] w-full border-0" />
+              <a href={post.video} target="_blank" rel="noreferrer" className="relative block" aria-label={`شاهد فيديو ${post.title} على فيسبوك`}>
+                <img src={post.img} srcSet={imgSrcSet(post.img)} sizes="(max-width:640px) 100vw, 800px" alt={post.alt} loading="lazy" decoding="async" className="aspect-[16/9] w-full object-cover" />
+                <span className="absolute inset-0 grid place-items-center bg-black/25">
+                  <span className="grid h-16 w-16 place-items-center rounded-full bg-[var(--brand-600)] text-2xl text-white shadow-lg">▶</span>
+                </span>
+                <span className="absolute bottom-3 start-3 rounded-full bg-black/65 px-3 py-1 text-xs font-bold text-white">شاهد الفيديو على فيسبوك</span>
+              </a>
             ) : (
               <img src={post.img} srcSet={imgSrcSet(post.img)} sizes="(max-width:640px) 100vw, 800px" alt={post.alt} loading="lazy" decoding="async" className="aspect-[16/9] w-full object-cover" />
             )}
