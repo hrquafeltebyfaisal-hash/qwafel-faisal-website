@@ -846,8 +846,8 @@ function PublicSite() {
           <button type="button" onClick={()=>{setMenuOpen(false);setBlogOpen(true);}} className="block w-full rounded-xl px-3 py-2.5 text-start font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">{L("حكايات القوافل","Convoy Stories")}</button>
           <a href="#privacy" onClick={()=>setMenuOpen(false)} className="block rounded-xl px-3 py-2.5 font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">{L("سياسة الخصوصية","Privacy Policy")}</a>
           <div className="flex gap-2 px-3 py-2.5">
-            <button type="button" onClick={toggleTheme} aria-pressed={theme==="dark"} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-3 font-bold text-[var(--accent)]">{theme==="dark"?"☀️ "+L("الوضع النهاري","Light mode"):"🌙 "+L("الوضع الليلي","Dark mode")}</button>
-            <button type="button" onClick={toggleLang} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-3 font-bold text-[var(--accent)]">🌐 {en?"العربية":"English"}</button>
+            <button type="button" onClick={toggleTheme} aria-pressed={theme==="dark"} aria-label={en?(theme==="dark"?"Switch to light mode":"Switch to dark mode"):(theme==="dark"?"الوضع النهاري":"الوضع الليلي")} title={en?(theme==="dark"?"Light mode":"Dark mode"):(theme==="dark"?"الوضع النهاري":"الوضع الليلي")} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-[var(--border)] px-3 text-xl">{theme==="dark"?"☀️":"🌙"}</button>
+            <button type="button" onClick={toggleLang} aria-label={en?"التبديل إلى العربية":"Switch to English"} title={en?"العربية":"English"} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-[var(--border)] px-3 text-xl">🌐</button>
           </div>
         </nav>}
       </header>
