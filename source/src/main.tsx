@@ -1,8 +1,24 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { PrefsProvider } from "./prefs";
 import "./static-base.css";
 import "./theme.css";
+
+// Apply saved theme/language before first paint (splash covers the rest).
+try {
+  const savedTheme = localStorage.getItem("qwafel-theme");
+  document.documentElement.dataset.theme =
+    savedTheme === "dark" || savedTheme === "light"
+      ? savedTheme
+      : window.matchMedia?.("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light";
+  if (localStorage.getItem("qwafel-lang") === "en") {
+    document.documentElement.lang = "en";
+    document.documentElement.dir = "ltr";
+  }
+} catch {}
 
 const rootEl = document.querySelector<HTMLElement>("[data-generated-space-root]");
 if (!rootEl) {
@@ -112,7 +128,7 @@ window.setTimeout(hideSplash, 6000);
 createRoot(rootEl).render(
   <StrictMode>
     <div className="hatch-space-root" data-hatch-space-root>
-      <App />
+      <PrefsProvider><App /></PrefsProvider>
     </div>
   </StrictMode>,
 );

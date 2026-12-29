@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "tailwindcss-safe-area";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme {
   --text-xs: 12px;
   --text-xs--line-height: 16px;
@@ -26,7 +28,7 @@
 
 /* هوية زكا الزرقاء: كحلي رسالة + سماوي + تركوازي */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #f4f8fc;
   --surface: #ffffff;
   --surface-alt: #eef5fb;
@@ -54,8 +56,8 @@
   --space-accent: var(--accent);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-theme="dark"] {
+    color-scheme: dark;
     --bg: #0a1626;
     --surface: #12233c;
     --surface-alt: #18304f;
@@ -74,7 +76,6 @@
     --teal-soft: #0d2f38;
     --amber: #d9b84a;
     --brick: #e0685f;
-  }
 }
 
 @layer base {
