@@ -425,13 +425,16 @@ function formatDateRangeEn(start:string, end?:string|null){
   const fmt=(iso:string)=>{const d=new Date(`${iso}T00:00:00`);return Number.isNaN(d.getTime())?iso:new Intl.DateTimeFormat("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(d);};
   return !end||end===start?fmt(start):`${fmt(start)} – ${fmt(end)}`;
 }
+function TranslateIcon({className="h-5 w-5"}:{className?:string}){
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M4 5h9"/><path d="M8.5 3v2c0 3.5-2 6.8-4.5 8.5"/><path d="M5.5 8.5c1.2 2.3 3.4 4.3 6 5.5"/><path d="m12.5 21 4.5-10 4.5 10"/><path d="M14.2 17.5h5.6"/></svg>;
+}
 function PrefToggles({className=""}:{className?:string}){
   const {theme,lang,toggleTheme,toggleLang}=usePrefs();
   const en=lang==="en";
   const btn="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 text-sm font-extrabold text-[var(--accent)] transition hover:bg-[var(--brand-50)]";
   return <span className={`items-center gap-1.5 ${className}`}>
     <button type="button" onClick={toggleTheme} aria-pressed={theme==="dark"} aria-label={en?(theme==="dark"?"Switch to light mode":"Switch to dark mode"):(theme==="dark"?"الوضع النهاري":"الوضع الليلي")} title={en?(theme==="dark"?"Light mode":"Dark mode"):(theme==="dark"?"الوضع النهاري":"الوضع الليلي")} className={btn}>{theme==="dark"?"☀️":"🌙"}</button>
-    <button type="button" onClick={toggleLang} aria-label={en?"التبديل للعربية":"Switch to English"} title={en?"العربية":"English"} className={btn}>{en?"ع":"EN"}</button>
+    <button type="button" onClick={toggleLang} aria-label={en?"التبديل للعربية":"Switch to English"} title={en?"العربية":"English"} className={btn}><TranslateIcon/></button>
   </span>;
 }
 
@@ -847,7 +850,7 @@ function PublicSite() {
           <a href="#privacy" onClick={()=>setMenuOpen(false)} className="block rounded-xl px-3 py-2.5 font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">{L("سياسة الخصوصية","Privacy Policy")}</a>
           <div className="flex gap-2 px-3 py-2.5">
             <button type="button" onClick={toggleTheme} aria-pressed={theme==="dark"} aria-label={en?(theme==="dark"?"Switch to light mode":"Switch to dark mode"):(theme==="dark"?"الوضع النهاري":"الوضع الليلي")} title={en?(theme==="dark"?"Light mode":"Dark mode"):(theme==="dark"?"الوضع النهاري":"الوضع الليلي")} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-[var(--border)] px-3 text-xl">{theme==="dark"?"☀️":"🌙"}</button>
-            <button type="button" onClick={toggleLang} aria-label={en?"التبديل إلى العربية":"Switch to English"} title={en?"العربية":"English"} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-[var(--border)] px-3 text-xl">🌐</button>
+            <button type="button" onClick={toggleLang} aria-label={en?"التبديل إلى العربية":"Switch to English"} title={en?"العربية":"English"} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-[var(--border)] px-3 text-[var(--accent)]"><TranslateIcon className="h-6 w-6"/></button>
           </div>
         </nav>}
       </header>
