@@ -395,7 +395,7 @@ function AppShell({ title, subtitle, onBack, hideHero, switchLabel, onSwitch, ch
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-3 sm:px-4 py-2.5">
           <Brand />
           <span className="flex shrink-0 items-center gap-2">
-            <PrefToggles className="hidden sm:flex" />
+            <PrefToggles className="flex" />
             {switchLabel && <button type="button" onClick={onSwitch} className="inline-flex min-h-10 items-center rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-sm font-bold text-[var(--on-accent)] shadow-sm transition hover:opacity-90">{switchLabel}</button>}
             <button type="button" onClick={onBack} className={btnGhost}>الموقع الرئيسي</button>
           </span>
