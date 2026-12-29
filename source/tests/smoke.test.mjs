@@ -129,3 +129,29 @@ test("performance: JS bundle budget + CSP meta + worker images", async () => {
   assert.match(img.headers.get("content-type") || "", /image\/webp/);
   assert.match(img.headers.get("cache-control") || "", /max-age=86400/);
 });
+
+test("permissions matrix: every admin/personal endpoint rejects anonymous (IDOR guard)", async () => {
+  const guarded = [
+    "/api/me", "/api/home", "/api/admin/me", "/api/admin/cadre",
+    "/api/admin/volunteers", "/api/admin/volunteers/photos?id=1",
+    "/api/admin/content", "/api/admin/applications?eventId=1",
+    "/api/admin/feedback", "/api/admin/ai-chats", "/api/admin/export",
+    "/api/admin/push/stats",
+  ];
+  for (const p of guarded) {
+    const r = await get(API + p, { headers: { Origin: SITE } });
+    assert.ok([401, 403].includes(r.status), `${p} anon = ${r.status}`);
+    assert.equal(r.headers.get("cache-control"), "no-store", `${p} no-store`);
+  }
+  // جلسة مزيفة ما تعديش
+  const fake = await get(API + "/api/admin/volunteers", { headers: { Authorization: "Bearer " + "0".repeat(64) } });
+  assert.ok([401, 403].includes(fake.status), `fake token = ${fake.status}`);
+});
+
+test("metrics endpoint: allowlist only, anonymous aggregate", async () => {
+  const bad = await fetch(API + "/api/metrics/event", {
+    method: "POST", headers: { "content-type": "application/json", Origin: SITE },
+    body: JSON.stringify({ event: "register_submit_success", source: "facebook" }),
+  });
+  assert.equal(bad.status, 400, "success event is server-side only");
+});

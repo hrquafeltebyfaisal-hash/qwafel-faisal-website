@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { sliderDeparture, sliderOrganization, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, atharDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE, imgSrcSet } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
-import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, subscribePublicPush, unsubscribePublicPush, askAi, processEmailOutbox, fetchPushStats, sendPushBroadcast, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, switchSession, readAnnouncement, registerVolunteer, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
+import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, subscribePublicPush, unsubscribePublicPush, askAi, processEmailOutbox, fetchPushStats, sendPushBroadcast, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, switchSession, readAnnouncement, registerVolunteer, trackMetric, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 
 import {
   COMMITTEES,
@@ -1465,6 +1465,23 @@ async function compressPhoto(file:File,maxSide:number,targetBytes=170000):Promis
 }
 
 
+
+// مصدر أول زيارة بصورة عامة بس (فيسبوك/واتساب/...) لعدّادات مجهّلة، من غير أي بيانات شخصية.
+function firstSource(): string {
+  try {
+    const saved = localStorage.getItem("qwafel-first-source");
+    if (saved) return saved;
+    const utm = (new URLSearchParams(location.search).get("utm_source") || "").toLowerCase();
+    const ref = (document.referrer || "").toLowerCase();
+    const src = utm.includes("facebook") || utm === "fb" || ref.includes("facebook.") ? "facebook"
+      : utm.includes("whatsapp") || utm === "wa" || ref.includes("whatsapp") ? "whatsapp"
+      : utm.includes("instagram") || utm === "ig" || ref.includes("instagram.") ? "instagram"
+      : utm ? "other" : "direct";
+    localStorage.setItem("qwafel-first-source", src);
+    return src;
+  } catch { return "direct"; }
+}
+
 const REG_DRAFT_KEY = "qwafel-register-draft";
 type RegDraft = { fields: Record<string, string>; committee?: string; step?: number; savedAt: number };
 function loadRegDraft(): RegDraft | null {
@@ -1572,7 +1589,7 @@ function PortalAccess() {
         emergencyName: get("emergencyName"), emergencyRelation: get("emergencyRelation"),
         emergencyPhone: get("emergencyPhone"), availability: get("availability"),
         hasHealthIssue: String(get("hasHealthIssue")==="yes"), healthIssueDetails: get("healthIssueDetails"),
-        travelIssue: get("travelIssue"), travelIssueDetails: get("travelIssueDetails"), goals: get("goals"), isReturningVolunteer: get("isReturningVolunteer"), idPhoto, personalPhoto,
+        travelIssue: get("travelIssue"), travelIssueDetails: get("travelIssueDetails"), goals: get("goals"), isReturningVolunteer: get("isReturningVolunteer"), idPhoto, personalPhoto, source: firstSource(),
       });
       localStorage.removeItem(REG_DRAFT_KEY); setDraft(null);
       if (r.token) await persistSession(r.token, "volunteer");
@@ -1624,7 +1641,7 @@ function PortalAccess() {
     <div>
       <div className="grid grid-cols-3 gap-1 rounded-full bg-[var(--surface-alt)] p-1" role="group" aria-label="دخول المتطوعين أو تسجيل جديد أو دخول الإدارة">
         {(["login", "register", "admin"] as const).map((m) => (
-          <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); setError(""); }}
+          <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); setError(""); if (m === "register") trackMetric("register_open", firstSource()); }}
             className={`min-h-11 rounded-full px-4 py-2 text-sm font-bold transition ${mode === m ? "bg-[var(--surface)] text-[var(--accent)] shadow" : "text-[var(--dim)]"}`}>
             {m === "login" ? "دخول المتطوعين" : m === "register" ? "تسجيل جديد" : "الإدارة"}
           </button>
@@ -1735,7 +1752,7 @@ function PortalAccess() {
           <div className="mt-5 flex gap-3">
             {regStep>1 && <button type="button" className={btnGhost} onClick={(e)=>{const n=regStep-1; setRegStep(n); if(e.currentTarget.form) saveDraft(e.currentTarget.form,n);}}>رجوع</button>}
             {regStep<4
-              ? <button type="button" className={`${btnPrimary} flex-1`} onClick={(e)=>{const f=e.currentTarget.form; if(f?.reportValidity()){const n=regStep+1; setRegStep(n); if(f) saveDraft(f,n);}}}>التالي</button>
+              ? <button type="button" className={`${btnPrimary} flex-1`} onClick={(e)=>{const f=e.currentTarget.form; if(f?.reportValidity()){trackMetric(`register_step_${regStep}`, firstSource()); const n=regStep+1; setRegStep(n); if(f) saveDraft(f,n);}}}>التالي</button>
               : <button type="submit" aria-busy={busy||!!photoBusy} disabled={busy||!!photoBusy||!rulesChecked.every(Boolean)} className={`${btnPrimary} flex-1 disabled:opacity-50`}>{busy ? "بنبعت…" : photoBusy ? "بنضغط الصورة…" : "قريت اللايحة، سجّل"}</button>}
           </div>
         </form>

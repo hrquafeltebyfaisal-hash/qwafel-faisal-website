@@ -44,6 +44,7 @@ const post = (path: string, data: unknown) => call(path, { method: "POST", body:
 const auth = (token: string): Record<string,string> => token && token !== 'cookie' ? { Authorization: `Bearer ${token}` } : {};
 
 export type RegisterInput = Record<string, string>;
+export const trackMetric=(event:string,source:string)=>{void post("/api/metrics/event",{event,source}).catch(()=>{});};
 export const registerVolunteer = (input: RegisterInput) => post("/api/register", input) as Promise<{ token: string; profile: VolunteerProfile }>;
 export const loginVolunteer = (identifier: string, password: string) =>
   post("/api/login", { identifier, password }) as Promise<{ token: string; profile: VolunteerProfile }>;
