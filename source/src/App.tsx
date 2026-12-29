@@ -394,10 +394,10 @@ function AppShell({ title, subtitle, onBack, hideHero, switchLabel, onSwitch, ch
       <header className="sticky top-0 z-30 border-b border-[var(--border)]/60 bg-[var(--surface)]/94 pt-safe backdrop-blur">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-3 sm:px-4 py-2.5">
           <Brand />
-          <span className="flex shrink-0 items-center gap-2">
+          <span className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <PrefToggles className="flex" />
-            {switchLabel && <button type="button" onClick={onSwitch} className="inline-flex min-h-10 items-center rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-sm font-bold text-[var(--on-accent)] shadow-sm transition hover:opacity-90">{switchLabel}</button>}
-            <button type="button" onClick={onBack} className={btnGhost}>الموقع الرئيسي</button>
+            {switchLabel && <button type="button" onClick={onSwitch} aria-label={switchLabel} title={switchLabel} className="inline-flex min-h-10 items-center rounded-full bg-[var(--accent)] px-2.5 py-1.5 text-sm font-bold text-[var(--on-accent)] shadow-sm transition hover:opacity-90 sm:px-3.5"><span className="sm:hidden">{switchLabel.includes("الإدارة")?"🛡️":"👤"}</span><span className="hidden sm:inline">{switchLabel}</span></button>}
+            <button type="button" onClick={onBack} aria-label="الموقع الرئيسي" title="الموقع الرئيسي" className={`${btnGhost} !px-2.5 sm:!px-4`}><span className="sm:hidden">🏠</span><span className="hidden sm:inline">الموقع الرئيسي</span></button>
           </span>
         </div>
       </header>
