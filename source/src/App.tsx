@@ -612,6 +612,19 @@ function HeroSlider() {
 // ---------------------------------------------------------------------------
 const BLOG_POSTS = [
   {
+    id: "remontada-camp",
+    img: newsCampAila,
+    alt: "متطوعو قوافل طبية رسالة فيصل في كامب",
+    title: "كامب ريمونتادا",
+    date: "23 ديسمبر 2022",
+    excerpt: "فيديو كامب ريمونتادا من صفحة قوافل طبية رسالة فيصل.",
+    video: "https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2FQwafTbytRsaltFysl%2Fvideos%2F600877708470911%2F&show_text=false",
+    body: [
+      "مساء الإنجازات العظيمة 🤩 إليكم فيديو كامب ريمونتادا 🔥⚽ تمت بفضل الله ..",
+      "#ريمونتادا ⚽ #في_عبق_التاريخ 🔥 #أسوان_لمطروح 🚆",
+    ],
+  },
+  {
     id: "kafr-elzayat",
     img: sliderDeparture,
     alt: "تجمع متطوعي الفرع قبل تحرك قافلة",
@@ -690,7 +703,11 @@ function BlogOverlay({ onClose }: { onClose: () => void }) {
         )}
         {post && (
           <article className="mt-5 overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)]">
-            <img src={post.img} srcSet={imgSrcSet(post.img)} sizes="(max-width:640px) 100vw, 800px" alt={post.alt} loading="lazy" decoding="async" className="aspect-[16/9] w-full object-cover" />
+            {"video" in post && post.video ? (
+              <iframe src={post.video} title={post.title} loading="lazy" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowFullScreen className="aspect-[16/9] w-full border-0" />
+            ) : (
+              <img src={post.img} srcSet={imgSrcSet(post.img)} sizes="(max-width:640px) 100vw, 800px" alt={post.alt} loading="lazy" decoding="async" className="aspect-[16/9] w-full object-cover" />
+            )}
             <div className="p-4 sm:p-7">
               <p className="text-sm font-semibold text-[var(--dim)]">{post.date}</p>
               <h3 className="mt-1.5 font-[family-name:var(--font-display)] text-2xl font-bold leading-snug text-[var(--text)]">{post.title}</h3>
