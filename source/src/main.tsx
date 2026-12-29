@@ -53,20 +53,22 @@ function showUpdateBanner() {
   bar.setAttribute("role", "status");
   bar.style.cssText =
     "position:fixed;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9999;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#013a75;color:#fff;border-radius:16px;padding:12px 16px;box-shadow:0 18px 40px -18px rgba(1,42,85,.65);font-family:inherit;max-width:560px;margin-inline:auto";
+  const en = (() => { try { return localStorage.getItem("qwafel-lang") === "en"; } catch { return false; } })();
+  bar.dir = en ? "ltr" : "rtl";
   const text = document.createElement("span");
-  text.textContent = "في نسخة جديدة من الموقع جاهزة.";
+  text.textContent = en ? "A new version of the site is ready." : "في نسخة جديدة من الموقع جاهزة.";
   text.style.cssText = "font-weight:700;font-size:14px";
   const actions = document.createElement("span");
   actions.style.cssText = "display:flex;gap:8px;flex-shrink:0";
   const update = document.createElement("button");
   update.type = "button";
-  update.textContent = "تحديث الآن";
+  update.textContent = en ? "Update now" : "تحديث الآن";
   update.style.cssText =
     "background:#0fa396;color:#fff;border:0;border-radius:999px;padding:8px 16px;font-weight:800;cursor:pointer;font-family:inherit";
   update.addEventListener("click", () => window.location.reload());
   const later = document.createElement("button");
   later.type = "button";
-  later.textContent = "بعدين";
+  later.textContent = en ? "Later" : "بعدين";
   later.style.cssText =
     "background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer;font-family:inherit";
   later.addEventListener("click", () => bar.remove());

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { setUiLang } from "./i18n";
 
 export type Theme = "light" | "dark";
 export type Lang = "ar" | "en";
@@ -40,6 +41,8 @@ function initialLang(): Lang {
 export function PrefsProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [lang, setLang] = useState<Lang>(initialLang);
+  // Keep the tr() helper in sync before children render in the new language.
+  setUiLang(lang);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;

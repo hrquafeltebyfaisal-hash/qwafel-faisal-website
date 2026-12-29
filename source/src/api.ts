@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "./config";
+import { tr } from "./i18n";
 
 export type VolunteerProfile = {
   name: string; phone: string; email: string; committee: string;
@@ -19,7 +20,7 @@ export type AdminVolunteer = Record<string, any> & { id:number; name:string; pho
 export type AdminProfile={id:number;name:string;email:string;role:'board'|'project';roleLabel:string;committee?:string|null;mfaEnabled?:boolean;scopeAll?:boolean;hasVolunteer?:boolean};
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  if (!API_BASE_URL) throw new Error("ربط قاعدة البيانات لسه ما اتفعّلش. الإدارة بتجهزه دلوقتي.");
+  if (!API_BASE_URL) throw new Error(tr("ربط قاعدة البيانات لسه ما اتفعّلش. الإدارة بتجهزه دلوقتي."));
   let res: Response;
   const doFetch = () => fetch(`${API_BASE_URL}${path}`, {
     credentials: 'include',
@@ -31,13 +32,13 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   } catch {
     // إعادة محاولة واحدة للطلبات الآمنة (قراءة أو سميع) لو الاتصال وقع لحظيًا
     const safeRetry = !init.method || init.method === "GET" || path.startsWith("/api/ai/");
-    if (!safeRetry) throw new Error("الاتصال بالسيرفر وقع. اتأكد من النت وجرّب تاني.");
+    if (!safeRetry) throw new Error(tr("الاتصال بالسيرفر وقع. اتأكد من النت وجرّب تاني."));
     await new Promise((r) => setTimeout(r, 800));
     try { res = await doFetch(); }
-    catch { throw new Error("الاتصال بالسيرفر وقع. اتأكد من النت وجرّب تاني."); }
+    catch { throw new Error(tr("الاتصال بالسيرفر وقع. اتأكد من النت وجرّب تاني.")); }
   }
   const json = await res.json().catch(() => null);
-  if (!res.ok || !json?.ok) throw new Error(json?.error || "حصلت مشكلة، جرّب تاني.");
+  if (!res.ok || !json?.ok) throw new Error(tr(json?.error || "حصلت مشكلة، جرّب تاني."));
   return json.data as T;
 }
 const post = (path: string, data: unknown) => call(path, { method: "POST", body: JSON.stringify(data) });

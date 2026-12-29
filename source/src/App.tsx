@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { sliderDeparture, sliderOrganization, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, atharDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE, imgSrcSet } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
 import { PrefsProvider, usePrefs } from "./prefs";
+import { tr, trf, isEn, dateLabel, dateRangeLabel } from "./i18n";
 import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, subscribePublicPush, unsubscribePublicPush, askAi, processEmailOutbox, fetchPushStats, sendPushBroadcast, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, switchSession, readAnnouncement, registerVolunteer, trackMetric, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 
 import {
@@ -106,11 +107,11 @@ function ClockIcon() {
   );
 }
 
-function Loading({ text = "بنحمّل…" }: { text?: string }) {
+function Loading({ text = tr("بنحمّل…") }: { text?: string }) {
   return (
     <div className="flex flex-col items-center gap-3 py-16 text-[var(--dim)]">
       <div className="h-9 w-9 animate-spin rounded-full border-[3px] border-[var(--border)] border-t-[var(--accent)]" />
-      <p className="text-sm">{text}</p>
+      <p className="text-sm">{tr(text)}</p>
     </div>
   );
 }
@@ -155,9 +156,9 @@ function usePush(){
      // لو مسجل متطوع، اربط نفس الجهاز بحسابه كمان عشان إشعارات الفعاليات
      try{await subscribePush(currentToken("volunteer"),sub.toJSON());}catch{}
      localStorage.setItem(PUSH_DECISION_KEY,"on");
-     setState("on");setNote("الإشعارات شغالة على الجهاز ده.");
+     setState("on");setNote(tr("الإشعارات شغالة على الجهاز ده."));
      return "granted";
-   }catch(e){setState("off");setNote(e instanceof Error?e.message:"ما عرفناش نفعّل الإشعارات.");return "error";}
+   }catch(e){setState("off");setNote(e instanceof Error?e.message:tr("ما عرفناش نفعّل الإشعارات."));return "error";}
  };
  const disable=async()=>{
    setState("busy");
@@ -166,7 +167,7 @@ function usePush(){
      const sub=await reg?.pushManager.getSubscription();
      if(sub){await unsubscribePublicPush(sub.endpoint).catch(()=>{});try{await unsubscribePush(currentToken("volunteer"),sub.endpoint);}catch{}await sub.unsubscribe();}
      localStorage.setItem(PUSH_DECISION_KEY,"off");
-     setState("off");setNote("الإشعارات اتقفلت على الجهاز ده.");
+     setState("off");setNote(tr("الإشعارات اتقفلت على الجهاز ده."));
    }catch{setState("on");}
  };
  const refresh=async()=>{
@@ -189,33 +190,33 @@ function PushPrompt({mandatory=false}:{mandatory?:boolean}){
  },[decided,state,mandatory]);
  if(!show||decided||state==="on")return null;
  const close=(decision:string)=>{try{localStorage.setItem(PUSH_DECISION_KEY,decision);}catch{}setDecided(true);setShow(false);};
- return <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="تفعيل الإشعارات">
+ return <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={tr("تفعيل الإشعارات")}>
   <div className="w-full max-w-md rounded-3xl bg-[var(--surface)] p-5 shadow-xl">
    <p className="text-3xl" aria-hidden>🔔</p>
-   <h3 className="mt-2 font-[family-name:var(--font-display)] text-2xl font-bold">{mandatory?"فعّل إشعارات الفعاليات":"فعّل الإشعارات"}</h3>
+   <h3 className="mt-2 font-[family-name:var(--font-display)] text-2xl font-bold">{mandatory?tr("فعّل إشعارات الفعاليات"):tr("فعّل الإشعارات")}</h3>
    <p className="mt-2 leading-relaxed text-[var(--dim)]">{mandatory
-     ?"تفعيل الإشعارات إجباري للمتطوعين عشان توصلك الفعاليات الجديدة ومواعيد القوافل والكامبات أول ما تنزل، وما يفوتكش تقديم. فعّلها عشان تكمل استخدام البوابة."
-     :"عشان توصلك الحكايات الجديدة من القوافل، وحملات التبرع، والفعاليات الجاية أول ما تنزل. تقدر تقفلها في أي وقت من تحت في الموقع أو من ملفك."}</p>
+     ?tr("تفعيل الإشعارات إجباري للمتطوعين عشان توصلك الفعاليات الجديدة ومواعيد القوافل والكامبات أول ما تنزل، وما يفوتكش تقديم. فعّلها عشان تكمل استخدام البوابة.")
+     :tr("عشان توصلك الحكايات الجديدة من القوافل، وحملات التبرع، والفعاليات الجاية أول ما تنزل. تقدر تقفلها في أي وقت من تحت في الموقع أو من ملفك.")}</p>
    {state==="unsupported"
-    ?<><p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">جهازك أو متصفحك مش بيدعم إشعارات الموقع. على آيفون ضيف الموقع للشاشة الرئيسية الأول وبعدين افتحه منها. تقدر تكمل دلوقتي، بس خليك متابع الفعاليات من البوابة بنفسك.</p>
-      <button type="button" className={`${btnPrimary} mt-4 w-full`} onClick={()=>close("unsupported")}>أكمل من غير إشعارات</button></>
+    ?<><p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">{tr("جهازك أو متصفحك مش بيدعم إشعارات الموقع. على آيفون ضيف الموقع للشاشة الرئيسية الأول وبعدين افتحه منها. تقدر تكمل دلوقتي، بس خليك متابع الفعاليات من البوابة بنفسك.")}</p>
+      <button type="button" className={`${btnPrimary} mt-4 w-full`} onClick={()=>close("unsupported")}>{tr("أكمل من غير إشعارات")}</button></>
     :state==="denied"
     ?<><div className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold leading-relaxed text-amber-900">
-       الإشعارات محظورة من المتصفح. عشان تسمح بيها:
+       {tr("الإشعارات محظورة من المتصفح. عشان تسمح بيها:")}
        <ol className="mt-1 list-decimal pr-5">
-        <li>دوس أيقونة القفل أو الإعدادات جنب عنوان الموقع فوق.</li>
-        <li>اختار «الإشعارات» وخليها «سماح».</li>
-        <li>ارجع هنا ودوس إعادة المحاولة.</li>
+        <li>{tr("دوس أيقونة القفل أو الإعدادات جنب عنوان الموقع فوق.")}</li>
+        <li>{tr("اختار «الإشعارات» وخليها «سماح».")}</li>
+        <li>{tr("ارجع هنا ودوس إعادة المحاولة.")}</li>
        </ol></div>
       <div className="mt-4 flex gap-2">
-       <button type="button" className={`${btnPrimary} flex-1`} onClick={async()=>{const st=await refresh();if(st==="off"){const r=await enable();if(r==="granted")close("on");}}}>إعادة المحاولة</button>
-       {!mandatory&&<button type="button" className={`${btnGhost} flex-1`} onClick={()=>close("denied")}>مش دلوقتي</button>}
+       <button type="button" className={`${btnPrimary} flex-1`} onClick={async()=>{const st=await refresh();if(st==="off"){const r=await enable();if(r==="granted")close("on");}}}>{tr("إعادة المحاولة")}</button>
+       {!mandatory&&<button type="button" className={`${btnGhost} flex-1`} onClick={()=>close("denied")}>{tr("مش دلوقتي")}</button>}
       </div></>
     :<div className="mt-4 flex gap-2">
-      <button type="button" disabled={state==="busy"} className={`${btnPrimary} flex-1`} onClick={async()=>{const r=await enable();if(r==="granted")close("on");}}>{state==="busy"?"بنفعّل…":"فعّل الإشعارات"}</button>
-      {!mandatory&&<button type="button" className={`${btnGhost} flex-1`} onClick={()=>close("later")}>مش دلوقتي</button>}
+      <button type="button" disabled={state==="busy"} className={`${btnPrimary} flex-1`} onClick={async()=>{const r=await enable();if(r==="granted")close("on");}}>{state==="busy"?tr("بنفعّل…"):tr("فعّل الإشعارات")}</button>
+      {!mandatory&&<button type="button" className={`${btnGhost} flex-1`} onClick={()=>close("later")}>{tr("مش دلوقتي")}</button>}
      </div>}
-   {note&&state!=="denied"&&<p className="mt-3 text-sm font-semibold">{note}</p>}
+   {note&&state!=="denied"&&<p className="mt-3 text-sm font-semibold">{tr(note)}</p>}
   </div>
  </div>;
 }
@@ -226,9 +227,9 @@ function PushToggle({light=false}:{light?:boolean}){
  return <span className="inline-flex flex-wrap items-center gap-2">
   <button type="button" disabled={state==="busy"} className={light?"text-white/80 underline-offset-4 hover:text-white hover:underline":"text-sm font-bold text-[var(--accent)] underline-offset-4 hover:underline"}
    onClick={()=>void (state==="on"?disable():enable())}>
-   🔔 الإشعارات {state==="on"?"شغالة — اقفلها":state==="denied"?"محظورة من المتصفح":"مقفولة — فعّلها"}
+   {tr("🔔 الإشعارات")} {state==="on"?tr("شغالة — اقفلها"):state==="denied"?tr("محظورة من المتصفح"):tr("مقفولة — فعّلها")}
   </button>
-  {note&&<span className="text-xs font-semibold">{note}</span>}
+  {note&&<span className="text-xs font-semibold">{tr(note)}</span>}
  </span>;
 }
 function linkify(text:string){
@@ -292,7 +293,7 @@ function AiAssistant(){
    <div className="grid flex-1 gap-2 overflow-y-auto p-3 text-sm leading-relaxed">
     {messages.map((m,i)=><p key={i} className={`max-w-[88%] whitespace-pre-wrap rounded-2xl p-3 ${m.role==="user"?"justify-self-start bg-[var(--accent)] text-[var(--on-accent)]":"justify-self-end bg-[var(--surface-alt)]"}`}>{linkify(m.content)}</p>)}
     {busy&&<p role="status" className="justify-self-end rounded-2xl bg-[var(--surface-alt)] p-3">بيفكر…</p>}
-    {error&&<p role="alert" className="rounded-2xl bg-red-50 p-3 font-semibold text-red-700">⚠ {error}</p>}
+    {error&&<p role="alert" className="rounded-2xl bg-red-50 p-3 font-semibold text-red-700">⚠ {tr(error)}</p>}
    </div>
    <form className="flex gap-2 border-t border-[var(--border)] p-3" onSubmit={e=>{e.preventDefault();void send();}}>
     <input className={inputCls} value={input} maxLength={1000} aria-label="سؤالك لسميع القوافل" onChange={e=>setInput(e.target.value)} placeholder="اسأل سميع عن القوافل أو التطوع…"/>
@@ -353,12 +354,12 @@ export function App() {
       if (to === "admin") { sessionWindow().__qwafelAdminToken = r.token; setCanSwitch(!!r.admin?.hasVolunteer); setView("admin"); location.hash = "admin-app"; }
       else { sessionWindow().__qwafelToken = r.token; if (r.profile) { setProfile(r.profile); setCanSwitch(!!r.profile.isBoard); } setView("volunteer"); location.hash = "portal-app"; }
       window.scrollTo({ top: 0 });
-    } catch (e) { alert(e instanceof Error ? e.message : "حصلت مشكلة، جرّب تاني."); }
+    } catch (e) { alert(e instanceof Error ? e.message : tr("حصلت مشكلة، جرّب تاني.")); }
   };
 
   const { lang } = usePrefs();
   useEffect(()=>{
-    const en = view==="public" && lang==="en";
+    const en = lang==="en";
     document.documentElement.lang = en ? "en" : "ar";
     document.documentElement.dir = en ? "ltr" : "rtl";
   },[view,lang]);
@@ -366,7 +367,7 @@ export function App() {
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
       {view === "volunteer" && profile ? (
-        <AppShell title="بوابة المتطوعين" subtitle="قوافلك وإعلاماتك وملفك في مكان واحد" onBack={backToSite} hideHero switchLabel={canSwitch ? "🛡️ لوحة الإدارة" : undefined} onSwitch={() => void switchView("admin")}>
+        <AppShell title={tr("بوابة المتطوعين")} subtitle={tr("قوافلك وإعلاماتك وملفك في مكان واحد")} onBack={backToSite} hideHero switchLabel={canSwitch ? tr("🛡️ لوحة الإدارة") : undefined} onSwitch={() => void switchView("admin")}>
           <VolunteerPortal profile={profile} notice={notice} onLogout={() => {
             const t = currentToken("volunteer");
             void logoutApi(t).catch(() => {});
@@ -376,7 +377,7 @@ export function App() {
           }} />
         </AppShell>
       ) : view === "admin" ? (
-        <AppShell title="لوحة الإدارة" subtitle="المتطوعين والفعاليات والإعلانات والاستطلاعات" onBack={backToSite} hideHero switchLabel={canSwitch ? "👤 بوابة المتطوعين" : undefined} onSwitch={() => void switchView("volunteer")}>
+        <AppShell title={tr("لوحة الإدارة")} subtitle={tr("المتطوعين والفعاليات والإعلانات والاستطلاعات")} onBack={backToSite} hideHero switchLabel={canSwitch ? tr("👤 بوابة المتطوعين") : undefined} onSwitch={() => void switchView("volunteer")}>
           <AdminPanel onLogout={backToSite} />
         </AppShell>
       ) : (
@@ -410,15 +411,15 @@ function AppShell({ title, subtitle, onBack, hideHero, switchLabel, onSwitch, ch
             <span className="hidden items-center gap-2 sm:flex">
               <PrefToggles className="flex" />
               {switchLabel && <button type="button" onClick={onSwitch} className="inline-flex min-h-10 items-center rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-sm font-bold text-[var(--on-accent)] shadow-sm transition hover:opacity-90">{switchLabel}</button>}
-              <button type="button" onClick={onBack} className={`${btnGhost} !px-4`}>الموقع الرئيسي</button>
+              <button type="button" onClick={onBack} className={`${btnGhost} !px-4`}>{tr("الموقع الرئيسي")}</button>
             </span>
-            <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label="القائمة" title="القائمة" className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 text-lg font-extrabold text-[var(--accent)] transition hover:bg-[var(--brand-50)] sm:hidden">☰</button>
+            <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label={tr("القائمة")} title={tr("القائمة")} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 text-lg font-extrabold text-[var(--accent)] transition hover:bg-[var(--brand-50)] sm:hidden">☰</button>
             {menuOpen && (
               <div role="menu" className="absolute end-0 top-[calc(100%+8px)] z-40 w-56 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-[0_18px_40px_-16px_rgba(1,42,85,0.45)] sm:hidden">
-                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onBack(); }} className={menuItem}><span aria-hidden="true">🏠</span>الموقع الرئيسي</button>
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onBack(); }} className={menuItem}><span aria-hidden="true">🏠</span>{tr("الموقع الرئيسي")}</button>
                 {switchLabel && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onSwitch?.(); }} className={menuItem}>{switchLabel}</button>}
-                <button type="button" role="menuitem" aria-pressed={theme === "dark"} onClick={() => { toggleTheme(); setMenuOpen(false); }} className={menuItem}><span aria-hidden="true">{theme === "dark" ? "☀️" : "🌙"}</span>{theme === "dark" ? "الوضع النهاري" : "الوضع الليلي"}</button>
-                <button type="button" role="menuitem" onClick={() => { toggleLang(); setMenuOpen(false); }} className={menuItem}><TranslateIcon className="h-5 w-5 shrink-0" />{lang === "en" ? "العربية" : "English"}</button>
+                <button type="button" role="menuitem" aria-pressed={theme === "dark"} onClick={() => { toggleTheme(); setMenuOpen(false); }} className={menuItem}><span aria-hidden="true">{theme === "dark" ? "☀️" : "🌙"}</span>{theme === "dark" ? tr("الوضع النهاري") : tr("الوضع الليلي")}</button>
+                <button type="button" role="menuitem" onClick={() => { toggleLang(); setMenuOpen(false); }} className={menuItem}><TranslateIcon className="h-5 w-5 shrink-0" />{lang === "en" ? tr("العربية") : "English"}</button>
               </div>
             )}
           </span>
@@ -456,8 +457,8 @@ function PrefToggles({className=""}:{className?:string}){
   const en=lang==="en";
   const btn="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 text-sm font-extrabold text-[var(--accent)] transition hover:bg-[var(--brand-50)]";
   return <span className={`items-center gap-1.5 ${className}`}>
-    <button type="button" onClick={toggleTheme} aria-pressed={theme==="dark"} aria-label={en?(theme==="dark"?"Switch to light mode":"Switch to dark mode"):(theme==="dark"?"الوضع النهاري":"الوضع الليلي")} title={en?(theme==="dark"?"Light mode":"Dark mode"):(theme==="dark"?"الوضع النهاري":"الوضع الليلي")} className={btn}>{theme==="dark"?"☀️":"🌙"}</button>
-    <button type="button" onClick={toggleLang} aria-label={en?"التبديل للعربية":"Switch to English"} title={en?"العربية":"English"} className={btn}><TranslateIcon/></button>
+    <button type="button" onClick={toggleTheme} aria-pressed={theme==="dark"} aria-label={en?(theme==="dark"?"Switch to light mode":"Switch to dark mode"):(theme==="dark"?tr("الوضع النهاري"):tr("الوضع الليلي"))} title={en?(theme==="dark"?"Light mode":"Dark mode"):(theme==="dark"?tr("الوضع النهاري"):tr("الوضع الليلي"))} className={btn}>{theme==="dark"?"☀️":"🌙"}</button>
+    <button type="button" onClick={toggleLang} aria-label={en?tr("التبديل للعربية"):"Switch to English"} title={en?tr("العربية"):"English"} className={btn}><TranslateIcon/></button>
   </span>;
 }
 
@@ -1192,7 +1193,7 @@ function PublicSite() {
 
       {/* بوابة المتطوعين: دخول بالاسم أو الرقم أو الإيميل + الباسورد / تسجيل 3 خطوات */}
       {portalOpen&&(
-      <div id="portal" role="dialog" dir="rtl" lang="ar" aria-label="بوابة المتطوعين" className="fixed inset-0 z-40 overflow-y-auto bg-[var(--bg,#f4f7fb)]">
+      <div id="portal" role="dialog" dir={en?"ltr":"rtl"} lang={en?"en":"ar"} aria-label={L("بوابة المتطوعين","Volunteer Portal")} className="fixed inset-0 z-40 overflow-y-auto bg-[var(--bg,#f4f7fb)]">
         <div className="mx-auto w-full max-w-2xl px-3 sm:px-4 py-6 pb-28">
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[var(--accent-deep)] dark:text-[var(--text)]">{L("بوابة المتطوعين","Volunteer Portal")}</h2>
@@ -1285,22 +1286,22 @@ function PublicSite() {
 
 
 const escHtml=(v:unknown)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] as string));
-function eventStatusLabel(st:string){return st==="approved"?"مقبول":st==="rejected"?"مرفوض":"قيد المراجعة";}
+function eventStatusLabel(st:string){return st==="approved"?tr("مقبول"):st==="rejected"?tr("مرفوض"):tr("قيد المراجعة");}
 
 function ageFromBirthDate(v:unknown){const d=new Date(`${String(v||"")}T00:00:00`);if(!v||Number.isNaN(d.getTime()))return "";const now=new Date();let age=now.getFullYear()-d.getFullYear();if(now.getMonth()<d.getMonth()||(now.getMonth()===d.getMonth()&&now.getDate()<d.getDate()))age--;return age>=0&&age<130?age:"";}
-const housingOf=(a:Row)=>[a.address,a.governorate].filter(Boolean).join("، ");
-const ratingLabel=(v:unknown)=>v===null||v===undefined||v===""?"—":`${Number(v).toLocaleString("en-US")} / ٥`;
+const housingOf=(a:Row)=>[a.address,a.governorate].filter(Boolean).join(tr("، "));
+const ratingLabel=(v:unknown)=>v===null||v===undefined||v===""?"—":trf("{0} / ٥", Number(v).toLocaleString("en-US"));
 function AdminRating({value,onRate}:{value:number|null|undefined;onRate:(rating:number|null)=>void}){
  const current=Number(value)||0;
- return <span className="inline-flex items-center gap-1" aria-label="تقييم المتطوع من 5">
-  <strong className="text-sm">التقييم:</strong>
-  {[1,2,3,4,5].map(n=><button key={n} type="button" aria-label={`تقييم ${n} من 5`} title={`${n} من 5`} onClick={()=>onRate(n)} className={`text-2xl leading-none ${n<=current?"text-amber-500":"text-[var(--dim)]"}`}>★</button>)}
+ return <span className="inline-flex items-center gap-1" aria-label={tr("تقييم المتطوع من 5")}>
+  <strong className="text-sm">{tr("التقييم:")}</strong>
+  {[1,2,3,4,5].map(n=><button key={n} type="button" aria-label={trf("تقييم {0} من 5", n)} title={trf("{0} من 5", n)} onClick={()=>onRate(n)} className={`text-2xl leading-none ${n<=current?"text-amber-500":"text-[var(--dim)]"}`}>★</button>)}
   <span className="text-sm font-bold">{ratingLabel(value)}</span>
-  {current>0&&<button type="button" className="text-xs font-bold text-[var(--accent)] underline" onClick={()=>onRate(null)}>مسح</button>}
+  {current>0&&<button type="button" className="text-xs font-bold text-[var(--accent)] underline" onClick={()=>onRate(null)}>{tr("مسح")}</button>}
  </span>;
 }
-const attendanceLabel=(a:Row)=>a.attendance==="present"?"جه":a.attendance==="absent"?"ما جاش":"لسه ما اتسجلش";
-const penaltyText=(a:Row)=>a.volunteer_status==="suspended"||a.status==="suspended"?"الحساب موقوف بسبب تكرار الغياب":(a.ban_events_remaining||0)>0?`محظور فعاليتين (متبقي ${a.ban_events_remaining})`:"لا يوجد حظر أو إيقاف";
+const attendanceLabel=(a:Row)=>a.attendance==="present"?tr("جه"):a.attendance==="absent"?tr("ما جاش"):tr("لسه ما اتسجلش");
+const penaltyText=(a:Row)=>a.volunteer_status==="suspended"||a.status==="suspended"?tr("الحساب موقوف بسبب تكرار الغياب"):(a.ban_events_remaining||0)>0?trf("محظور فعاليتين (متبقي {0})", a.ban_events_remaining):tr("لا يوجد حظر أو إيقاف");
 function downloadEventExcel(event:Row,applicants:Row[]){
  const headers=["الاسم","رقم الفون","السكن","اللجنة","السن","الكلية","عدد المشاركات","التقييم من 5","الحضور","عدد مرات الغياب","الحظر/الإيقاف"];
  const rows=[headers,...applicants.map(a=>[a.name??"",a.phone??"",housingOf(a),a.committee??"",ageFromBirthDate(a.birth_date),a.college??"",a.participation_count??0,a.rating??"",attendanceLabel(a),a.absence_count??0,penaltyText(a)])];
@@ -1366,86 +1367,86 @@ function downloadCertificate(event:Row,profile:Row){
  const w=window.open("","_blank");if(!w){alert("المتصفح منع نافذة الشهادة. اسمح بالنوافذ المنبثقة.");return;}
  w.document.open();w.document.write(html);w.document.close();
 }
-const emailStatusLabel=(m:Row|null)=>!m?"لسه ما اتجهزش":m.status==="sent"?"اتبعت":m.status==="not_configured"?"مستني تفعيل خدمة الإيميل":m.status==="failed"?"فشل الإرسال وهيتحاول تاني":"في قائمة الإرسال";
+const emailStatusLabel=(m:Row|null)=>!m?tr("لسه ما اتجهزش"):m.status==="sent"?tr("اتبعت"):m.status==="not_configured"?tr("مستني تفعيل خدمة الإيميل"):m.status==="failed"?tr("فشل الإرسال وهيتحاول تاني"):tr("في قائمة الإرسال");
 
 const BRANCH_RULES=[
- "الالتزام باللبس والتيشيرت، ولو فيه فيست يلتزم بيه",
- "اللي يسجل في قافلة وما يطلعهاش بدون عذر يتحظر قافلتين",
- "التدخين ممنوع بأي شكل",
- "المحافظة على الماتيريال والأجهزة",
- "التعاون مع كل اللجان والرفق بالمستفيدين وعدم تصويرهم بوشهم",
- "التسلسل الإداري: ليدر اللجنة ثم إتش آر ثم نائب الفرع، ونفس التدرج في القافلة",
- "الصيدلية والمعمل والعيادات: الالتزام بجرد اللجنة",
- "الالتزام الكامل بالآداب العامة والأخلاق والسلوكيات الإيجابية في الفعاليات",
- "الحفاظ على روح الاحترام والتعاون بين المتطوعين والمتطوعات",
- "الحفاظ على روح الفريق والمبادرة والمشاركة الإيجابية في كل الأنشطة",
- "يمنع التعامل الفردي مع المواقف التنظيمية خارج إطار المسؤولين",
- "الاختلاط ممنوع",
- "اللبس يكون مناسب",
+ tr("الالتزام باللبس والتيشيرت، ولو فيه فيست يلتزم بيه"),
+ tr("اللي يسجل في قافلة وما يطلعهاش بدون عذر يتحظر قافلتين"),
+ tr("التدخين ممنوع بأي شكل"),
+ tr("المحافظة على الماتيريال والأجهزة"),
+ tr("التعاون مع كل اللجان والرفق بالمستفيدين وعدم تصويرهم بوشهم"),
+ tr("التسلسل الإداري: ليدر اللجنة ثم إتش آر ثم نائب الفرع، ونفس التدرج في القافلة"),
+ tr("الصيدلية والمعمل والعيادات: الالتزام بجرد اللجنة"),
+ tr("الالتزام الكامل بالآداب العامة والأخلاق والسلوكيات الإيجابية في الفعاليات"),
+ tr("الحفاظ على روح الاحترام والتعاون بين المتطوعين والمتطوعات"),
+ tr("الحفاظ على روح الفريق والمبادرة والمشاركة الإيجابية في كل الأنشطة"),
+ tr("يمنع التعامل الفردي مع المواقف التنظيمية خارج إطار المسؤولين"),
+ tr("الاختلاط ممنوع"),
+ tr("اللبس يكون مناسب"),
 ];
 function eventConditions(kind:string):string[]{
- if(kind==="camp")return ["حضور ورشة الكامب إجباري","حضور الميتنج اللي قبل الكامب بليلة أو ليلتين","حضور انترفيو اللجان قبل الكامب"];
- if(kind==="convoy")return ["الحضور في ميعاد التجمع بالظبط","الالتزام بتعليمات ليدر لجنتك طول اليوم","اللي يسجل وما يطلعش بدون عذر يتحظر قافلتين"];
+ if(kind==="camp")return [tr("حضور ورشة الكامب إجباري"),tr("حضور الميتنج اللي قبل الكامب بليلة أو ليلتين"),tr("حضور انترفيو اللجان قبل الكامب")];
+ if(kind==="convoy")return [tr("الحضور في ميعاد التجمع بالظبط"),tr("الالتزام بتعليمات ليدر لجنتك طول اليوم"),tr("اللي يسجل وما يطلعش بدون عذر يتحظر قافلتين")];
  return [];
 }
 function RulesChecklist({title,rules,checked,onToggle}:{title:string;rules:string[];checked:boolean[];onToggle:(i:number,v:boolean)=>void}){
  return <div className="rounded-2xl border border-[var(--border)] p-4">
-  <h4 className="font-[family-name:var(--font-display)] text-lg font-bold">{title}</h4>
-  <p className="mt-1 text-sm text-[var(--dim)]">اقرا كل قانون ودوس المربع اللي جنبه تأكيد إنك قريته، ولازم تأكد عليهم كلهم عشان تكمل.</p>
+  <h4 className="font-[family-name:var(--font-display)] text-lg font-bold">{tr(title)}</h4>
+  <p className="mt-1 text-sm text-[var(--dim)]">{tr("اقرا كل قانون ودوس المربع اللي جنبه تأكيد إنك قريته، ولازم تأكد عليهم كلهم عشان تكمل.")}</p>
   <div className="mt-3 grid gap-2">
    {rules.map((r,i)=><label key={i} className="flex cursor-pointer items-start gap-3 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-semibold leading-relaxed">
     <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-[var(--accent)]" checked={!!checked[i]} onChange={e=>onToggle(i,e.currentTarget.checked)} />
-    <span>{i+1}. {r}</span>
+    <span>{i+1}. {tr(r)}</span>
    </label>)}
   </div>
  </div>;
 }
 
 function EventDetails({event,onBack,actions,applicants,applicantActions,attendanceActions}:{event:Row;onBack:()=>void;actions?:ReactNode;applicants?:Row[];applicantActions?:(a:Row)=>ReactNode;attendanceActions?:(a:Row,started:boolean)=>ReactNode}){
- const { lang } = usePrefs(); const en = lang === "en" && !applicants;
+ const { lang } = usePrefs(); const en = lang === "en";
  const rows=([
-  [en?"Type":"النوع",kindLabel(event.kind,en)],
-  [en?"Date":"التاريخ",en?formatDateRangeEn(event.date,event.end_date):formatDateRangeAr(event.date,event.end_date)],
-  [en?"Time":"الوقت",event.time],[en?"Location":"المكان",event.location],
-  ["العدد المطلوب",event.capacity],["المقبولون",event.approvedCount],["قيد المراجعة",event.pendingCount],
-  ["حالة تقديمي",event.myStatus?eventStatusLabel(event.myStatus):""],
-  ["تاريخ الإنشاء",event.created_at],
+  [en?"Type":tr("النوع"),kindLabel(event.kind,en)],
+  [en?"Date":tr("التاريخ"),en?formatDateRangeEn(event.date,event.end_date):dateRangeLabel(event.date,event.end_date)],
+  [en?"Time":tr("الوقت"),event.time],[en?"Location":tr("المكان"),event.location],
+  [tr("العدد المطلوب"),event.capacity],[tr("المقبولون"),event.approvedCount],[tr("قيد المراجعة"),event.pendingCount],
+  [tr("حالة تقديمي"),event.myStatus?eventStatusLabel(event.myStatus):""],
+  [tr("تاريخ الإنشاء"),event.created_at],
  ] as [string,unknown][]).filter(([,v])=>v!==undefined&&v!==null&&v!=="");
- return <section aria-label={`تفاصيل ${event.title}`} className="grid gap-4">
+ return <section aria-label={trf("تفاصيل {0}", event.title)} className="grid gap-4">
   <div className="flex flex-wrap gap-2">
-   <button type="button" className={btnGhost} onClick={onBack}>{en?"← Back to events":"← رجوع للفعاليات"}</button>
+   <button type="button" className={btnGhost} onClick={onBack}>{en?"← Back to events":tr("← رجوع للفعاليات")}</button>
    {applicants
-    ?<button type="button" className={btnPrimary} onClick={()=>downloadEventExcel(event,applicants)}><Icon d={ICONS.download}/> تنزيل Excel</button>
-    :<button type="button" className={btnPrimary} onClick={()=>downloadEventPdf(event)}><Icon d={ICONS.download}/> تنزيل PDF</button>}
+    ?<button type="button" className={btnPrimary} onClick={()=>downloadEventExcel(event,applicants)}><Icon d={ICONS.download}/>{tr("تنزيل Excel")}</button>
+    :<button type="button" className={btnPrimary} onClick={()=>downloadEventPdf(event)}><Icon d={ICONS.download}/>{tr("تنزيل PDF")}</button>}
    {actions}
   </div>
   <article className="overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]">
    <div className="hero-brand p-6 text-white sm:p-8">
     <span className="rounded-full bg-white/15 px-3 py-1 text-sm font-bold">{kindLabel(event.kind,en)}</span>
     <h2 className="mt-3 font-[family-name:var(--font-display)] text-3xl font-bold sm:text-4xl">{event.title}</h2>
-    <p className="mt-2 text-white/85">{en?formatDateRangeEn(event.date,event.end_date):formatDateRangeAr(event.date,event.end_date)}{event.time?` · ${event.time}`:""}{event.location?` · ${event.location}`:""}</p>
+    <p className="mt-2 text-white/85">{en?formatDateRangeEn(event.date,event.end_date):dateRangeLabel(event.date,event.end_date)}{event.time?` · ${event.time}`:""}{event.location?` · ${event.location}`:""}</p>
    </div>
    <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-7">
-    {rows.map(([k,v])=><div key={k} className="rounded-2xl bg-[var(--surface-alt)] p-4"><strong className="block text-[var(--accent)]">{k}</strong><span>{String(v)}</span></div>)}
-    {event.description&&<div className="rounded-2xl bg-[var(--surface-alt)] p-4 sm:col-span-2"><strong className="block text-[var(--accent)]">{en?"Description":"الوصف"}</strong><p className="whitespace-pre-wrap leading-relaxed">{event.description}</p></div>}
+    {rows.map(([k,v])=><div key={k} className="rounded-2xl bg-[var(--surface-alt)] p-4"><strong className="block text-[var(--accent)]">{tr(k)}</strong><span>{tr(v)}</span></div>)}
+    {event.description&&<div className="rounded-2xl bg-[var(--surface-alt)] p-4 sm:col-span-2"><strong className="block text-[var(--accent)]">{en?"Description":tr("الوصف")}</strong><p className="whitespace-pre-wrap leading-relaxed">{event.description}</p></div>}
    </div>
   </article>
   {applicants&&attendanceActions&&(()=>{const approved=applicants.filter((a:Row)=>a.status==="approved");const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());const started=today>=event.date;const present=approved.filter((a:Row)=>a.attendance==="present").length;const absent=approved.filter((a:Row)=>a.attendance==="absent").length;return <article className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4 sm:p-7">
-   <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">حضور الفعالية</h3>
-   <p className="mt-1 text-sm font-semibold text-[var(--dim)]">المقبولون: {approved.length} · جه: {present} · ما جاش: {absent} · لسه: {approved.length-present-absent}</p>
-   <p className="mt-1 text-sm text-[var(--dim)]">{started?"علّم جنب كل متطوع مقبول جه ولا ما جاش. الغياب أول مرة بيحظر فعاليتين، وتكراره بيوقف الحساب تلقائيًا.":"قائمة الحضور هتتفعّل من يوم الفعالية. الغياب أول مرة بيحظر فعاليتين، وتكراره بيوقف الحساب تلقائيًا."}</p>
-   {approved.length===0?<p className="mt-3 text-sm text-[var(--dim)]">مفيش متقدمين مقبولين لسه.</p>:<div className="mt-4 grid gap-2">
+   <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">{tr("حضور الفعالية")}</h3>
+   <p className="mt-1 text-sm font-semibold text-[var(--dim)]">{trf("المقبولون: {0} · جه: {1} · ما جاش: {2} · لسه: {3}", approved.length, present, absent, approved.length-present-absent)}</p>
+   <p className="mt-1 text-sm text-[var(--dim)]">{started?tr("علّم جنب كل متطوع مقبول جه ولا ما جاش. الغياب أول مرة بيحظر فعاليتين، وتكراره بيوقف الحساب تلقائيًا."):tr("قائمة الحضور هتتفعّل من يوم الفعالية. الغياب أول مرة بيحظر فعاليتين، وتكراره بيوقف الحساب تلقائيًا.")}</p>
+   {approved.length===0?<p className="mt-3 text-sm text-[var(--dim)]">{tr("مفيش متقدمين مقبولين لسه.")}</p>:<div className="mt-4 grid gap-2">
     {approved.map((a:Row)=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
-     <span><strong>{a.name}</strong> · {a.committee} · <span dir="ltr">{a.phone}</span><span className="block font-bold">{a.attendance==="present"?"✓ جه":a.attendance==="absent"?"✕ ما جاش":"لسه ما اتسجلش"} · مرات الغياب: {a.absence_count??0} · {penaltyText(a)}</span></span>
+     <span><strong>{a.name}</strong> · {tr(a.committee)} · <span dir="ltr">{a.phone}</span><span className="block font-bold">{a.attendance==="present"?tr("✓ جه"):a.attendance==="absent"?tr("✕ ما جاش"):tr("لسه ما اتسجلش")} · {trf("مرات الغياب: {0}", a.absence_count??0)} · {penaltyText(a)}</span></span>
      <span className="flex flex-wrap gap-1">{attendanceActions(a,started)}</span>
     </div>)}
    </div>}
   </article>;})()}
   {applicants&&<article className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4 sm:p-7">
-   <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">المتقدمون ({applicants.length})</h3>
-   {applicants.length===0?<p className="mt-2 text-sm text-[var(--dim)]">مفيش متقدمين لسه.</p>:<div className="mt-4 grid gap-2">
+   <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">{trf("المتقدمون ({0})", applicants.length)}</h3>
+   {applicants.length===0?<p className="mt-2 text-sm text-[var(--dim)]">{tr("مفيش متقدمين لسه.")}</p>:<div className="mt-4 grid gap-2">
     {applicants.map((a:Row)=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
-     <span><strong>{a.name}</strong> · {a.committee} · <span dir="ltr">{a.phone}</span> · {eventStatusLabel(a.status)} · الحضور: {attendanceLabel(a)} · المشاركات: {a.participation_count??0} · التقييم: {ratingLabel(a.rating)} · الغياب: {a.absence_count??0} · {penaltyText(a)}{a.event_role?<span className="block font-bold">🛡️ {a.event_role==="event_leader"?"ليدر الإيفنت":a.event_role==="committee_leader"?`ليدر ${a.event_committee||""} في الإيفنت`:`نائب ${a.event_committee||""} في الإيفنت`}</span>:null}<span className="block">إيميل الموافقة: {emailStatusLabel(a.approval_email)} · إيميل الشهادة: {emailStatusLabel(a.certificate_email)}</span></span>
+     <span><strong>{a.name}</strong> · {tr(a.committee)} · <span dir="ltr">{a.phone}</span> · {eventStatusLabel(a.status)} · {trf("الحضور: {0} · المشاركات: {1} · التقييم: {2} · الغياب: {3}", attendanceLabel(a), a.participation_count??0, ratingLabel(a.rating), a.absence_count??0)} · {penaltyText(a)}{a.event_role?<span className="block font-bold">🛡️ {a.event_role==="event_leader"?tr("ليدر الإيفنت"):a.event_role==="committee_leader"?trf("ليدر {0} في الإيفنت", a.event_committee||""):trf("نائب {0} في الإيفنت", a.event_committee||"")}</span>:null}<span className="block">إيميل الموافقة: {emailStatusLabel(a.approval_email)} · إيميل الشهادة: {emailStatusLabel(a.certificate_email)}</span></span>
      {applicantActions&&<span className="flex gap-1">{applicantActions(a)}</span>}
     </div>)}
    </div>}
@@ -1465,7 +1466,7 @@ function PublicEventCard({ event,onOpen,onApply }: { event: PublicEvent;onOpen?:
         </span>
         {full && (
           <span className={`${chipCls} bg-[#fbf4de] text-[#8a6d10] dark:bg-[var(--surface-alt)] dark:text-[var(--amber)]`}>
-            {en ? "Fully booked" : "الأماكن اكتملت"}
+            {en ? "Fully booked" : tr("الأماكن اكتملت")}
           </span>
         )}
       </div>
@@ -1477,7 +1478,7 @@ function PublicEventCard({ event,onOpen,onApply }: { event: PublicEvent;onOpen?:
           <span className="text-[var(--brand-700)]">
             <Icon d={ICONS.calendar} />
           </span>
-          {en ? formatDateRangeEn(event.date,event.end_date) : formatDateRangeAr(event.date,event.end_date)}
+          {en ? formatDateRangeEn(event.date,event.end_date) : dateRangeLabel(event.date,event.end_date)}
           {event.time && (
             <span className="flex items-center gap-1.5">
               <ClockIcon /> {event.time}
@@ -1491,7 +1492,7 @@ function PublicEventCard({ event,onOpen,onApply }: { event: PublicEvent;onOpen?:
           onClick={e=>{e.stopPropagation();if(onApply){e.preventDefault();onApply();}}}
           className={`${btnPrimary} !min-h-10 !px-4 !py-1.5 text-sm`}
         >
-          {en ? "Apply via the portal" : "قدّم من البوابة"}
+          {en ? "Apply via the portal" : tr("قدّم من البوابة")}
           <Icon d={ICONS.arrow} />
         </a>
       </div>
@@ -1501,7 +1502,7 @@ function PublicEventCard({ event,onOpen,onApply }: { event: PublicEvent;onOpen?:
 
 
 async function compressPhoto(file:File,maxSide:number,targetBytes=170000):Promise<string>{
- if(!file.type.startsWith("image/")) throw new Error("اختار صورة صحيحة.");
+ if(!file.type.startsWith("image/")) throw new Error(tr("اختار صورة صحيحة."));
  const bitmap=await createImageBitmap(file).catch(async()=>{
   const url=URL.createObjectURL(file); const img=new Image();
   await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url;});
@@ -1513,14 +1514,14 @@ async function compressPhoto(file:File,maxSide:number,targetBytes=170000):Promis
   const canvas=document.createElement("canvas");
   canvas.width=Math.max(1,Math.round(bitmap.width*scale));
   canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-  const ctx=canvas.getContext("2d"); if(!ctx) throw new Error("المتصفح مش قادر يضغط الصورة.");
+  const ctx=canvas.getContext("2d"); if(!ctx) throw new Error(tr("المتصفح مش قادر يضغط الصورة."));
   ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.drawImage(bitmap as CanvasImageSource,0,0,canvas.width,canvas.height);
   out=canvas.toDataURL("image/jpeg",quality);
   if(out.length<=targetBytes*1.37) break;
   if(quality>.45) quality-=.12; else side=Math.round(side*.8);
  }
- if(out.length>380000) throw new Error("الصورة لسه كبيرة بعد الضغط. جرّب صورة أصغر.");
+ if(out.length>380000) throw new Error(tr("الصورة لسه كبيرة بعد الضغط. جرّب صورة أصغر."));
  return out;
 }
 
@@ -1560,16 +1561,16 @@ function CommitteesGuide() {
   return (
     <div className="mt-4">
       <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="w-full rounded-full border border-[var(--border)] px-4 py-2.5 text-sm font-bold text-[var(--accent)]">
-        {open ? "اقفل دليل اللجان" : "عايز تعرف اللجان وأدوارها؟ دوس هنا"}
+        {open ? tr("اقفل دليل اللجان") : tr("عايز تعرف اللجان وأدوارها؟ دوس هنا")}
       </button>
       {open && (
         <div className="mt-4 grid gap-4">
           {list.map((c) => (
             <article key={c} className="overflow-hidden rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)]">
-              <img src={COMMITTEE_IMAGES[c]} srcSet={imgSrcSet(COMMITTEE_IMAGES[c]!)} sizes="(max-width:640px) 100vw, 400px" alt={`لجنة ${committeeLabel(c)} في القافلة الطبية`} loading="lazy" decoding="async" width="1280" height="720" className="aspect-[16/9] w-full object-cover" />
+              <img src={COMMITTEE_IMAGES[c]} srcSet={imgSrcSet(COMMITTEE_IMAGES[c]!)} sizes="(max-width:640px) 100vw, 400px" alt={trf("لجنة {0} في القافلة الطبية", tr(committeeLabel(c)))} loading="lazy" decoding="async" width="1280" height="720" className="aspect-[16/9] w-full object-cover" />
               <div className="p-4">
-                <h4 className="font-[family-name:var(--font-display)] text-lg font-bold">لجنة {committeeLabel(c)}{FULL_COMMITTEES.includes(c)&&<span className="mr-2 rounded-full bg-red-100 px-2.5 py-0.5 align-middle text-xs font-bold text-red-700">مكتمل</span>}</h4>
-                <p className="mt-0.5 text-sm leading-relaxed text-[var(--dim)]">{COMMITTEE_DESCRIPTIONS[c]}</p>
+                <h4 className="font-[family-name:var(--font-display)] text-lg font-bold">{trf("لجنة {0}", tr(committeeLabel(c)))}{FULL_COMMITTEES.includes(c)&&<span className="mr-2 rounded-full bg-red-100 px-2.5 py-0.5 align-middle text-xs font-bold text-red-700">{tr("مكتمل")}</span>}</h4>
+                <p className="mt-0.5 text-sm leading-relaxed text-[var(--dim)]">{tr(COMMITTEE_DESCRIPTIONS[c])}</p>
               </div>
             </article>
           ))}
@@ -1625,7 +1626,7 @@ function PortalAccess() {
       await persistSession(r.token, "volunteer");
       setProfile(r.profile);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "حصلت مشكلة، جرّب تاني.");
+      setError(err instanceof Error ? err.message : tr("حصلت مشكلة، جرّب تاني."));
     } finally { setBusy(false); }
   }
 
@@ -1637,9 +1638,9 @@ function PortalAccess() {
     try {
       const birthDate=`${get("birthYear")}-${get("birthMonth")}-${get("birthDay")}`;
       const bdCheck=new Date(`${birthDate}T00:00:00Z`);
-      if(!get("birthYear")||isNaN(bdCheck.getTime())||bdCheck.toISOString().slice(0,10)!==birthDate||bdCheck.getTime()>Date.now()) throw new Error("تاريخ الميلاد مش صحيح، راجع اليوم والشهر والسنة.");
-      if (get("password") !== get("passwordConfirm")) throw new Error("الباسورد وتأكيده مش زي بعض.");
-      if(!idPhoto||!personalPhoto) throw new Error("ارفع صورة البطاقة والصورة الشخصية.");
+      if(!get("birthYear")||isNaN(bdCheck.getTime())||bdCheck.toISOString().slice(0,10)!==birthDate||bdCheck.getTime()>Date.now()) throw new Error(tr("تاريخ الميلاد مش صحيح، راجع اليوم والشهر والسنة."));
+      if (get("password") !== get("passwordConfirm")) throw new Error(tr("الباسورد وتأكيده مش زي بعض."));
+      if(!idPhoto||!personalPhoto) throw new Error(tr("ارفع صورة البطاقة والصورة الشخصية."));
       const r = await registerVolunteer({
         name: get("name"), birthDate, phone: get("phone"),
         email: get("email"), password: get("password"), nationality: get("nationality"),
@@ -1653,15 +1654,15 @@ function PortalAccess() {
       });
       localStorage.removeItem(REG_DRAFT_KEY); setDraft(null);
       if (r.token) await persistSession(r.token, "volunteer");
-      setNotice(r.profile.interviewStatus==="skip_pending" ? "تم التسجيل. طلبت تخطي الانترفيو كمتطوع قديم، والتخطي مستني اعتماد الأدمن، ولحد ما يتعتمد مش هتقدر تقدم على قافلة أو كامب أو إيفنت." : `تم التسجيل. لازم تسجل في انترفيو المتطوعين الجدد وتحضره، وهو آخر سبت من كل شهر${r.profile.nextInterviewDate?` والجاي ${formatDateAr(r.profile.nextInterviewDate)}`:""}. قبل حضور الانترفيو مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت.`);
+      setNotice(r.profile.interviewStatus==="skip_pending" ? tr("تم التسجيل. طلبت تخطي الانترفيو كمتطوع قديم، والتخطي مستني اعتماد الأدمن، ولحد ما يتعتمد مش هتقدر تقدم على قافلة أو كامب أو إيفنت.") : trf("تم التسجيل. لازم تسجل في انترفيو المتطوعين الجدد وتحضره، وهو آخر سبت من كل شهر{0}. قبل حضور الانترفيو مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت.", r.profile.nextInterviewDate?trf(" والجاي {0}", dateLabel(r.profile.nextInterviewDate)):""));
       setProfile(r.profile);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "حصلت مشكلة، جرّب تاني.");
+      setError(err instanceof Error ? err.message : tr("حصلت مشكلة، جرّب تاني."));
     } finally { setBusy(false); }
   }
 
   if (profile) {
-    return <Loading text="بنفتح بوابة المتطوعين…" />;
+    return <Loading text={tr("بنفتح بوابة المتطوعين…")} />;
   }
 
   const saveDraft = (form: HTMLFormElement, step = regStep, comm = committee) => {
@@ -1690,130 +1691,130 @@ function PortalAccess() {
       <label htmlFor={`reg-${key}-photo`} className={labelCls}>{label} *</label>
       <input id={`reg-${key}-photo`} type="file" accept="image/*" aria-describedby={`reg-${key}-photo-hint`} required={regStep===3&&!value} className={inputCls}
         onChange={async e=>{const f=e.target.files?.[0]; if(!f)return; setPhotoBusy(key); setError("");
-          try{setter(await compressPhoto(f,maxSide));}catch(err){setter("");setError(err instanceof Error?err.message:"الصورة مش صحيحة.");}
+          try{setter(await compressPhoto(f,maxSide));}catch(err){setter("");setError(err instanceof Error?err.message:tr("الصورة مش صحيحة."));}
           finally{setPhotoBusy("");}}} />
-      <p id={`reg-${key}-photo-hint`} className="mt-1 text-xs text-[var(--dim)]">{photoBusy===key?"بنضغط الصورة…":value?"اترفعت واتضغطت ✓":"هتتضغط في متصفحك قبل الإرسال، وتظهر للإدارة بس."}</p>
-      {value&&<img src={value} alt={label} decoding="async" className="mt-2 max-h-44 w-full rounded-xl object-contain bg-[var(--surface-alt)]"/>}
+      <p id={`reg-${key}-photo-hint`} className="mt-1 text-xs text-[var(--dim)]">{photoBusy===key?tr("بنضغط الصورة…"):value?tr("اترفعت واتضغطت ✓"):tr("هتتضغط في متصفحك قبل الإرسال، وتظهر للإدارة بس.")}</p>
+      {value&&<img src={value} alt={tr(label)} decoding="async" className="mt-2 max-h-44 w-full rounded-xl object-contain bg-[var(--surface-alt)]"/>}
     </div>
   );
 
   return (
     <div>
-      <div className="grid grid-cols-3 gap-1 rounded-full bg-[var(--surface-alt)] p-1" role="group" aria-label="دخول المتطوعين أو تسجيل جديد أو دخول الإدارة">
+      <div className="grid grid-cols-3 gap-1 rounded-full bg-[var(--surface-alt)] p-1" role="group" aria-label={tr("دخول المتطوعين أو تسجيل جديد أو دخول الإدارة")}>
         {(["login", "register", "admin"] as const).map((m) => (
           <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); setError(""); if (m === "register") trackMetric("register_open", firstSource()); }}
-            className={`min-h-11 rounded-full px-4 py-2 text-sm font-bold transition ${mode === m ? "bg-[var(--surface)] text-[var(--accent)] shadow" : "text-[var(--dim)]"}`}>
-            {m === "login" ? "دخول المتطوعين" : m === "register" ? "تسجيل جديد" : "الإدارة"}
+            className={`min-h-11 rounded-full px-1.5 py-2 text-sm font-bold transition ${mode === m ? "bg-[var(--surface)] text-[var(--accent)] shadow" : "text-[var(--dim)]"}`}>
+            {m === "login" ? tr("دخول المتطوعين") : m === "register" ? tr("تسجيل جديد") : tr("الإدارة")}
           </button>
         ))}
       </div>
-      {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {error}</p>}
+      {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {tr(error)}</p>}
 
       {mode === "admin" ? <AdminPanel /> : mode === "login" ? (
         <form className="pt-6" onSubmit={submitLogin}>
-          <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">أهلًا بيك من جديد</h3>
-          <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">ادخل برقم تليفونك أو اسمك بالكامل أو إيميلك، ومعاهم الباسورد.</p>
-          <label htmlFor="login-identifier" className={`${labelCls} mt-5`}>رقم التليفون أو الاسم أو الإيميل</label>
-          <input id="login-identifier" name="identifier" {...FIELDS.loginWithPassword.identifier} className={inputCls} autoComplete="username" placeholder="رقمك أو اسمك أو إيميلك" />
-          <label htmlFor="login-password" className={`${labelCls} mt-4`}>الباسورد</label>
+          <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">{tr("أهلًا بيك من جديد")}</h3>
+          <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{tr("ادخل برقم تليفونك أو اسمك بالكامل أو إيميلك، ومعاهم الباسورد.")}</p>
+          <label htmlFor="login-identifier" className={`${labelCls} mt-5`}>{tr("رقم التليفون أو الاسم أو الإيميل")}</label>
+          <input id="login-identifier" name="identifier" {...FIELDS.loginWithPassword.identifier} className={inputCls} autoComplete="username" placeholder={tr("رقمك أو اسمك أو إيميلك")} />
+          <label htmlFor="login-password" className={`${labelCls} mt-4`}>{tr("الباسورد")}</label>
           <div className="relative">
             <input id="login-password" name="password" {...FIELDS.loginWithPassword.password} type={showPassword ? "text" : "password"} autoComplete="current-password" dir="ltr" className={`${inputCls} pl-20 text-left`} placeholder="••••••••" />
-            <button type="button" className="absolute left-2 top-1/2 min-h-9 -translate-y-1/2 rounded-full px-3 text-sm font-bold text-[var(--accent)]" onClick={() => setShowPassword((v) => !v)}>{showPassword ? "إخفاء" : "إظهار"}</button>
+            <button type="button" className="absolute left-2 top-1/2 min-h-9 -translate-y-1/2 rounded-full px-3 text-sm font-bold text-[var(--accent)]" onClick={() => setShowPassword((v) => !v)}>{showPassword ? tr("إخفاء") : tr("إظهار")}</button>
           </div>
-          <button type="submit" disabled={busy} aria-busy={busy} className={`${btnPrimary} mt-5 w-full`}>{busy ? "بنراجع…" : "دخول"}</button>
-          <p className="mt-3 text-center text-sm text-[var(--dim)]">نسيت الباسورد؟ <a className="font-bold text-[var(--accent)]" target="_blank" rel="noreferrer" href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("أهلًا، أنا متطوع في قوافل طبية فيصل ونسيت باسورد بوابة المتطوعين.")}`}>كلمنا واتساب على 01125437834</a></p>
+          <button type="submit" disabled={busy} aria-busy={busy} className={`${btnPrimary} mt-5 w-full`}>{busy ? tr("بنراجع…") : tr("دخول")}</button>
+          <p className="mt-3 text-center text-sm text-[var(--dim)]">{tr("نسيت الباسورد؟")} <a className="font-bold text-[var(--accent)]" target="_blank" rel="noreferrer" href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("أهلًا، أنا متطوع في قوافل طبية فيصل ونسيت باسورد بوابة المتطوعين.")}`}>{tr("كلمنا واتساب على 01125437834")}</a></p>
         </form>
       ) : (
         <form key={formKey} className="pt-6" onSubmit={submitRegister} onChange={(e) => saveDraft(e.currentTarget)}>
-          <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">تسجيل متطوع جديد</h3>
-          <p className="mt-1 text-sm text-[var(--dim)]">بياناتك بتروح للإدارة للمراجعة قبل الاعتماد، ومسودتك بتتحفظ تلقائيًا على جهازك لو قفلت الصفحة.</p>
+          <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">{tr("تسجيل متطوع جديد")}</h3>
+          <p className="mt-1 text-sm text-[var(--dim)]">{tr("بياناتك بتروح للإدارة للمراجعة قبل الاعتماد، ومسودتك بتتحفظ تلقائيًا على جهازك لو قفلت الصفحة.")}</p>
           <CommitteesGuide />
-          <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">المتطوع الجديد لازم يسجل في انترفيو آخر سبت من كل شهر ويحضره قبل ما يقدر يقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابه بيتعتمد.</p>
-          <p className="mt-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold">الخانات اللي عليها * إجبارية والباقي اختياري. <a href="#privacy" className="text-[var(--accent)] underline">سياسة الخصوصية</a></p>
-          <p className="mt-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-semibold">في آخر خطوة هتعمل باسورد للدخول: لازم يكون 6 حروف أو أرقام على الأقل، وهتكتبه مرتين للتأكيد.</p>
+          <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">{tr("المتطوع الجديد لازم يسجل في انترفيو آخر سبت من كل شهر ويحضره قبل ما يقدر يقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابه بيتعتمد.")}</p>
+          <p className="mt-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold">{tr("الخانات اللي عليها * إجبارية والباقي اختياري.")} <a href="#privacy" className="text-[var(--accent)] underline">{tr("سياسة الخصوصية")}</a></p>
+          <p className="mt-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-semibold">{tr("في آخر خطوة هتعمل باسورد للدخول: لازم يكون 6 حروف أو أرقام على الأقل، وهتكتبه مرتين للتأكيد.")}</p>
           {draftRestored && (
             <p className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-semibold text-[var(--accent)]">
-              رجّعنا مسودة تسجيلك اللي كنت بدأتها.
-              <button type="button" className="font-bold underline" onClick={() => { localStorage.removeItem(REG_DRAFT_KEY); setDraft(null); setDraftRestored(false); setRegStep(1); setFormKey((k) => k + 1); }}>امسحها وابدأ من جديد</button>
+              {tr("رجّعنا مسودة تسجيلك اللي كنت بدأتها.")}
+              <button type="button" className="font-bold underline" onClick={() => { localStorage.removeItem(REG_DRAFT_KEY); setDraft(null); setDraftRestored(false); setRegStep(1); setFormKey((k) => k + 1); }}>{tr("امسحها وابدأ من جديد")}</button>
             </p>
           )}
           <div className="mt-4 grid grid-cols-4 gap-2 text-center text-sm font-bold">
-            {["البيانات الشخصية","اللجنة والتفاصيل","الطوارئ والتأكيد","لايحة الفرع"].map((t,i)=>(
+            {[tr("البيانات الشخصية"),tr("اللجنة والتفاصيل"),tr("الطوارئ والتأكيد"),tr("لايحة الفرع")].map((t,i)=>(
               <div key={t} className={`rounded-xl px-2 py-2 ${regStep===i+1?"bg-[var(--accent)] text-white":"bg-[var(--surface-alt)] text-[var(--dim)]"}`}>{i+1}. {t}</div>
             ))}
           </div>
-          {regStep===4&&<div className="mt-5"><RulesChecklist title="لايحة الفرع" rules={BRANCH_RULES} checked={rulesChecked} onToggle={(i,v)=>setRulesChecked(prev=>prev.map((c,j)=>j===i?v:c))} /></div>}
+          {regStep===4&&<div className="mt-5"><RulesChecklist title={tr("لايحة الفرع")} rules={BRANCH_RULES} checked={rulesChecked} onToggle={(i,v)=>setRulesChecked(prev=>prev.map((c,j)=>j===i?v:c))} /></div>}
 
           <div className={regStep===1?"mt-5 grid gap-4 sm:grid-cols-2":"hidden"}>
-            {field("الاسم بالكامل *", "name", { required: regStep===1, minLength: 3, placeholder: "مثال: أحمد محمد علي" })}
+            {field(tr("الاسم بالكامل *"), "name", { required: regStep===1, minLength: 3, placeholder: tr("مثال: أحمد محمد علي") })}
             <div>
-              <span className={labelCls}>تاريخ الميلاد * (يوم / شهر / سنة)</span>
+              <span className={labelCls}>{tr("تاريخ الميلاد * (يوم / شهر / سنة)")}</span>
               {(()=>{const bd=(draft?.fields?.birthDate||"").split("-");const y=bd[0]||"",mo=bd[1]||"",d=bd[2]||"";const nowY=new Date().getFullYear();return (
-              <div className="grid grid-cols-3 gap-2" dir="rtl">
-                <FilterPicker label="يوم الميلاد" title="اليوم" describedBy="reg-birth-hint" name="birthDay" required={regStep===1} placeholder="اليوم" defaultValue={d} options={Array.from({length:31},(_,i)=>String(i+1).padStart(2,"0")).map(v=>({value:v,label:String(Number(v))}))}/>
-                <FilterPicker label="شهر الميلاد" title="الشهر" describedBy="reg-birth-hint" name="birthMonth" required={regStep===1} placeholder="الشهر" defaultValue={mo} options={["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"].map((n,i)=>({value:String(i+1).padStart(2,"0"),label:`${i+1} — ${n}`}))}/>
-                <FilterPicker label="سنة الميلاد" title="السنة" describedBy="reg-birth-hint" name="birthYear" required={regStep===1} placeholder="السنة" defaultValue={y} searchable options={Array.from({length:90},(_,i)=>String(nowY-i)).map(v=>({value:v,label:v}))}/>
+              <div className="grid grid-cols-3 gap-2" dir={isEn()?"ltr":"rtl"}>
+                <FilterPicker label={tr("يوم الميلاد")} title={tr("اليوم")} describedBy="reg-birth-hint" name="birthDay" required={regStep===1} placeholder={tr("اليوم")} defaultValue={d} options={Array.from({length:31},(_,i)=>String(i+1).padStart(2,"0")).map(v=>({value:v,label:String(Number(v))}))}/>
+                <FilterPicker label={tr("شهر الميلاد")} title={tr("الشهر")} describedBy="reg-birth-hint" name="birthMonth" required={regStep===1} placeholder={tr("الشهر")} defaultValue={mo} options={[tr("يناير"),tr("فبراير"),tr("مارس"),tr("أبريل"),tr("مايو"),tr("يونيو"),tr("يوليو"),tr("أغسطس"),tr("سبتمبر"),tr("أكتوبر"),tr("نوفمبر"),tr("ديسمبر")].map((n,i)=>({value:String(i+1).padStart(2,"0"),label:`${i+1} — ${n}`}))}/>
+                <FilterPicker label={tr("سنة الميلاد")} title={tr("السنة")} describedBy="reg-birth-hint" name="birthYear" required={regStep===1} placeholder={tr("السنة")} defaultValue={y} searchable options={Array.from({length:90},(_,i)=>String(nowY-i)).map(v=>({value:v,label:v}))}/>
               </div>);})()}
-              <p id="reg-birth-hint" className="mt-1 text-xs font-semibold text-[var(--dim)]">اختار اليوم الأول، وبعده الشهر، وبعده السنة.</p>
+              <p id="reg-birth-hint" className="mt-1 text-xs font-semibold text-[var(--dim)]">{tr("اختار اليوم الأول، وبعده الشهر، وبعده السنة.")}</p>
             </div>
-            {field("رقم الموبايل *", "phone", { required: regStep===1, inputMode: "tel", dir: "ltr", placeholder: "01xxxxxxxxx" })}
-            {field("الإيميل *", "email", { required: regStep===1, type: "email", dir: "ltr", placeholder: "example@email.com" })}
-            {field("الجنسية", "nationality", { placeholder: "مصرية" })}
+            {field(tr("رقم الموبايل *"), "phone", { required: regStep===1, inputMode: "tel", dir: "ltr", placeholder: "01xxxxxxxxx" })}
+            {field(tr("الإيميل *"), "email", { required: regStep===1, type: "email", dir: "ltr", placeholder: "example@email.com" })}
+            {field(tr("الجنسية"), "nationality", { placeholder: tr("مصرية") })}
             <div>
-              <label htmlFor="reg-governorate" className={labelCls}>المحافظة *</label>
-              <FilterPicker id="reg-governorate" label="المحافظة" title="المحافظة" name="governorate" required={regStep===1} placeholder="اختار محافظتك" defaultValue={draft?.fields?.governorate || ""} options={[{value:"القاهرة",label:"القاهرة"},{value:"الجيزة",label:"الجيزة"}]}/>
+              <label htmlFor="reg-governorate" className={labelCls}>{tr("المحافظة *")}</label>
+              <FilterPicker id="reg-governorate" label={tr("المحافظة")} title={tr("المحافظة")} name="governorate" required={regStep===1} placeholder={tr("اختار محافظتك")} defaultValue={draft?.fields?.governorate || ""} options={[{value:"القاهرة",label:tr("القاهرة")},{value:"الجيزة",label:tr("الجيزة")}]}/>
             </div>
-            {field("العنوان بالتفصيل", "address", { placeholder: "الحي / المنطقة / الشارع" })}
-            {field("الكلية والفرقة", "college", { placeholder: "مثال: طب بشري — الفرقة الرابعة" })}
+            {field(tr("العنوان بالتفصيل"), "address", { placeholder: tr("الحي / المنطقة / الشارع") })}
+            {field(tr("الكلية والفرقة"), "college", { placeholder: tr("مثال: طب بشري — الفرقة الرابعة") })}
           </div>
 
           <div className={regStep===2?"mt-5 grid gap-4 sm:grid-cols-2":"hidden"}>
             <div>
-              <label htmlFor="reg-committee" className={labelCls}>اللجنة *</label>
-              <FilterPicker id="reg-committee" label="اللجنة" title="اختار لجنتك" value={committee} searchable onChange={(v,form) => { setCommittee(v); if (form) saveDraft(form, regStep, v); }} options={COMMITTEES.map((c) => ({value:c,label:committeeLabel(c),disabled:FULL_COMMITTEES.includes(c),note:FULL_COMMITTEES.includes(c)?"مكتمل":undefined}))}/>
+              <label htmlFor="reg-committee" className={labelCls}>{tr("اللجنة *")}</label>
+              <FilterPicker id="reg-committee" label={tr("اللجنة")} title={tr("اختار لجنتك")} value={committee} searchable onChange={(v,form) => { setCommittee(v); if (form) saveDraft(form, regStep, v); }} options={COMMITTEES.map((c) => ({value:c,label:tr(committeeLabel(c)),disabled:FULL_COMMITTEES.includes(c),note:FULL_COMMITTEES.includes(c)?tr("مكتمل"):undefined}))}/>
             </div>
-            {field("متاح إمتى؟ *", "availability", { required: regStep===2, placeholder: "مثال: الجمعة والسبت / بعد الجامعة" })}
+            {field(tr("متاح إمتى؟ *"), "availability", { required: regStep===2, placeholder: tr("مثال: الجمعة والسبت / بعد الجامعة") })}
             <div>
-              <label htmlFor="reg-returning" className={labelCls}>إنت متطوع قديم وحضرت معانا قبل كده؟ *</label>
-              <FilterPicker id="reg-returning" label="إنت متطوع قديم وحضرت معانا قبل كده؟" title="حضرت معانا قبل كده؟" describedBy="reg-returning-hint" name="isReturningVolunteer" defaultValue={draft?.fields?.isReturningVolunteer || "no"} options={[{value:"no",label:"لأ، أنا متطوع جديد"},{value:"yes",label:"أيوه، حضرت قبل كده وبطلب تخطي الانترفيو"}]}/>
-              <p id="reg-returning-hint" className="mt-1 text-xs font-semibold text-[var(--dim)]">الجديد بيحضر انترفيو آخر سبت من الشهر قبل أي تقديم. تخطي الانترفيو للقديم بيتم باعتماد الأدمن بس، مش تلقائي.</p>
+              <label htmlFor="reg-returning" className={labelCls}>{tr("إنت متطوع قديم وحضرت معانا قبل كده؟ *")}</label>
+              <FilterPicker id="reg-returning" label={tr("إنت متطوع قديم وحضرت معانا قبل كده؟")} title={tr("حضرت معانا قبل كده؟")} describedBy="reg-returning-hint" name="isReturningVolunteer" defaultValue={draft?.fields?.isReturningVolunteer || "no"} options={[{value:"no",label:tr("لأ، أنا متطوع جديد")},{value:"yes",label:tr("أيوه، حضرت قبل كده وبطلب تخطي الانترفيو")}]}/>
+              <p id="reg-returning-hint" className="mt-1 text-xs font-semibold text-[var(--dim)]">{tr("الجديد بيحضر انترفيو آخر سبت من الشهر قبل أي تقديم. تخطي الانترفيو للقديم بيتم باعتماد الأدمن بس، مش تلقائي.")}</p>
             </div>
-            {field("خبرة سابقة", "experience", { placeholder: "شاركت معانا أو في عمل تطوعي قبل كده؟" })}
+            {field(tr("خبرة سابقة"), "experience", { placeholder: tr("شاركت معانا أو في عمل تطوعي قبل كده؟") })}
             <div>
-              <label htmlFor="reg-tshirt" className={labelCls}>معاك تي شيرت النشاط؟</label>
-              <FilterPicker id="reg-tshirt" label="معاك تي شيرت النشاط؟" title="معاك تي شيرت النشاط؟" name="tshirt" defaultValue={draft?.fields?.tshirt || "لأ"} options={[{value:"لأ",label:"لأ"},{value:"أيوه",label:"أيوه"}]}/>
+              <label htmlFor="reg-tshirt" className={labelCls}>{tr("معاك تي شيرت النشاط؟")}</label>
+              <FilterPicker id="reg-tshirt" label={tr("معاك تي شيرت النشاط؟")} title={tr("معاك تي شيرت النشاط؟")} name="tshirt" defaultValue={draft?.fields?.tshirt || "لأ"} options={[{value:"لأ",label:tr("لأ")},{value:"أيوه",label:tr("أيوه")}]}/>
             </div>
-            {field("عايز تتعلم إيه؟", "wantsToLearn", { placeholder: "مهارة أو لجنة عايز تطور نفسك فيها" })}
-            {field("أهدافك من التطوع", "goals", { placeholder: "عايز تحقق إيه معانا؟" })}
-            {field("عرفت عننا منين؟", "heardFrom", { placeholder: "فيسبوك / صاحب / الجامعة…" })}
+            {field(tr("عايز تتعلم إيه؟"), "wantsToLearn", { placeholder: tr("مهارة أو لجنة عايز تطور نفسك فيها") })}
+            {field(tr("أهدافك من التطوع"), "goals", { placeholder: tr("عايز تحقق إيه معانا؟") })}
+            {field(tr("عرفت عننا منين؟"), "heardFrom", { placeholder: tr("فيسبوك / صاحب / الجامعة…") })}
             <div>
-              <label htmlFor="reg-health" className={labelCls}>عندك مشكلة صحية الإدارة لازم تعرفها؟ *</label>
-              <FilterPicker id="reg-health" label="عندك مشكلة صحية الإدارة لازم تعرفها؟" title="مشكلة صحية؟" name="hasHealthIssue" defaultValue={draft?.fields?.hasHealthIssue || "no"} options={[{value:"no",label:"لأ"},{value:"yes",label:"أيوه"}]}/>
+              <label htmlFor="reg-health" className={labelCls}>{tr("عندك مشكلة صحية الإدارة لازم تعرفها؟ *")}</label>
+              <FilterPicker id="reg-health" label={tr("عندك مشكلة صحية الإدارة لازم تعرفها؟")} title={tr("مشكلة صحية؟")} name="hasHealthIssue" defaultValue={draft?.fields?.hasHealthIssue || "no"} options={[{value:"no",label:tr("لأ")},{value:"yes",label:tr("أيوه")}]}/>
             </div>
-            {field("تفاصيل المشكلة الصحية إن وجدت", "healthIssueDetails", { placeholder: "اكتبها باختصار" })}
+            {field(tr("تفاصيل المشكلة الصحية إن وجدت"), "healthIssueDetails", { placeholder: tr("اكتبها باختصار") })}
             <div>
-              <label htmlFor="reg-travel" className={labelCls}>عندك مشكلة في السفر للقوافل أو الكامبات؟ *</label>
-              <FilterPicker id="reg-travel" label="عندك مشكلة في السفر للقوافل أو الكامبات؟" title="مشكلة في السفر؟" name="travelIssue" defaultValue={draft?.fields?.travelIssue || "none"} options={[{value:"none",label:"لأ، مفيش مشكلة"},{value:"camps_only",label:"الكامبات بس"},{value:"all",label:"القوافل والكامبات"}]}/>
+              <label htmlFor="reg-travel" className={labelCls}>{tr("عندك مشكلة في السفر للقوافل أو الكامبات؟ *")}</label>
+              <FilterPicker id="reg-travel" label={tr("عندك مشكلة في السفر للقوافل أو الكامبات؟")} title={tr("مشكلة في السفر؟")} name="travelIssue" defaultValue={draft?.fields?.travelIssue || "none"} options={[{value:"none",label:tr("لأ، مفيش مشكلة")},{value:"camps_only",label:tr("الكامبات بس")},{value:"all",label:tr("القوافل والكامبات")}]}/>
             </div>
-            {field("تفاصيل مشكلة السفر إن وجدت", "travelIssueDetails", { placeholder: "اكتبها باختصار" })}
+            {field(tr("تفاصيل مشكلة السفر إن وجدت"), "travelIssueDetails", { placeholder: tr("اكتبها باختصار") })}
           </div>
 
           <div className={regStep===3?"mt-5 grid gap-4 sm:grid-cols-2":"hidden"}>
-            {field("اسم قريب للطوارئ *", "emergencyName", { required: regStep===3 })}
-            {field("صلة القرابة", "emergencyRelation", { placeholder: "أب / أم / أخ" })}
-            {field("رقم موبايل الطوارئ *", "emergencyPhone", { required: regStep===3, inputMode: "tel", dir: "ltr", placeholder: "01xxxxxxxxx" })}
-            <div className="rounded-xl bg-[var(--surface-alt)] p-3 text-sm text-[var(--dim)]">راجع بياناتك، واعمل باسورد هتدخل بيه بعد كده برقمك أو اسمك أو إيميلك.</div>
-            {photoField("صورة البطاقة","id",idPhoto,setIdPhoto,1200)}
-            {photoField("الصورة الشخصية","personal",personalPhoto,setPersonalPhoto,800)}
-            <div>{field("الباسورد *", "password", { required: regStep===3, type: "password", minLength: 6, maxLength: 128, autoComplete: "new-password", dir: "ltr", "aria-describedby": "reg-password-hint", placeholder: "6 حروف أو أرقام على الأقل" })}<p id="reg-password-hint" className="mt-1 text-xs font-semibold text-[var(--dim)]">الباسورد لازم يكون 6 حروف أو أرقام على الأقل، واكتبه زي ما هو في التأكيد.</p></div>
-            {field("تأكيد الباسورد *", "passwordConfirm", { required: regStep===3, type: "password", minLength: 6, autoComplete: "new-password" })}
+            {field(tr("اسم قريب للطوارئ *"), "emergencyName", { required: regStep===3 })}
+            {field(tr("صلة القرابة"), "emergencyRelation", { placeholder: tr("أب / أم / أخ") })}
+            {field(tr("رقم موبايل الطوارئ *"), "emergencyPhone", { required: regStep===3, inputMode: "tel", dir: "ltr", placeholder: "01xxxxxxxxx" })}
+            <div className="rounded-xl bg-[var(--surface-alt)] p-3 text-sm text-[var(--dim)]">{tr("راجع بياناتك، واعمل باسورد هتدخل بيه بعد كده برقمك أو اسمك أو إيميلك.")}</div>
+            {photoField(tr("صورة البطاقة"),"id",idPhoto,setIdPhoto,1200)}
+            {photoField(tr("الصورة الشخصية"),"personal",personalPhoto,setPersonalPhoto,800)}
+            <div>{field(tr("الباسورد *"), "password", { required: regStep===3, type: "password", minLength: 6, maxLength: 128, autoComplete: "new-password", dir: "ltr", "aria-describedby": "reg-password-hint", placeholder: tr("6 حروف أو أرقام على الأقل") })}<p id="reg-password-hint" className="mt-1 text-xs font-semibold text-[var(--dim)]">{tr("الباسورد لازم يكون 6 حروف أو أرقام على الأقل، واكتبه زي ما هو في التأكيد.")}</p></div>
+            {field(tr("تأكيد الباسورد *"), "passwordConfirm", { required: regStep===3, type: "password", minLength: 6, autoComplete: "new-password" })}
           </div>
 
           <div className="mt-5 flex gap-3">
-            {regStep>1 && <button type="button" className={btnGhost} onClick={(e)=>{const n=regStep-1; setRegStep(n); if(e.currentTarget.form) saveDraft(e.currentTarget.form,n);}}>رجوع</button>}
+            {regStep>1 && <button type="button" className={btnGhost} onClick={(e)=>{const n=regStep-1; setRegStep(n); if(e.currentTarget.form) saveDraft(e.currentTarget.form,n);}}>{tr("رجوع")}</button>}
             {regStep<4
-              ? <button type="button" className={`${btnPrimary} flex-1`} onClick={(e)=>{const f=e.currentTarget.form; if(f?.reportValidity()){trackMetric(`register_step_${regStep}`, firstSource()); const n=regStep+1; setRegStep(n); if(f) saveDraft(f,n);}}}>التالي</button>
-              : <button type="submit" aria-busy={busy||!!photoBusy} disabled={busy||!!photoBusy||!rulesChecked.every(Boolean)} className={`${btnPrimary} flex-1 disabled:opacity-50`}>{busy ? "بنبعت…" : photoBusy ? "بنضغط الصورة…" : "قريت اللايحة، سجّل"}</button>}
+              ? <button type="button" className={`${btnPrimary} flex-1`} onClick={(e)=>{const f=e.currentTarget.form; if(f?.reportValidity()){trackMetric(`register_step_${regStep}`, firstSource()); const n=regStep+1; setRegStep(n); if(f) saveDraft(f,n);}}}>{tr("التالي")}</button>
+              : <button type="submit" aria-busy={busy||!!photoBusy} disabled={busy||!!photoBusy||!rulesChecked.every(Boolean)} className={`${btnPrimary} flex-1 disabled:opacity-50`}>{busy ? tr("بنبعت…") : photoBusy ? tr("بنضغط الصورة…") : tr("قريت اللايحة، سجّل")}</button>}
           </div>
         </form>
       )}
@@ -1824,7 +1825,7 @@ function PortalAccess() {
 function BottomNav({items,tab,onChange,primary}:{items:[string,string,string,(number|string)?][];tab:string;onChange:(k:string)=>void;primary?:string}){
  const many=items.length>6;
  const ordered=(()=>{if(!primary)return items;const i=items.findIndex(x=>x[0]===primary);if(i<0)return items;const rest=items.filter((_,j)=>j!==i);const at=items.length%2===0?items.length/2-1:Math.floor(items.length/2);return [...rest.slice(0,at),items[i] as typeof items[number],...rest.slice(at)];})();
- return <nav aria-label="التنقل" className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--border)] bg-[var(--surface)]/96 shadow-[0_-10px_30px_-18px_rgba(1,42,85,0.45)] backdrop-blur" style={{paddingBottom:"env(safe-area-inset-bottom)"}}>
+ return <nav aria-label={tr("التنقل")} className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--border)] bg-[var(--surface)]/96 shadow-[0_-10px_30px_-18px_rgba(1,42,85,0.45)] backdrop-blur" style={{paddingBottom:"env(safe-area-inset-bottom)"}}>
   <div className="mx-auto flex max-w-6xl items-end gap-1 px-1 py-2">
    {ordered.map(([k,t,icon,badge])=>{
     const isPrimary=k===primary;
@@ -1835,7 +1836,7 @@ function BottomNav({items,tab,onChange,primary}:{items:[string,string,string,(nu
      {isPrimary
        ? <span className="flex h-12 w-12 -translate-y-4 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)] shadow-[0_10px_20px_-8px_rgba(1,42,85,0.65)] ring-4 ring-[var(--surface)]"><Icon d={icon}/></span>
        : <Icon d={icon}/>}
-     <span className={`max-w-full truncate whitespace-nowrap ${isPrimary?"-mt-3":""}`}>{t}</span>
+     <span className={`max-w-full truncate whitespace-nowrap ${isPrimary?"-mt-3":""}`}>{tr(t)}</span>
      {hasBadge&&<span className="absolute left-0.5 top-0.5 animate-pulse rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-extrabold leading-none text-white shadow ring-2 ring-[var(--surface)]">{badge}</span>}
     </button>);})}
   </div>
@@ -1848,121 +1849,121 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
  const [tab,setTab]=useState("events"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||""); const [acting,setActing]=useState(false); const actingRef=useRef(false); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [applyGate,setApplyGate]=useState<{event:Row;checked:boolean[]}|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
  const load=()=>fetchHome(token).then(setHome).catch(e=>setError(e.message));
  useEffect(()=>{void load();},[]);
- const act=async(fn:()=>Promise<unknown>,ok:string)=>{if(actingRef.current)return;actingRef.current=true;setActing(true);setError("");try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}finally{actingRef.current=false;setActing(false);}};
- return <section className="pb-28 pt-2" aria-label="بوابة المتطوع" aria-busy={acting}>
+ const act=async(fn:()=>Promise<unknown>,ok:string)=>{if(actingRef.current)return;actingRef.current=true;setActing(true);setError("");try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:tr("حصلت مشكلة."));}finally{actingRef.current=false;setActing(false);}};
+ return <section className="pb-28 pt-2" aria-label={tr("بوابة المتطوع")} aria-busy={acting}>
   {tab!=="profile"&&<div className="flex flex-wrap items-start justify-between gap-3">
-   <div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">أهلًا {profile.name}{(home?.profile||profile).status==="approved"&&<span role="img" aria-label="حساب معتمد" title="حساب معتمد" className="mr-2 align-middle text-2xl">⭐</span>}</h2>
-   <p className="mt-0.5 text-xs text-[var(--dim)]">{(home?.profile||profile).committee}{home?.unreadCount?` · ${home.unreadCount} إشعار جديد`:""}</p></div>
-   <button type="button" aria-label="تسجيل خروج" title="تسجيل خروج" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--accent)] transition hover:border-red-300 hover:text-red-600" onClick={onLogout}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
+   <div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">{trf("أهلًا {0}", profile.name)}{(home?.profile||profile).status==="approved"&&<span role="img" aria-label={tr("حساب معتمد")} title={tr("حساب معتمد")} className="mr-2 align-middle text-2xl">⭐</span>}</h2>
+   <p className="mt-0.5 text-xs text-[var(--dim)]">{tr((home?.profile||profile).committee)}{home?.unreadCount?trf(" · {0} إشعار جديد", home.unreadCount):""}</p></div>
+   <button type="button" aria-label={tr("تسجيل خروج")} title={tr("تسجيل خروج")} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--accent)] transition hover:border-red-300 hover:text-red-600" onClick={onLogout}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
   </div>}
-  {(()=>{const me=home?.profile||profile;const iv=(home?.events||[]).find(e=>e.kind==="interview"&&(e.end_date||e.date)>=todayCairo());if(me.interviewStatus==="skip_pending")return <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">طلبت تخطي الانترفيو كمتطوع قديم، والتخطي مستني اعتماد الأدمن. لحد ما يتعتمد مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت.</p>;if(me.interviewRequired)return <div className="mt-3 rounded-xl bg-amber-50 p-4 text-sm font-bold text-amber-900"><p>لازم تسجل في انترفيو المتطوعين الجدد وتحضره الأول. الانترفيو آخر سبت من كل شهر{me.nextInterviewDate?`، والجاي ${formatDateAr(me.nextInterviewDate)}`:""} في فرع فيصل. قبل حضور الانترفيو مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابك هيتعتمد.</p>{iv?(iv.myStatus?<p className="mt-2">إنت مسجل في الانترفيو الجاي ✓ متنساش تحضر.</p>:<button className={`${btnPrimary} mt-3`} onClick={()=>void act(()=>applyEvent(token,iv.id),"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.")}>سجّل في الانترفيو الجاي</button>):null}</div>;return null;})()}
-  {profile.status==="pending"&&!(home?.profile||profile).interviewRequired&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">طلبك قيد المراجعة عند الإدارة. أول ما يتعتمد هتقدر تقدم في القوافل والفعاليات.</p>}
-  {(home?.profile||profile).status==="suspended"&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-800">حسابك موقوف بسبب تكرار الغياب بعد القبول في فعالية. مش هتقدر تقدم في فعاليات، كلّم الإدارة.</p>}
-  {(home?.profile||profile).status!=="suspended"&&((home?.profile||profile).banEventsRemaining||0)>0&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">إنت محظور من التقديم في {(home?.profile||profile).banEventsRemaining===1?"فعالية واحدة جاية":"فعاليتين جايين"} بسبب الغياب{((home?.profile||profile).bannedEvents||[]).length?`: ${((home?.profile||profile).bannedEvents||[]).map((e:Row)=>`${e.title} (${formatDateRangeAr(e.date,e.end_date)})`).join("، ")}`:""}. لو الغياب اتكرر حسابك هيتوقف تلقائيًا.</p>}
-  {acting&&<p role="status" className="mt-3 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold text-[var(--accent)]">بننفذ طلبك… استنى لحظة.</p>}
-  {msg&&<p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {msg}</p>}
-  {error&&<p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {error}</p>}
-  {applyGate&&(()=>{const conds=eventConditions(applyGate.event.kind);const all=[...BRANCH_RULES,...conds];return <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="لايحة الفرع وشروط الإيفنت">
+  {(()=>{const me=home?.profile||profile;const iv=(home?.events||[]).find(e=>e.kind==="interview"&&(e.end_date||e.date)>=todayCairo());if(me.interviewStatus==="skip_pending")return <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">{tr("طلبت تخطي الانترفيو كمتطوع قديم، والتخطي مستني اعتماد الأدمن. لحد ما يتعتمد مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت.")}</p>;if(me.interviewRequired)return <div className="mt-3 rounded-xl bg-amber-50 p-4 text-sm font-bold text-amber-900"><p>{trf("لازم تسجل في انترفيو المتطوعين الجدد وتحضره الأول. الانترفيو آخر سبت من كل شهر{0} في فرع فيصل. قبل حضور الانترفيو مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابك هيتعتمد.", me.nextInterviewDate?trf("، والجاي {0}", dateLabel(me.nextInterviewDate)):"")}</p>{iv?(iv.myStatus?<p className="mt-2">{tr("إنت مسجل في الانترفيو الجاي ✓ متنساش تحضر.")}</p>:<button className={`${btnPrimary} mt-3`} onClick={()=>void act(()=>applyEvent(token,iv.id),tr("اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل."))}>{tr("سجّل في الانترفيو الجاي")}</button>):null}</div>;return null;})()}
+  {profile.status==="pending"&&!(home?.profile||profile).interviewRequired&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{tr("طلبك قيد المراجعة عند الإدارة. أول ما يتعتمد هتقدر تقدم في القوافل والفعاليات.")}</p>}
+  {(home?.profile||profile).status==="suspended"&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-800">{tr("حسابك موقوف بسبب تكرار الغياب بعد القبول في فعالية. مش هتقدر تقدم في فعاليات، كلّم الإدارة.")}</p>}
+  {(home?.profile||profile).status!=="suspended"&&((home?.profile||profile).banEventsRemaining||0)>0&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">{trf("إنت محظور من التقديم في {0} بسبب الغياب{1}. لو الغياب اتكرر حسابك هيتوقف تلقائيًا.", (home?.profile||profile).banEventsRemaining===1?tr("فعالية واحدة جاية"):tr("فعاليتين جايين"), ((home?.profile||profile).bannedEvents||[]).length?`: ${((home?.profile||profile).bannedEvents||[]).map((e:Row)=>`${e.title} (${dateRangeLabel(e.date,e.end_date)})`).join(tr("، "))}`:"")}</p>}
+  {acting&&<p role="status" className="mt-3 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold text-[var(--accent)]">{tr("بننفذ طلبك… استنى لحظة.")}</p>}
+  {msg&&<p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {tr(msg)}</p>}
+  {error&&<p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {tr(error)}</p>}
+  {applyGate&&(()=>{const conds=eventConditions(applyGate.event.kind);const all=[...BRANCH_RULES,...conds];return <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/60 p-3" role="dialog" aria-modal="true" aria-label={tr("لايحة الفرع وشروط الإيفنت")}>
    <div className="mx-auto my-4 max-w-2xl rounded-[18px] bg-[var(--surface)] p-5">
-    <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">قبل ما تقدم على {applyGate.event.title}</h3>
+    <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">{trf("قبل ما تقدم على {0}", applyGate.event.title)}</h3>
     <div className="mt-4 grid gap-4">
-     <RulesChecklist title="لايحة الفرع" rules={BRANCH_RULES} checked={applyGate.checked.slice(0,BRANCH_RULES.length)} onToggle={(i,v)=>setApplyGate(g=>g?{...g,checked:g.checked.map((c,j)=>j===i?v:c)}:g)} />
-     {conds.length>0&&<RulesChecklist title="شروط الإيفنت ده" rules={conds} checked={applyGate.checked.slice(BRANCH_RULES.length)} onToggle={(i,v)=>setApplyGate(g=>g?{...g,checked:g.checked.map((c,j)=>j===BRANCH_RULES.length+i?v:c)}:g)} />}
+     <RulesChecklist title={tr("لايحة الفرع")} rules={BRANCH_RULES} checked={applyGate.checked.slice(0,BRANCH_RULES.length)} onToggle={(i,v)=>setApplyGate(g=>g?{...g,checked:g.checked.map((c,j)=>j===i?v:c)}:g)} />
+     {conds.length>0&&<RulesChecklist title={tr("شروط الإيفنت ده")} rules={conds} checked={applyGate.checked.slice(BRANCH_RULES.length)} onToggle={(i,v)=>setApplyGate(g=>g?{...g,checked:g.checked.map((c,j)=>j===BRANCH_RULES.length+i?v:c)}:g)} />}
     </div>
     <div className="mt-5 flex gap-3">
-     <button className={btnGhost} onClick={()=>setApplyGate(null)}>رجوع</button>
-     <button className={`${btnPrimary} flex-1 disabled:opacity-50`} disabled={!applyGate.checked.every(Boolean)} onClick={()=>{const ev=applyGate.event;setApplyGate(null);void act(()=>applyEvent(token,ev.id),"تم التقديم، وطلبك قيد المراجعة.");}}>أوافق وأقدّم</button>
+     <button className={btnGhost} onClick={()=>setApplyGate(null)}>{tr("رجوع")}</button>
+     <button className={`${btnPrimary} flex-1 disabled:opacity-50`} disabled={!applyGate.checked.every(Boolean)} onClick={()=>{const ev=applyGate.event;setApplyGate(null);void act(()=>applyEvent(token,ev.id),tr("تم التقديم، وطلبك قيد المراجعة."));}}>{tr("أوافق وأقدّم")}</button>
     </div>
    </div>
   </div>;})()}
-  <BottomNav primary="events" tab={tab} onChange={k=>{setTab(k);setSelectedEventId(null);}} items={[["announcements","إعلامات",ICONS.bell,home?.unreadCount||0],["polls","الاستطلاعات",ICONS.chart],["events","الفعاليات",ICONS.calendar],["feedback","اقتراح",ICONS.message],["profile","ملفي",ICONS.user]]}/>
+  <BottomNav primary="events" tab={tab} onChange={k=>{setTab(k);setSelectedEventId(null);}} items={[["announcements",tr("إعلامات"),ICONS.bell,home?.unreadCount||0],["polls",tr("الاستطلاعات"),ICONS.chart],["events",tr("الفعاليات"),ICONS.calendar],["feedback",tr("اقتراح"),ICONS.message],["profile",tr("ملفي"),ICONS.user]]}/>
   {!home?<Loading/>:<>
   <div className="mt-5 grid gap-3">
    {tab==="announcements"&&home.announcements.map(a=>(
     <article key={a.id} className="rounded-2xl border border-[var(--border)] p-4">
-     <strong>{a.title}</strong>{!a.isRead&&<span className="mr-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">جديد</span>}
+     <strong>{a.title}</strong>{!a.isRead&&<span className="mr-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">{tr("جديد")}</span>}
      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{a.body}</p>
-     {!a.isRead&&<button className={`${btnGhost} mt-2`} onClick={()=>void act(()=>readAnnouncement(token,a.id),"اتعلم كمقروء.")}>علّم كمقروء</button>}
+     {!a.isRead&&<button className={`${btnGhost} mt-2`} onClick={()=>void act(()=>readAnnouncement(token,a.id),tr("اتعلم كمقروء."))}>{tr("علّم كمقروء")}</button>}
     </article>))}
-   {tab==="events"&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?"مقبول":e.myStatus==="rejected"?"مرفوض":"قدمت — قيد المراجعة"}</span><button className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.")}>إلغاء التقديم</button>{e.myAttendance==="present"&&<button className={btnPrimary} onClick={()=>downloadCertificate(e,home?.profile||profile)}>شهادة الحضور</button>}</>:<button className={btnPrimary} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={()=>e.kind==="interview"?void act(()=>applyEvent(token,e.id),"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل."):setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)})}>{e.kind==="interview"?"سجّل في الانترفيو":"قدّم"}</button>}/>:null;})()}
+   {tab==="events"&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?tr("مقبول"):e.myStatus==="rejected"?tr("مرفوض"):tr("قدمت — قيد المراجعة")}</span><button className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),tr("اتلغى تقديمك."))}>{tr("إلغاء التقديم")}</button>{e.myAttendance==="present"&&<button className={btnPrimary} onClick={()=>downloadCertificate(e,home?.profile||profile)}>{tr("شهادة الحضور")}</button>}</>:<button className={btnPrimary} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={()=>e.kind==="interview"?void act(()=>applyEvent(token,e.id),tr("اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.")):setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)})}>{e.kind==="interview"?tr("سجّل في الانترفيو"):tr("قدّم")}</button>}/>:null;})()}
    {tab==="events"&&selectedEventId===null&&home.events.filter(e=>e.kind!=="interview"||(home?.profile||profile).interviewRequired).map(e=>(
     <article key={e.id} role="button" tabIndex={0} onClick={()=>{setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}} onKeyDown={ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();setSelectedEventId(e.id);}}} className="cursor-pointer rounded-2xl border border-[var(--border)] p-4 transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
-     <div className="flex flex-wrap items-center justify-between gap-2"><strong>{e.title}</strong><span className="rounded-full bg-[var(--brand-50)] px-2.5 py-0.5 text-xs font-bold text-[var(--brand-700)]">{KIND_LABELS[e.kind]??e.kind}</span></div>
-     <p className="mt-1 text-sm text-[var(--dim)]">{formatDateRangeAr(e.date,e.end_date)}{e.time?` · ${e.time}`:""}</p>
+     <div className="flex flex-wrap items-center justify-between gap-2"><strong>{e.title}</strong><span className="rounded-full bg-[var(--brand-50)] px-2.5 py-0.5 text-xs font-bold text-[var(--brand-700)]">{kindLabel(e.kind,isEn())}</span></div>
+     <p className="mt-1 text-sm text-[var(--dim)]">{dateRangeLabel(e.date,e.end_date)}{e.time?` · ${e.time}`:""}</p>
      <div className="mt-3 flex flex-wrap items-center gap-2">
-      {e.myStatus&&<span className={`shrink-0 rounded-full px-3 py-1 text-sm font-bold ${e.myStatus==="approved"?"bg-emerald-100 text-emerald-800":e.myStatus==="rejected"?"bg-red-100 text-red-700":"bg-amber-100 text-amber-800"}`}>{e.myStatus==="approved"?"✓ مقبول":e.myStatus==="rejected"?"مرفوض":"⏳ قدمت — قيد المراجعة"}</span>}
+      {e.myStatus&&<span className={`shrink-0 rounded-full px-3 py-1 text-sm font-bold ${e.myStatus==="approved"?"bg-emerald-100 text-emerald-800":e.myStatus==="rejected"?"bg-red-100 text-red-700":"bg-amber-100 text-amber-800"}`}>{e.myStatus==="approved"?tr("✓ مقبول"):e.myStatus==="rejected"?tr("مرفوض"):tr("⏳ قدمت — قيد المراجعة")}</span>}
       <span className="flex-1"/>
       {e.myStatus
-       ?<button type="button" className={`${btnGhost} !min-h-10 shrink-0 !px-4 !py-1.5 text-sm`} onClick={ev=>{ev.stopPropagation();void act(()=>cancelEvent(token,e.id),"اتلغى تقديمك.");}}>إلغاء التقديم</button>
-       :<button type="button" className={`${btnPrimary} !min-h-10 shrink-0 !px-5 !py-1.5 text-sm`} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={ev=>{ev.stopPropagation();if(e.kind==="interview")void act(()=>applyEvent(token,e.id),"اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.");else setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)});}}>{e.kind==="interview"?"سجّل في الانترفيو":"قدّم"}</button>}
+       ?<button type="button" className={`${btnGhost} !min-h-10 shrink-0 !px-4 !py-1.5 text-sm`} onClick={ev=>{ev.stopPropagation();void act(()=>cancelEvent(token,e.id),tr("اتلغى تقديمك."));}}>{tr("إلغاء التقديم")}</button>
+       :<button type="button" className={`${btnPrimary} !min-h-10 shrink-0 !px-5 !py-1.5 text-sm`} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={ev=>{ev.stopPropagation();if(e.kind==="interview")void act(()=>applyEvent(token,e.id),tr("اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل."));else setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)});}}>{e.kind==="interview"?tr("سجّل في الانترفيو"):tr("قدّم")}</button>}
      </div>
     </article>))}
    {tab==="polls"&&home.polls.map(p=>{const total=p.options.reduce((a,o)=>a+o.votes,0);return(
     <article key={p.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{p.question}</strong>
      <div className="mt-3 grid gap-2">{p.options.map(o=>(
-      <button key={o.id} disabled={p.status!=="open"} onClick={()=>void act(()=>votePoll(token,p.id,o.id),"اتسجل صوتك.")}
-       className="rounded-xl border border-[var(--border)] p-3 text-right">
+      <button key={o.id} disabled={p.status!=="open"} onClick={()=>void act(()=>votePoll(token,p.id,o.id),tr("اتسجل صوتك."))}
+       className="rounded-xl border border-[var(--border)] p-3 text-start">
        <span className="flex justify-between"><span>{o.label}{p.myOptionId===o.id?" ✓":""}</span><span>{total?Math.round(o.votes/total*100):0}% ({o.votes})</span></span>
        <span className="mt-2 block h-2 overflow-hidden rounded-full bg-[var(--surface-alt)]"><span className="block h-full bg-[var(--accent)]" style={{width:`${total?o.votes/total*100:0}%`}}/></span>
       </button>))}</div>
-     {p.status!=="open"&&<p className="mt-2 text-sm text-[var(--dim)]">الاستطلاع مقفول.</p>}
+     {p.status!=="open"&&<p className="mt-2 text-sm text-[var(--dim)]">{tr("الاستطلاع مقفول.")}</p>}
     </article>);})}
-   {tab==="feedback"&&<form className="grid gap-3" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void act(()=>sendFeedback(token,String(fd.get("kind")),String(fd.get("message"))),"وصلت للإدارة، شكرًا.");e.currentTarget.reset();}}>
-     <FilterPicker label="نوع الرسالة" title="نوع الرسالة" name="kind" defaultValue="suggestion" options={[{value:"suggestion",label:"اقتراح"},{value:"complaint",label:"شكوى"}]}/>
-     <textarea name="message" required minLength={3} rows={5} className={inputCls} placeholder="اكتب اقتراحك أو شكواك"/>
-     <button className={btnPrimary}>ابعت للإدارة</button></form>}
-   {tab==="profile"&&(()=>{const me=home?.profile||profile;const ivLabel=me.interviewStatus==="attended"?"حضر الانترفيو ✓":me.interviewStatus==="skip_approved"?"اتخطى باعتماد الأدمن ✓":me.interviewStatus==="skip_pending"?"طلب تخطي مستني اعتماد الأدمن":me.interviewRequired?`لازم يحضر انترفيو آخر سبت من الشهر${me.nextInterviewDate?` — الجاي ${formatDateAr(me.nextInterviewDate)}`:""}`:"مش مطلوب";const initials=profile.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("");const rowIcon=(k:string)=>k.includes("موبايل")||k.includes("طوارئ")&&k.includes("رقم")?ICONS.phone:k.includes("إيميل")?ICONS.mail:k.includes("لجنة")?ICONS.users:k.includes("حالة")||k.includes("انترفيو")?ICONS.check:k.includes("تاريخ")?ICONS.calendar:k.includes("محافظة")||k.includes("عنوان")?ICONS.home:k.includes("صحة")||k.includes("سفر")?ICONS.heart:k.includes("حظر")?ICONS.shield:ICONS.user;return <div className="grid gap-3">
+   {tab==="feedback"&&<form className="grid gap-3" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void act(()=>sendFeedback(token,String(fd.get("kind")),String(fd.get("message"))),tr("وصلت للإدارة، شكرًا."));e.currentTarget.reset();}}>
+     <FilterPicker label={tr("نوع الرسالة")} title={tr("نوع الرسالة")} name="kind" defaultValue="suggestion" options={[{value:"suggestion",label:tr("اقتراح")},{value:"complaint",label:tr("شكوى")}]}/>
+     <textarea name="message" required minLength={3} rows={5} className={inputCls} placeholder={tr("اكتب اقتراحك أو شكواك")}/>
+     <button className={btnPrimary}>{tr("ابعت للإدارة")}</button></form>}
+   {tab==="profile"&&(()=>{const me=home?.profile||profile;const ivLabel=me.interviewStatus==="attended"?tr("حضر الانترفيو ✓"):me.interviewStatus==="skip_approved"?tr("اتخطى باعتماد الأدمن ✓"):me.interviewStatus==="skip_pending"?tr("طلب تخطي مستني اعتماد الأدمن"):me.interviewRequired?trf("لازم يحضر انترفيو آخر سبت من الشهر{0}", me.nextInterviewDate?trf(" — الجاي {0}", dateLabel(me.nextInterviewDate)):""):tr("مش مطلوب");const initials=profile.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("");const rowIcon=(k:string)=>k.includes("موبايل")||k.includes("طوارئ")&&k.includes("رقم")?ICONS.phone:k.includes("إيميل")?ICONS.mail:k.includes("لجنة")?ICONS.users:k.includes("حالة")||k.includes("انترفيو")?ICONS.check:k.includes("تاريخ")?ICONS.calendar:k.includes("محافظة")||k.includes("عنوان")?ICONS.home:k.includes("صحة")||k.includes("سفر")?ICONS.heart:k.includes("حظر")?ICONS.shield:ICONS.user;return <div className="grid gap-3">
      <div className="overflow-hidden rounded-[28px] shadow-md" style={{background:"linear-gradient(135deg,var(--accent-deep) 0%,var(--accent) 55%,var(--teal-dark) 130%)"}}>
       <div className="flex flex-col items-center px-4 py-7 text-center text-white">
-        {me.personalPhoto?<img src={me.personalPhoto} alt={`صورة ${profile.name}`} width={800} height={800} className="h-24 w-24 shrink-0 rounded-full object-cover shadow-lg ring-4 ring-white/25 sm:h-28 sm:w-28"/>
+        {me.personalPhoto?<img src={me.personalPhoto} alt={trf("صورة {0}", profile.name)} width={800} height={800} className="h-24 w-24 shrink-0 rounded-full object-cover shadow-lg ring-4 ring-white/25 sm:h-28 sm:w-28"/>
         :<div aria-hidden className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-white/15 font-[family-name:var(--font-display)] text-4xl font-bold text-white shadow-lg ring-4 ring-white/25 sm:h-28 sm:w-28">{initials}</div>}
-       <h3 className="mt-3.5 max-w-full break-words font-[family-name:var(--font-display)] text-[28px] font-bold leading-tight">{profile.name}{me.status==="approved"&&<span role="img" aria-label="حساب معتمد" title="حساب معتمد" className="mr-2 align-middle text-[22px]">⭐</span>}</h3>
+       <h3 className="mt-3.5 max-w-full break-words font-[family-name:var(--font-display)] text-[28px] font-bold leading-tight">{profile.name}{me.status==="approved"&&<span role="img" aria-label={tr("حساب معتمد")} title={tr("حساب معتمد")} className="mr-2 align-middle text-[22px]">⭐</span>}</h3>
        <p className="mt-3 flex max-w-full flex-wrap items-center justify-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1 text-sm font-bold text-[var(--accent-deep)] shadow-sm">🛡️ {me.rankLabel||"متطوع"}</span>
-        {me.committee&&<span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1 text-sm font-bold text-white ring-1 ring-white/30">{me.committee}</span>}
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1 text-sm font-bold text-[var(--accent-deep)] shadow-sm">🛡️ {tr(me.rankLabel||tr("متطوع"))}</span>
+        {me.committee&&<span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1 text-sm font-bold text-white ring-1 ring-white/30">{tr(me.committee)}</span>}
        </p>
       </div>
      </div>
      {[
-      ["نبذة",[["تاريخ الميلاد",profile.birthDate],["الجنسية",profile.nationality],["المحافظة",profile.governorate],["العنوان",profile.address],["الكلية والفرقة",profile.college]]],
-      ["التواصل والحساب",[["الموبايل",profile.phone],["الإيميل",profile.email],["حالة الحساب",me.statusLabel],["الانترفيو",ivLabel],["عدد مرات الغياب",me.absenceCount??0],["الحظر/الإيقاف",me.penaltyLabel||"لا يوجد"],["تاريخ التسجيل",profile.createdAt?formatDateAr(profile.createdAt.slice(0,10)):""]]],
-      ["التطوع",[["الإتاحة",profile.availability],["الخبرة السابقة",profile.experience],["مقاس التيشيرت",profile.tshirt],["عايز يتعلم",profile.wantsToLearn],["الأهداف",profile.goals],["عرف عننا منين",profile.heardFrom]]],
-      ["الصحة والسفر",[["مشكلة صحية",profile.hasHealthIssue?"أيوه":"لا"],["تفاصيل المشكلة الصحية",profile.healthIssueDetails],["مشكلة سفر للقوافل/الكامبات",profile.travelIssue==="none"?"مفيش":profile.travelIssue],["تفاصيل مشكلة السفر",profile.travelIssueDetails]]],
-      ["الطوارئ",[["اسم قريب الطوارئ",profile.emergencyName],["صلة القرابة",profile.emergencyRelation],["رقم الطوارئ",profile.emergencyPhone]]],
+      [tr("نبذة"),[[tr("تاريخ الميلاد"),profile.birthDate],[tr("الجنسية"),profile.nationality],[tr("المحافظة"),profile.governorate],[tr("العنوان"),profile.address],[tr("الكلية والفرقة"),profile.college]]],
+      [tr("التواصل والحساب"),[[tr("الموبايل"),profile.phone],[tr("الإيميل"),profile.email],[tr("حالة الحساب"),me.statusLabel],[tr("الانترفيو"),ivLabel],[tr("عدد مرات الغياب"),me.absenceCount??0],[tr("الحظر/الإيقاف"),me.penaltyLabel||tr("لا يوجد")],[tr("تاريخ التسجيل"),profile.createdAt?dateLabel(profile.createdAt.slice(0,10)):""]]],
+      [tr("التطوع"),[[tr("الإتاحة"),profile.availability],[tr("الخبرة السابقة"),profile.experience],[tr("مقاس التيشيرت"),profile.tshirt],[tr("عايز يتعلم"),profile.wantsToLearn],[tr("الأهداف"),profile.goals],[tr("عرف عننا منين"),profile.heardFrom]]],
+      [tr("الصحة والسفر"),[[tr("مشكلة صحية"),profile.hasHealthIssue?tr("أيوه"):tr("لا")],[tr("تفاصيل المشكلة الصحية"),profile.healthIssueDetails],[tr("مشكلة سفر للقوافل/الكامبات"),profile.travelIssue==="none"?tr("مفيش"):profile.travelIssue],[tr("تفاصيل مشكلة السفر"),profile.travelIssueDetails]]],
+      [tr("الطوارئ"),[[tr("اسم قريب الطوارئ"),profile.emergencyName],[tr("صلة القرابة"),profile.emergencyRelation],[tr("رقم الطوارئ"),profile.emergencyPhone]]],
      ].map(([title,rows]:Pair)=>(
       <div key={title} className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm shadow-sm sm:p-5">
-       <h4 className="mb-2 flex items-center gap-2 font-[family-name:var(--font-display)] text-lg font-bold"><span aria-hidden className="h-5 w-1.5 rounded-full bg-[var(--teal)]"/>{title}</h4>
+       <h4 className="mb-2 flex items-center gap-2 font-[family-name:var(--font-display)] text-lg font-bold"><span aria-hidden className="h-5 w-1.5 rounded-full bg-[var(--teal)]"/>{tr(title)}</h4>
        <div className="divide-y divide-[var(--border)]/60">
-       {rows.filter(([,v]:Pair)=>v!==undefined&&v!==null&&v!=="").map(([k,v]:Pair)=><p key={k} className="flex items-start gap-2.5 py-2.5 leading-relaxed first:pt-1 last:pb-0"><span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--surface-alt)] text-[var(--accent)]"><Icon d={rowIcon(k)}/></span><span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-[var(--dim)]">{k}</span><strong className="block break-words" dir={/موبايل|إيميل|طوارئ|تاريخ/.test(k)?"ltr":undefined} style={/موبايل|إيميل|طوارئ|تاريخ/.test(k)?{textAlign:"right"}:undefined}>{v}</strong></span></p>)}
+       {rows.filter(([,v]:Pair)=>v!==undefined&&v!==null&&v!=="").map(([k,v]:Pair)=><p key={k} className="flex items-start gap-2.5 py-2.5 leading-relaxed first:pt-1 last:pb-0"><span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--surface-alt)] text-[var(--accent)]"><Icon d={rowIcon(k)}/></span><span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-[var(--dim)]">{tr(k)}</span><strong className="block break-words" dir={/موبايل|إيميل|طوارئ|تاريخ/.test(k)?"ltr":undefined} style={/موبايل|إيميل|طوارئ|تاريخ/.test(k)?{textAlign:isEn()?"left":"right"}:undefined}>{tr(v)}</strong></span></p>)}
        </div>
       </div>))}
-     <p className="text-sm text-[var(--dim)]">سجل تقديمك بيظهر في تبويب القوافل والفعاليات جنب كل فعالية قدمت فيها.</p></div>;})()}
-   {tab==="events"&&home.events.length===0&&<p className="text-sm text-[var(--dim)]">مفيش إعلامات أو فعاليات معلنة دلوقتي.</p>}
+     <p className="text-sm text-[var(--dim)]">{tr("سجل تقديمك بيظهر في تبويب القوافل والفعاليات جنب كل فعالية قدمت فيها.")}</p></div>;})()}
+   {tab==="events"&&home.events.length===0&&<p className="text-sm text-[var(--dim)]">{tr("مفيش إعلامات أو فعاليات معلنة دلوقتي.")}</p>}
   </div></>}
  </section>;
 }
 
 function MfaCard({token,admin,onChange}:{token:string;admin:Row|null;onChange:()=>void}){
  const [setup,setSetup]=useState<Row|null>(null);const [code,setCode]=useState("");const [recovery,setRecovery]=useState<string[]>([]);const [err,setErr]=useState("");const [password,setPassword]=useState("");
- const run=async(fn:()=>Promise<void>)=>{try{setErr("");await fn();}catch(e){setErr(e instanceof Error?e.message:"حصلت مشكلة.");}};
+ const run=async(fn:()=>Promise<void>)=>{try{setErr("");await fn();}catch(e){setErr(e instanceof Error?e.message:tr("حصلت مشكلة."));}};
  return <div className="grid gap-3 rounded-2xl border border-[var(--border)] p-4">
-  <strong>التحقق بخطوتين لحسابك {admin?.mfaEnabled?"✅ مفعّل":""}</strong>
-  <p className="text-sm text-[var(--dim)]">طبقة حماية تانية: حتى لو الباسورد اتسرق، الدخول محتاج كود من تطبيق المصادقة على موبايلك (Google Authenticator أو أي تطبيق TOTP).</p>
-  {err&&<p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{err}</p>}
-  {!admin?.mfaEnabled&&!setup&&<button className={btnPrimary} onClick={()=>void run(async()=>setSetup(await mfaSetup(token)))}>فعّل التحقق بخطوتين</button>}
+  <strong>{tr("التحقق بخطوتين لحسابك")} {admin?.mfaEnabled?tr("✅ مفعّل"):""}</strong>
+  <p className="text-sm text-[var(--dim)]">{tr("طبقة حماية تانية: حتى لو الباسورد اتسرق، الدخول محتاج كود من تطبيق المصادقة على موبايلك (Google Authenticator أو أي تطبيق TOTP).")}</p>
+  {err&&<p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{tr(err)}</p>}
+  {!admin?.mfaEnabled&&!setup&&<button className={btnPrimary} onClick={()=>void run(async()=>setSetup(await mfaSetup(token)))}>{tr("فعّل التحقق بخطوتين")}</button>}
   {setup&&!recovery.length&&<>
-   <p className="text-sm">افتح تطبيق المصادقة وضيف حساب يدوي بالمفتاح ده، وبعدين اكتب الكود اللي هيظهر:</p>
+   <p className="text-sm">{tr("افتح تطبيق المصادقة وضيف حساب يدوي بالمفتاح ده، وبعدين اكتب الكود اللي هيظهر:")}</p>
    <code dir="ltr" className="break-all rounded-xl bg-black/5 p-3 text-center font-bold">{setup.secret}</code>
-   <a dir="ltr" className="break-all text-sm underline" href={setup.otpauth}>فتح في تطبيق المصادقة</a>
+   <a dir="ltr" className="break-all text-sm underline" href={setup.otpauth}>{tr("فتح في تطبيق المصادقة")}</a>
    <input value={code} onChange={e=>setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" dir="ltr" className={inputCls} placeholder="123456"/>
-   <button className={btnPrimary} onClick={()=>void run(async()=>{const r=await mfaConfirm(token,code);setRecovery(r.recoveryCodes);onChange();})}>تأكيد التفعيل</button>
+   <button className={btnPrimary} onClick={()=>void run(async()=>{const r=await mfaConfirm(token,code);setRecovery(r.recoveryCodes);onChange();})}>{tr("تأكيد التفعيل")}</button>
   </>}
-  {recovery.length>0&&<div className="grid gap-2"><strong>أكواد الاسترداد — احفظها في مكان آمن، كل كود بيشتغل مرة واحدة:</strong>
+  {recovery.length>0&&<div className="grid gap-2"><strong>{tr("أكواد الاسترداد — احفظها في مكان آمن، كل كود بيشتغل مرة واحدة:")}</strong>
    <code dir="ltr" className="grid gap-1 rounded-xl bg-black/5 p-3 text-center font-bold">{recovery.map(c=><span key={c}>{c}</span>)}</code></div>}
   {admin?.mfaEnabled&&<div className="grid gap-2">
-   <input value={password} onChange={e=>setPassword(e.target.value)} type="password" dir="ltr" className={inputCls} placeholder="الباسورد الحالي"/>
-   <input value={code} onChange={e=>setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" dir="ltr" className={inputCls} placeholder="كود التحقق"/>
-   <button className={btnGhost} onClick={()=>{if(confirm("إيقاف التحقق بخطوتين؟"))void run(async()=>{await mfaDisable(token,password,code);onChange();});}}>إيقاف التحقق بخطوتين</button>
+   <input value={password} onChange={e=>setPassword(e.target.value)} type="password" dir="ltr" className={inputCls} placeholder={tr("الباسورد الحالي")}/>
+   <input value={code} onChange={e=>setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" dir="ltr" className={inputCls} placeholder={tr("كود التحقق")}/>
+   <button className={btnGhost} onClick={()=>{if(confirm(tr("إيقاف التحقق بخطوتين؟")))void run(async()=>{await mfaDisable(token,password,code);onChange();});}}>{tr("إيقاف التحقق بخطوتين")}</button>
   </div>}
  </div>;
 }
@@ -1982,7 +1983,7 @@ function FilterPicker({ label, title, value, defaultValue, name, id, required, p
  const triggerRef = useRef<HTMLButtonElement>(null);
  const hiddenRef = useRef<HTMLInputElement>(null);
  const selected = options.find(o => o.value === current);
- const shown = filter.trim() ? options.filter(o => o.label.includes(filter.trim())) : options;
+ const shown = filter.trim() ? options.filter(o => o.label.includes(filter.trim()) || tr(o.label).toLowerCase().includes(filter.trim().toLowerCase())) : options;
  useEffect(() => {
   if (!open) return;
   const prev = document.body.style.overflow;
@@ -2016,42 +2017,42 @@ function FilterPicker({ label, title, value, defaultValue, name, id, required, p
  return <span className="relative block min-w-0">
   {name && <input ref={hiddenRef} type="text" name={name} value={current} required={required} readOnly tabIndex={-1} aria-hidden="true"
    className="pointer-events-none absolute inset-0 h-full w-full opacity-0"/>}
-  <button ref={triggerRef} type="button" id={id} aria-label={label} aria-describedby={describedBy} aria-haspopup="listbox" aria-expanded={open}
-   className={`${inputCls} relative flex min-w-0 items-center justify-between gap-2 px-3 text-right`}
+  <button ref={triggerRef} type="button" id={id} aria-label={tr(label)} aria-describedby={describedBy} aria-haspopup="listbox" aria-expanded={open}
+   className={`${inputCls} relative flex min-w-0 items-center justify-between gap-2 px-3 text-start`}
    onClick={() => setOpen(true)}>
    <span className="flex min-w-0 items-center gap-1.5">
-    <span className={`truncate ${selected ? "" : "text-[var(--dim)]"}`}>{selected?.label ?? placeholder ?? label}</span>
+    <span className={`truncate ${selected ? "" : "text-[var(--dim)]"}`}>{tr(selected?.label ?? placeholder ?? label)}</span>
     {selected?.count !== undefined && <span className="shrink-0 rounded-full bg-[var(--brand-100)] px-1.5 text-xs font-bold text-[var(--brand-700)]">{selected.count}</span>}
    </span>
    <svg className="shrink-0 text-[var(--dim)]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
   </button>
-  {open && createPortal(<div className="fixed inset-0 z-[120]" role="dialog" aria-modal="true" aria-label={title}>
-   <button type="button" aria-label="إغلاق" className="absolute inset-0 h-full w-full cursor-default bg-[#04101f]/60 backdrop-blur-[2px]" onClick={() => { setOpen(false); setFilter(""); }}/>
+  {open && createPortal(<div className="fixed inset-0 z-[120]" role="dialog" aria-modal="true" aria-label={tr(title)}>
+   <button type="button" aria-label={tr("إغلاق")} className="absolute inset-0 h-full w-full cursor-default bg-[#04101f]/60 backdrop-blur-[2px]" onClick={() => { setOpen(false); setFilter(""); }}/>
    <div className="filter-sheet absolute inset-x-0 bottom-0 mx-auto flex max-h-[82dvh] w-full max-w-lg flex-col rounded-t-[26px] border border-[var(--border)] bg-[var(--surface)] shadow-[0_-18px_50px_-20px_rgba(1,42,85,0.65)]">
     <div className="mx-auto mt-2.5 h-1.5 w-12 shrink-0 rounded-full bg-[var(--border)]" aria-hidden="true"/>
     <div className="flex items-center justify-between gap-2 px-5 pb-2 pt-3">
-     <strong className="text-lg">{title}</strong>
-     <button type="button" aria-label="إغلاق القائمة" className="grid h-9 w-9 place-items-center rounded-full border border-[var(--border)] text-lg font-bold leading-none text-[var(--dim)] hover:text-[var(--accent)]" onClick={() => { setOpen(false); setFilter(""); triggerRef.current?.focus(); }}>×</button>
+     <strong className="text-lg">{tr(title)}</strong>
+     <button type="button" aria-label={tr("إغلاق القائمة")} className="grid h-9 w-9 place-items-center rounded-full border border-[var(--border)] text-lg font-bold leading-none text-[var(--dim)] hover:text-[var(--accent)]" onClick={() => { setOpen(false); setFilter(""); triggerRef.current?.focus(); }}>×</button>
     </div>
     {searchable && <div className="px-5 pb-2">
-     <input autoFocus className={`${inputCls} text-right`} type="search" aria-label={`دور في ${title}`} placeholder="دور هنا…" value={filter} onChange={e => setFilter(e.target.value)}/>
+     <input autoFocus className={`${inputCls} text-start`} type="search" aria-label={trf("دور في {0}", tr(title))} placeholder={tr("دور هنا…")} value={filter} onChange={e => setFilter(e.target.value)}/>
     </div>}
-    <div role="listbox" aria-label={title} className="min-h-0 overflow-y-auto px-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div role="listbox" aria-label={tr(title)} className="min-h-0 overflow-y-auto px-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
      {shown.map(o => {
       const active = o.value === current && !!selected;
       return <button key={o.value || "__empty"} type="button" role="option" aria-selected={active} disabled={o.disabled} onClick={() => pick(o)}
-       className={`flex w-full items-center justify-between gap-2 rounded-2xl px-3.5 py-3 text-right text-base transition ${o.disabled ? "cursor-not-allowed font-medium text-[var(--dim)] opacity-60" : active ? "bg-[var(--teal-soft)] font-bold text-[var(--teal-dark)]" : "font-medium text-[var(--text)] hover:bg-[var(--surface-alt)]"}`}>
+       className={`flex w-full items-center justify-between gap-2 rounded-2xl px-3.5 py-3 text-start text-base transition ${o.disabled ? "cursor-not-allowed font-medium text-[var(--dim)] opacity-60" : active ? "bg-[var(--teal-soft)] font-bold text-[var(--teal-dark)]" : "font-medium text-[var(--text)] hover:bg-[var(--surface-alt)]"}`}>
        <span className="flex min-w-0 items-center gap-2">
         <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${active ? "bg-[var(--teal)] text-white" : "border border-[var(--border)] text-transparent"}`} aria-hidden="true">
          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
         </span>
-        <span className="truncate">{o.label}</span>
-        {o.note && <span className="shrink-0 rounded-full bg-[var(--surface-alt)] px-2 py-0.5 text-xs font-bold text-[var(--dim)]">{o.note}</span>}
+        <span className="truncate">{tr(o.label)}</span>
+        {o.note && <span className="shrink-0 rounded-full bg-[var(--surface-alt)] px-2 py-0.5 text-xs font-bold text-[var(--dim)]">{tr(o.note)}</span>}
        </span>
        {o.count !== undefined && <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${active ? "bg-[var(--teal)] text-white" : "bg-[var(--brand-100)] text-[var(--brand-700)]"}`}>{o.count}</span>}
       </button>;
      })}
-     {shown.length === 0 && <p className="px-3 py-6 text-center text-sm text-[var(--dim)]">مفيش اختيار بالاسم ده.</p>}
+     {shown.length === 0 && <p className="px-3 py-6 text-center text-sm text-[var(--dim)]">{tr("مفيش اختيار بالاسم ده.")}</p>}
     </div>
    </div>
   </div>, document.body)}
@@ -2068,39 +2069,39 @@ function PushBroadcastCard({ token }: { token: string }) {
  const [result,setResult]=useState(""); const [err,setErr]=useState("");
  useEffect(()=>{let live=true;fetchPushStats(token).then(r=>{if(live)setStats(r.topics);}).catch(()=>{});return ()=>{live=false;};},[token]);
  const audience=stats?.[topic];
- const topicLabel=topic==="stories"?"حكايات القوافل":topic==="donations"?"حملات التبرع":"الفعاليات";
+ const topicLabel=topic==="stories"?tr("حكايات القوافل"):topic==="donations"?tr("حملات التبرع"):tr("الفعاليات");
  const send=async()=>{
   if(sending)return; setSending(true); setErr(""); setResult("");
   try{
    const r=await sendPushBroadcast(token,{topic,title:title.trim(),body:text.trim(),url:url.trim()||undefined});
-   setResult(`اتبعت الإشعار: وصل ${r.sent} من ${r.audience}${r.failed?`، وفشل ${r.failed}`:""}${r.removed?`، واتنضف ${r.removed} اشتراك ميت`:""}.`);
+   setResult(trf("اتبعت الإشعار: وصل {0} من {1}{2}{3}.", r.sent, r.audience, r.failed?trf("، وفشل {0}", r.failed):"", r.removed?trf("، واتنضف {0} اشتراك ميت", r.removed):""));
    setTitle(""); setText(""); setUrl(""); setConfirming(false);
    fetchPushStats(token).then(r2=>setStats(r2.topics)).catch(()=>{});
-  }catch(e){setErr(e instanceof Error?e.message:"حصلت مشكلة في إرسال الإشعار.");}
+  }catch(e){setErr(e instanceof Error?e.message:tr("حصلت مشكلة في إرسال الإشعار."));}
   finally{setSending(false);}
  };
  return <div className="grid gap-3 rounded-2xl border border-[var(--border)] p-4">
-  <div><strong>🔔 إرسال إشعار</strong>
-   <p className="mt-0.5 text-sm text-[var(--dim)]">إشعار يوصل موبايلات المشتركين في الموضوع ده: متطوعين فعّلوا الإشعارات وزوار اشتركوا من الموقع.</p></div>
-  <FilterPicker label="موضوع الإشعار" title="موضوع الإشعار" value={topic} onChange={v=>{setTopic(v);setConfirming(false);}} options={[
-   {value:"stories",label:"حكايات القوافل",count:stats?.stories?.total},
-   {value:"donations",label:"حملات التبرع",count:stats?.donations?.total},
-   {value:"events",label:"الفعاليات",count:stats?.events?.total}]}/>
-  <input className={inputCls} placeholder="عنوان الإشعار" maxLength={80} value={title} onChange={e=>{setTitle(e.target.value);setConfirming(false);}}/>
-  <textarea className={inputCls} placeholder="نص الإشعار القصير" rows={2} maxLength={240} value={text} onChange={e=>{setText(e.target.value);setConfirming(false);}}/>
-  <input className={inputCls} placeholder="لينك اختياري (https://… أو #stories)" dir="ltr" value={url} onChange={e=>{setUrl(e.target.value);setConfirming(false);}}/>
+  <div><strong>{tr("🔔 إرسال إشعار")}</strong>
+   <p className="mt-0.5 text-sm text-[var(--dim)]">{tr("إشعار يوصل موبايلات المشتركين في الموضوع ده: متطوعين فعّلوا الإشعارات وزوار اشتركوا من الموقع.")}</p></div>
+  <FilterPicker label={tr("موضوع الإشعار")} title={tr("موضوع الإشعار")} value={topic} onChange={v=>{setTopic(v);setConfirming(false);}} options={[
+   {value:"stories",label:tr("حكايات القوافل"),count:stats?.stories?.total},
+   {value:"donations",label:tr("حملات التبرع"),count:stats?.donations?.total},
+   {value:"events",label:tr("الفعاليات"),count:stats?.events?.total}]}/>
+  <input className={inputCls} placeholder={tr("عنوان الإشعار")} maxLength={80} value={title} onChange={e=>{setTitle(e.target.value);setConfirming(false);}}/>
+  <textarea className={inputCls} placeholder={tr("نص الإشعار القصير")} rows={2} maxLength={240} value={text} onChange={e=>{setText(e.target.value);setConfirming(false);}}/>
+  <input className={inputCls} placeholder={tr("لينك اختياري (https://… أو #stories)")} dir="ltr" value={url} onChange={e=>{setUrl(e.target.value);setConfirming(false);}}/>
   <p aria-live="polite" className="px-1 text-xs font-medium text-[var(--dim)]">
-   {audience?`هيوصل لـ ${audience.total} مشترك (${audience.volunteers} متطوع + ${audience.visitors} زائر) في موضوع ${topicLabel}.`:"بنجيب عدد المشتركين…"}</p>
+   {audience?trf("هيوصل لـ {0} مشترك ({1} متطوع + {2} زائر) في موضوع {3}.", audience.total, audience.volunteers, audience.visitors, tr(topicLabel)):tr("بنجيب عدد المشتركين…")}</p>
   {err&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {err}</p>}
-  {result&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {result}</p>}
+  {result&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {tr(result)}</p>}
   {!confirming
-   ?<button type="button" className={btnPrimary} disabled={title.trim().length<3||text.trim().length<3||!audience?.total} onClick={()=>setConfirming(true)}>مراجعة قبل الإرسال</button>
+   ?<button type="button" className={btnPrimary} disabled={title.trim().length<3||text.trim().length<3||!audience?.total} onClick={()=>setConfirming(true)}>{tr("مراجعة قبل الإرسال")}</button>
    :<div className="grid gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
      <p><strong>{title.trim()}</strong><span className="block text-[var(--dim)]">{text.trim()}</span></p>
-     <p className="font-bold">هيتبعت دلوقتي لـ {audience?.total} مشترك في {topicLabel}. متأكد؟</p>
+     <p className="font-bold">{trf("هيتبعت دلوقتي لـ {0} مشترك في {1}. متأكد؟", audience?.total, tr(topicLabel))}</p>
      <div className="flex flex-wrap gap-2">
-      <button type="button" className={btnPrimary} disabled={sending} aria-busy={sending} onClick={()=>void send()}>{sending?"بنبعت…":"أيوه، ابعت الإشعار"}</button>
-      <button type="button" className={btnGhost} disabled={sending} onClick={()=>setConfirming(false)}>لأ، ارجع عدّل</button>
+      <button type="button" className={btnPrimary} disabled={sending} aria-busy={sending} onClick={()=>void send()}>{sending?tr("بنبعت…"):tr("أيوه، ابعت الإشعار")}</button>
+      <button type="button" className={btnGhost} disabled={sending} onClick={()=>setConfirming(false)}>{tr("لأ، ارجع عدّل")}</button>
      </div></div>}
  </div>;
 }
@@ -2115,189 +2116,189 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const [showScopeNotice,setShowScopeNotice]=useState(()=>{try{const at=Number(localStorage.getItem("qwafel-admin-scope-notice-at")||0);return !at||Date.now()-at>7*24*60*60*1000;}catch{return false;}});
  const dismissScopeNotice=()=>{setShowScopeNotice(false);try{localStorage.setItem("qwafel-admin-scope-notice-at",String(Date.now()));}catch{}};
  const [searching,setSearching]=useState(false); const firstFilterRef=useRef(true);
- const loadVolunteers=async(st=status,qq=q,com=committee,t=token)=>{setSearching(true);try{const v=await fetchAdminVolunteers(t,st,qq,com);setVolunteers(v.volunteers);setCommitteeCounts(v.committeeCounts||{});}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة في البحث.");}finally{setSearching(false);}};
+ const loadVolunteers=async(st=status,qq=q,com=committee,t=token)=>{setSearching(true);try{const v=await fetchAdminVolunteers(t,st,qq,com);setVolunteers(v.volunteers);setCommitteeCounts(v.committeeCounts||{});}catch(e){setError(e instanceof Error?e.message:tr("حصلت مشكلة في البحث."));}finally{setSearching(false);}};
  useEffect(()=>{if(firstFilterRef.current){firstFilterRef.current=false;return;}const id=setTimeout(()=>{void loadVolunteers(status,q,committee);},350);return ()=>clearTimeout(id);},[q,status,committee]);
  async function load(t=token){setBusy(true);try{
    const me=await fetchAdminMe(t); setAdmin(me.admin); localStorage.setItem('qwafel-admin-profile',JSON.stringify(me.admin));
    const v=await fetchAdminVolunteers(t,status,q,committee);const c=await fetchAdminContent(t).catch(()=>({events:[],announcements:[],polls:[]}));const f=await fetchFeedback(t).catch(()=>({feedback:[]}));
    setVolunteers(v.volunteers);setCommitteeCounts(v.committeeCounts||{});setContent(c);setFeedback(f.feedback);
    if(me.admin.role==='board'&&me.admin.scopeAll){const cd=await fetchCadre(t);setCadre(cd.cadre);}else setCadre([]);
- }catch(e){if(t==="cookie")setToken("");setError(e instanceof Error?e.message:"حصلت مشكلة.");}finally{setBusy(false);}}
+ }catch(e){if(t==="cookie")setToken("");setError(e instanceof Error?e.message:tr("حصلت مشكلة."));}finally{setBusy(false);}}
  useEffect(()=>{void load(token);},[]);
  const [acting,setActing]=useState(false); const actingRef=useRef(false);
- const act=async(fn:()=>Promise<unknown>,ok:string)=>{if(actingRef.current)return;actingRef.current=true;setActing(true);setError("");try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:"حصلت مشكلة.");}finally{actingRef.current=false;setActing(false);}};
+ const act=async(fn:()=>Promise<unknown>,ok:string)=>{if(actingRef.current)return;actingRef.current=true;setActing(true);setError("");try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:tr("حصلت مشكلة."));}finally{actingRef.current=false;setActing(false);}};
  if(!token)return <form className="grid gap-4 pt-6" onSubmit={async e=>{e.preventDefault();setBusy(true);const fd=new FormData(e.currentTarget);
    try{const r=await loginAdmin(String(fd.get("email")),String(fd.get("password")),String(fd.get("mfaCode")||""));await persistSession(r.token,"admin");localStorage.setItem("qwafel-admin-profile",JSON.stringify(r.admin));setAdmin(r.admin);setToken(r.token);window.dispatchEvent(new CustomEvent("qwafel-auth",{detail:{type:"admin"}}));await load(r.token);}
-   catch(err){setError(err instanceof Error?err.message:"بيانات الدخول مش صحيحة.");}finally{setBusy(false);}}}>
-  <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">دخول الإدارة</h3>
-  <p className="mt-1 text-sm text-[var(--dim)]">للقادة والبورد بس، مش للمتطوعين.</p>
-  {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {error}</p>}
-  <div><label className={labelCls} htmlFor="admin-email">الإيميل</label><input id="admin-email" name="email" type="email" required className={inputCls} autoComplete="username"/></div>
-  <div><label className={labelCls} htmlFor="admin-password">الباسورد</label><input id="admin-password" name="password" type="password" required className={inputCls} autoComplete="current-password" dir="ltr"/></div>
-  <div><label className={labelCls} htmlFor="admin-mfa">كود التحقق بخطوتين (لو مفعّله)</label><input id="admin-mfa" name="mfaCode" inputMode="numeric" autoComplete="one-time-code" className={inputCls} dir="ltr" placeholder="123456"/></div>
-  <button disabled={busy} aria-busy={busy} className={btnPrimary}>{busy?"بنراجع…":"دخول الأدمن"}</button></form>;
+   catch(err){setError(err instanceof Error?err.message:tr("بيانات الدخول مش صحيحة."));}finally{setBusy(false);}}}>
+  <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">{tr("دخول الإدارة")}</h3>
+  <p className="mt-1 text-sm text-[var(--dim)]">{tr("للقادة والبورد بس، مش للمتطوعين.")}</p>
+  {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {tr(error)}</p>}
+  <div><label className={labelCls} htmlFor="admin-email">{tr("الإيميل")}</label><input id="admin-email" name="email" type="email" required className={inputCls} autoComplete="username"/></div>
+  <div><label className={labelCls} htmlFor="admin-password">{tr("الباسورد")}</label><input id="admin-password" name="password" type="password" required className={inputCls} autoComplete="current-password" dir="ltr"/></div>
+  <div><label className={labelCls} htmlFor="admin-mfa">{tr("كود التحقق بخطوتين (لو مفعّله)")}</label><input id="admin-mfa" name="mfaCode" inputMode="numeric" autoComplete="one-time-code" className={inputCls} dir="ltr" placeholder="123456"/></div>
+  <button disabled={busy} aria-busy={busy} className={btnPrimary}>{busy?tr("بنراجع…"):tr("دخول الأدمن")}</button></form>;
  const download=(name:string,text:string,type:string)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();};
- return <section className="pb-28 pt-6" aria-label="لوحة الأدمن">
-  <div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">لوحة الإدارة</h2>{admin&&<p className="mt-0.5 max-w-[70vw] truncate text-xs font-medium text-[var(--dim)]" title={`${admin.name} · ${admin.roleLabel}${admin.committee?` · ${admin.committee}`:""}`}>{admin.name} · {admin.roleLabel}{admin.committee&&admin.committee!=="الموارد البشرية (HR)"?` · ${admin.committee}`:""}</p>}</div>
-   <button type="button" aria-label="خروج" title="خروج" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--accent)] transition hover:border-red-300 hover:text-red-600" onClick={()=>{void logoutApi(token).catch(()=>{});localStorage.removeItem("qwafel-admin-token");sessionWindow().__qwafelAdminToken="";localStorage.removeItem("qwafel-admin-profile");setAdmin(null);setToken("");onLogout?.();}}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button></div>
-  {acting&&<p role="status" className="mt-3 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold text-[var(--accent)]">بننفذ طلبك… استنى لحظة.</p>}
-  {msg&&<p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {msg}</p>}
-  {error&&<p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {error}</p>}
-  {showScopeNotice&&<div role="note" className="mt-3 flex items-start justify-between gap-3 rounded-xl bg-[var(--surface-alt)] p-3 text-sm text-[var(--dim)]"><p>بورد HR وليدر الفرع ونوابه يشوفوا كل حاجة. بورد أي لجنة تانية مسؤول عن لجنته بس: متطوعينها وتسجيلاتها في القوافل ويقبلها.</p><button type="button" aria-label="إغلاق التنبيه" title="إغلاق" className="shrink-0 rounded-full px-2 text-lg font-bold leading-none text-[var(--accent)]" onClick={dismissScopeNotice}>×</button></div>}
-  <BottomNav primary="volunteers" tab={tab} onChange={(k)=>{setTab(k);setSelectedVolunteerId(null);setSelectedEventId(null);setSelectedPhotos(null);}} items={[["volunteers","المتطوعين",ICONS.users,volunteers.length],["events","الفعاليات",ICONS.calendar],...(admin?.scopeAll?[["announcements","الإعلانات",ICONS.bell],["polls","الاستطلاعات",ICONS.chart],["feedback","الاقتراحات",ICONS.message,feedback.length]] as [string,string,string,number?][]:[]),...(admin?.role==="board"&&admin?.scopeAll?[["cadre","الكادر",ICONS.shield,cadre.length] as [string,string,string,number]]:[]),...(admin?.scopeAll?[["export","تصدير",ICONS.download]] as [string,string,string,number?][]:[])]}/>
+ return <section className="pb-28 pt-6" aria-label={tr("لوحة الأدمن")}>
+  <div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">{tr("لوحة الإدارة")}</h2>{admin&&<p className="mt-0.5 max-w-[70vw] truncate text-xs font-medium text-[var(--dim)]" title={`${admin.name} · ${tr(admin.roleLabel)}${admin.committee?` · ${tr(admin.committee)}`:""}`}>{admin.name} · {tr(admin.roleLabel)}{admin.committee&&admin.committee!=="الموارد البشرية (HR)"?` · ${tr(admin.committee)}`:""}</p>}</div>
+   <button type="button" aria-label={tr("خروج")} title={tr("خروج")} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--accent)] transition hover:border-red-300 hover:text-red-600" onClick={()=>{void logoutApi(token).catch(()=>{});localStorage.removeItem("qwafel-admin-token");sessionWindow().__qwafelAdminToken="";localStorage.removeItem("qwafel-admin-profile");setAdmin(null);setToken("");onLogout?.();}}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button></div>
+  {acting&&<p role="status" className="mt-3 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold text-[var(--accent)]">{tr("بننفذ طلبك… استنى لحظة.")}</p>}
+  {msg&&<p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {tr(msg)}</p>}
+  {error&&<p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {tr(error)}</p>}
+  {showScopeNotice&&<div role="note" className="mt-3 flex items-start justify-between gap-3 rounded-xl bg-[var(--surface-alt)] p-3 text-sm text-[var(--dim)]"><p>{tr("بورد HR وليدر الفرع ونوابه يشوفوا كل حاجة. بورد أي لجنة تانية مسؤول عن لجنته بس: متطوعينها وتسجيلاتها في القوافل ويقبلها.")}</p><button type="button" aria-label={tr("إغلاق التنبيه")} title={tr("إغلاق")} className="shrink-0 rounded-full px-2 text-lg font-bold leading-none text-[var(--accent)]" onClick={dismissScopeNotice}>×</button></div>}
+  <BottomNav primary="volunteers" tab={tab} onChange={(k)=>{setTab(k);setSelectedVolunteerId(null);setSelectedEventId(null);setSelectedPhotos(null);}} items={[["volunteers",tr("المتطوعين"),ICONS.users,volunteers.length],["events",tr("الفعاليات"),ICONS.calendar],...(admin?.scopeAll?[["announcements",tr("الإعلانات"),ICONS.bell],["polls",tr("الاستطلاعات"),ICONS.chart],["feedback",tr("الاقتراحات"),ICONS.message,feedback.length]] as [string,string,string,number?][]:[]),...(admin?.role==="board"&&admin?.scopeAll?[["cadre",tr("الكادر"),ICONS.shield,cadre.length] as [string,string,string,number]]:[]),...(admin?.scopeAll?[["export",tr("تصدير"),ICONS.download]] as [string,string,string,number?][]:[])]}/>
   <div className="mt-5 grid gap-3">
   {tab==="volunteers"&&(()=>{const selected=volunteers.find((v:Row)=>v.id===selectedVolunteerId); const decided=selected?(statusChoice[selected.id]||(selected.status==="approved"||selected.status==="rejected"?selected.status:null)):null; const rememberChoice=(st:string)=>{if(!selected)return;const next={...statusChoice,[selected.id]:st};setStatusChoice(next);try{localStorage.setItem("qwafel-admin-status-choice",JSON.stringify(next));}catch{}}; const chooseStatus=(st:string,ok:string)=>{if(!selected)return;void act(async()=>{await setVolunteerStatus(token,selected.id,st);rememberChoice(st);},ok);}; return selected?<>
-   <button className={btnGhost} onClick={()=>{setSelectedVolunteerId(null);setSelectedPhotos(null);}}>← رجوع لقائمة المتطوعين</button>
+   <button className={btnGhost} onClick={()=>{setSelectedVolunteerId(null);setSelectedPhotos(null);}}>{tr("← رجوع لقائمة المتطوعين")}</button>
    <article className="rounded-2xl border border-[var(--border)] p-4">
     <div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">{selected.name}</h3>
-    <p className="mt-1 text-sm text-[var(--dim)]">{selected.committee} · <span dir="ltr">{selected.phone}</span></p></div>
-    <span className="text-sm font-bold">{selected.status==="approved"?"مقبول":selected.status==="suspended"?"موقوف":selected.status==="rejected"?"مرفوض":"قيد المراجعة"}</span></div>
-    <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">{[["الإيميل",selected.email],["تاريخ الميلاد",selected.birth_date],["الجنسية",selected.nationality],["المحافظة",selected.governorate],["العنوان",selected.address],["الكلية والفرقة",selected.college],["التيشيرت",selected.tshirt],["الإتاحة",selected.availability],["الخبرة",selected.experience],["عايز يتعلم",selected.wants_to_learn],["الأهداف",selected.goals],["عرف عننا منين",selected.heard_from],["مشكلة صحية",selected.has_health_issue?"أيوه":"لا"],["تفاصيل الصحة",selected.health_issue_details],["مشكلة سفر",selected.travel_issue],["تفاصيل السفر",selected.travel_issue_details],["قريب الطوارئ",selected.emergency_name],["صلة القرابة",selected.emergency_relation],["رقم الطوارئ",selected.emergency_phone],["تاريخ التسجيل",selected.created_at]].filter(([,x]:Pair)=>x).map(([k,x]:Pair)=><p key={k} className="rounded-xl bg-[var(--surface-alt)] p-3"><strong>{k}:</strong> {String(x)}</p>)}</div>
+    <p className="mt-1 text-sm text-[var(--dim)]">{tr(selected.committee)} · <span dir="ltr">{selected.phone}</span></p></div>
+    <span className="text-sm font-bold">{selected.status==="approved"?tr("مقبول"):selected.status==="suspended"?tr("موقوف"):selected.status==="rejected"?tr("مرفوض"):tr("قيد المراجعة")}</span></div>
+    <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">{[[tr("الإيميل"),selected.email],[tr("تاريخ الميلاد"),selected.birth_date],[tr("الجنسية"),selected.nationality],[tr("المحافظة"),selected.governorate],[tr("العنوان"),selected.address],[tr("الكلية والفرقة"),selected.college],[tr("التيشيرت"),selected.tshirt],[tr("الإتاحة"),selected.availability],[tr("الخبرة"),selected.experience],[tr("عايز يتعلم"),selected.wants_to_learn],[tr("الأهداف"),selected.goals],[tr("عرف عننا منين"),selected.heard_from],[tr("مشكلة صحية"),selected.has_health_issue?tr("أيوه"):tr("لا")],[tr("تفاصيل الصحة"),selected.health_issue_details],[tr("مشكلة سفر"),selected.travel_issue],[tr("تفاصيل السفر"),selected.travel_issue_details],[tr("قريب الطوارئ"),selected.emergency_name],[tr("صلة القرابة"),selected.emergency_relation],[tr("رقم الطوارئ"),selected.emergency_phone],[tr("تاريخ التسجيل"),selected.created_at]].filter(([,x]:Pair)=>x).map(([k,x]:Pair)=><p key={k} className="rounded-xl bg-[var(--surface-alt)] p-3"><strong>{tr(k)}:</strong> {tr(x)}</p>)}</div>
     <div className="mt-4 grid gap-3 rounded-2xl bg-[var(--surface-alt)] p-4">
-     <div className="flex flex-wrap items-center gap-3"><AdminRating value={selected.rating} onRate={rating=>void act(()=>setVolunteerRating(token,selected.id,rating),"اتحفظ التقييم.")}/><span className="text-sm font-bold">عدد المشاركات: {selected.participation_count??0}</span></div>
-     <form key={`${selected.id}-${selected.admin_note||""}`} className="grid gap-2" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void act(()=>setVolunteerNote(token,selected.id,String(fd.get("note")||"")),"اتحفظ الموقف.");}}>
-      <label className={labelCls} htmlFor="admin-volunteer-note">موقف</label>
-      <textarea id="admin-volunteer-note" name="note" rows={3} defaultValue={selected.admin_note||""} className={inputCls} placeholder="اكتب موقف عن المتطوع…"/>
-      <button className={btnPrimary}>حفظ الموقف</button>
+     <div className="flex flex-wrap items-center gap-3"><AdminRating value={selected.rating} onRate={rating=>void act(()=>setVolunteerRating(token,selected.id,rating),tr("اتحفظ التقييم."))}/><span className="text-sm font-bold">{trf("عدد المشاركات: {0}", selected.participation_count??0)}</span></div>
+     <form key={`${selected.id}-${selected.admin_note||""}`} className="grid gap-2" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void act(()=>setVolunteerNote(token,selected.id,String(fd.get("note")||"")),tr("اتحفظ الموقف."));}}>
+      <label className={labelCls} htmlFor="admin-volunteer-note">{tr("موقف")}</label>
+      <textarea id="admin-volunteer-note" name="note" rows={3} defaultValue={selected.admin_note||""} className={inputCls} placeholder={tr("اكتب موقف عن المتطوع…")}/>
+      <button className={btnPrimary}>{tr("حفظ الموقف")}</button>
      </form>
-     <div className="rounded-xl bg-[var(--surface)] p-3 text-sm"><strong>الحضور والعقوبة:</strong> مرات الغياب {selected.absence_count??0} · {penaltyText(selected)}{selected.bannedEvents?.length?` · الفعاليات المحظورة: ${selected.bannedEvents.map((e:Row)=>e.title).join("، ")}`:""}
-      {((selected.absence_count||0)>0||selected.status==="suspended"||(selected.ban_events_remaining||0)>0)&&<button type="button" className={`${btnGhost} mr-2`} onClick={()=>{if(confirm("رفع الحظر/الإيقاف وتصفير عدّاد الغياب؟"))void act(()=>resetVolunteerPenalty(token,selected.id),"اترفع الحظر/الإيقاف واتصفّر عدّاد الغياب.");}}>رفع الحظر/الإيقاف</button>}
+     <div className="rounded-xl bg-[var(--surface)] p-3 text-sm"><strong>{tr("الحضور والعقوبة:")}</strong> {trf("مرات الغياب {0}", selected.absence_count??0)} · {penaltyText(selected)}{selected.bannedEvents?.length?trf(" · الفعاليات المحظورة: {0}", selected.bannedEvents.map((e:Row)=>e.title).join(tr("، "))):""}
+      {((selected.absence_count||0)>0||selected.status==="suspended"||(selected.ban_events_remaining||0)>0)&&<button type="button" className={`${btnGhost} mr-2`} onClick={()=>{if(confirm(tr("رفع الحظر/الإيقاف وتصفير عدّاد الغياب؟")))void act(()=>resetVolunteerPenalty(token,selected.id),tr("اترفع الحظر/الإيقاف واتصفّر عدّاد الغياب."));}}>{tr("رفع الحظر/الإيقاف")}</button>}
      </div>
-     <p className="text-xs text-[var(--dim)]">التقييم والموقف للإدارة بس، ومش بيظهروا للمتطوع. الحظر والإيقاف بيظهروا للمتطوع.</p>
+     <p className="text-xs text-[var(--dim)]">{tr("التقييم والموقف للإدارة بس، ومش بيظهروا للمتطوع. الحظر والإيقاف بيظهروا للمتطوع.")}</p>
     </div>
     <div className="mt-4 grid gap-3 sm:grid-cols-2">
-     {[["صورة البطاقة",selectedPhotos?.idPhoto],["الصورة الشخصية",selectedPhotos?.personalPhoto]].map(([label,src]:Pair)=>(
+     {[[tr("صورة البطاقة"),selectedPhotos?.idPhoto],[tr("الصورة الشخصية"),selectedPhotos?.personalPhoto]].map(([label,src]:Pair)=>(
       <div key={label} className="rounded-2xl border border-[var(--border)] p-3">
-       <strong className="mb-2 block">{label}</strong>
-       {src?<img src={src} alt={label} className="max-h-80 w-full rounded-xl object-contain bg-[var(--surface-alt)]"/>:<p className="text-sm text-[var(--dim)]">{selectedPhotos?"مفيش صورة مرفوعة.":"بنحمّل الصور…"}</p>}
+       <strong className="mb-2 block">{tr(label)}</strong>
+       {src?<img src={src} alt={tr(label)} className="max-h-80 w-full rounded-xl object-contain bg-[var(--surface-alt)]"/>:<p className="text-sm text-[var(--dim)]">{selectedPhotos?tr("مفيش صورة مرفوعة."):tr("بنحمّل الصور…")}</p>}
       </div>))}
     </div>
     <div className="mt-4 rounded-2xl bg-amber-50 p-4 text-sm font-bold text-amber-900">
-     الانترفيو: {selected.interview_status==="attended"?"حضر الانترفيو ✓":selected.interview_status==="skip_approved"?"اتخطى باعتماد الأدمن ✓":selected.interview_status==="skip_pending"?"متطوع قديم طالب تخطي — مستني اعتمادك":selected.interview_status==="required"?"متطوع جديد — لازم يسجل في انترفيو آخر سبت من الشهر ويحضره قبل أي تقديم":"مش مطلوب (متطوع من قبل النظام)"}
-     {selected.is_returning_volunteer?" · علّم في التسجيل إنه متطوع قديم وحضر قبل كده":""}
+     {tr("الانترفيو:")} {selected.interview_status==="attended"?tr("حضر الانترفيو ✓"):selected.interview_status==="skip_approved"?tr("اتخطى باعتماد الأدمن ✓"):selected.interview_status==="skip_pending"?tr("متطوع قديم طالب تخطي — مستني اعتمادك"):selected.interview_status==="required"?tr("متطوع جديد — لازم يسجل في انترفيو آخر سبت من الشهر ويحضره قبل أي تقديم"):tr("مش مطلوب (متطوع من قبل النظام)")}
+     {selected.is_returning_volunteer?tr(" · علّم في التسجيل إنه متطوع قديم وحضر قبل كده"):""}
      <div className="mt-3 flex flex-wrap gap-2">
-      {selected.interview_status==="skip_pending"&&<button className={btnPrimary} onClick={()=>void act(()=>setVolunteerInterview(token,selected.id,"skip_approve"),"اتعتمد تخطي الانترفيو والحساب اتعتمد.")}>اعتماد تخطي الانترفيو</button>}
-      {selected.interview_status!=="attended"&&<button className={btnGhost} onClick={()=>void act(()=>setVolunteerInterview(token,selected.id,"attended"),"اتسجل حضور الانترفيو والحساب اتعتمد.")}>حضر الانترفيو</button>}
-      {selected.interview_status!=="required"&&<button className={btnGhost} onClick={()=>void act(()=>setVolunteerInterview(token,selected.id,"required"),"بقى مطلوب منه يحضر الانترفيو.")}>طلب الانترفيو</button>}
+      {selected.interview_status==="skip_pending"&&<button className={btnPrimary} onClick={()=>void act(()=>setVolunteerInterview(token,selected.id,"skip_approve"),tr("اتعتمد تخطي الانترفيو والحساب اتعتمد."))}>{tr("اعتماد تخطي الانترفيو")}</button>}
+      {selected.interview_status!=="attended"&&<button className={btnGhost} onClick={()=>void act(()=>setVolunteerInterview(token,selected.id,"attended"),tr("اتسجل حضور الانترفيو والحساب اتعتمد."))}>{tr("حضر الانترفيو")}</button>}
+      {selected.interview_status!=="required"&&<button className={btnGhost} onClick={()=>void act(()=>setVolunteerInterview(token,selected.id,"required"),tr("بقى مطلوب منه يحضر الانترفيو."))}>{tr("طلب الانترفيو")}</button>}
      </div>
     </div>
-    {admin?.role==="board"&&admin?.scopeAll&&<form key={`${selected.id}-${selected.admin_role||""}-${selected.admin_board_rank||""}-${selected.admin_committee||""}`} className="mt-4 grid gap-3 rounded-2xl border border-[var(--border)] p-4" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const board=fd.get("board")==="board";void act(()=>setVolunteerRole(token,selected.id,board,String(fd.get("rank")||"leader"),String(fd.get("committee")||"")),"اتحفظ الدور.");}}>
-     <label className="grid gap-1">الدور
-      <FilterPicker label="الدور" title="الدور" name="board" defaultValue={selected.admin_role?"board":"volunteer"} onChange={(v,f)=>{const extra=f?.querySelector("[data-board-extra]") as HTMLElement|null;if(extra)extra.style.display=v==="board"?"grid":"none";}} options={[{value:"volunteer",label:"متطوع عادي"},{value:"board",label:"بورد"}]}/></label>
+    {admin?.role==="board"&&admin?.scopeAll&&<form key={`${selected.id}-${selected.admin_role||""}-${selected.admin_board_rank||""}-${selected.admin_committee||""}`} className="mt-4 grid gap-3 rounded-2xl border border-[var(--border)] p-4" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const board=fd.get("board")==="board";void act(()=>setVolunteerRole(token,selected.id,board,String(fd.get("rank")||"leader"),String(fd.get("committee")||"")),tr("اتحفظ الدور."));}}>
+     <label className="grid gap-1">{tr("الدور")}
+      <FilterPicker label={tr("الدور")} title={tr("الدور")} name="board" defaultValue={selected.admin_role?"board":"volunteer"} onChange={(v,f)=>{const extra=f?.querySelector("[data-board-extra]") as HTMLElement|null;if(extra)extra.style.display=v==="board"?"grid":"none";}} options={[{value:"volunteer",label:tr("متطوع عادي")},{value:"board",label:tr("بورد")}]}/></label>
      <div data-board-extra className="grid gap-3 sm:grid-cols-2" style={{display:selected.admin_role?"grid":"none"}}>
-      <label className="grid gap-1">ليدر ولا نائب؟
-       <FilterPicker label="ليدر ولا نائب؟" title="ليدر ولا نائب؟" name="rank" defaultValue={selected.admin_board_rank||"leader"} options={[{value:"leader",label:"ليدر"},{value:"deputy",label:"نائب"}]}/></label>
-      <label className="grid gap-1">يمسك لجنة إيه؟
-       <FilterPicker label="يمسك لجنة إيه؟" title="يمسك لجنة إيه؟" name="committee" searchable defaultValue={selected.admin_committee||selected.committee||""} options={[{value:"",label:"ليدر الفرع / نائب",note:"يشوف كل حاجة"},...COMMITTEES.filter(c=>c!=="أخرى").map(c=>({value:c,label:c,note:c==="الموارد البشرية (HR)"?"يشوف كل حاجة":undefined}))]}/></label>
+      <label className="grid gap-1">{tr("ليدر ولا نائب؟")}
+       <FilterPicker label={tr("ليدر ولا نائب؟")} title={tr("ليدر ولا نائب؟")} name="rank" defaultValue={selected.admin_board_rank||"leader"} options={[{value:"leader",label:tr("ليدر")},{value:"deputy",label:tr("نائب")}]}/></label>
+      <label className="grid gap-1">{tr("يمسك لجنة إيه؟")}
+       <FilterPicker label={tr("يمسك لجنة إيه؟")} title={tr("يمسك لجنة إيه؟")} name="committee" searchable defaultValue={selected.admin_committee||selected.committee||""} options={[{value:"",label:tr("ليدر الفرع / نائب"),note:tr("يشوف كل حاجة")},...COMMITTEES.filter(c=>c!=="أخرى").map(c=>({value:c,label:c,note:c==="الموارد البشرية (HR)"?tr("يشوف كل حاجة"):undefined}))]}/></label>
      </div>
-     <button className={btnPrimary}>حفظ الدور</button>
+     <button className={btnPrimary}>{tr("حفظ الدور")}</button>
     </form>}
     <div className="mt-4 flex flex-wrap gap-2">
-     {(!decided||decided==="approved")&&<button className={btnPrimary} disabled={decided==="approved"} onClick={()=>chooseStatus("approved","اتعتمد.")}>اعتماد{decided==="approved"?" ✓":""}</button>}
-     {(!decided||decided==="rejected")&&<button className={btnGhost} disabled={decided==="rejected"} onClick={()=>chooseStatus("rejected","اترفض.")}>رفض{decided==="rejected"?" ✓":""}</button>}
-     {(!decided||decided==="pending")&&<button className={btnGhost} disabled={decided==="pending"} onClick={()=>chooseStatus("pending","رجع قيد المراجعة.")}>قيد المراجعة{decided==="pending"?" ✓":""}</button>}
-     <button className={btnGhost} onClick={()=>void act(async()=>{await setVolunteerStatus(token,selected.id,"suspended");if(decided)rememberChoice(decided);},"اتوقف الحساب.")}>إيقاف الحساب</button>
-     <button className={btnGhost} onClick={()=>{const p=prompt("باسورد مؤقت جديد للمتطوع (6 على الأقل)");if(p)void act(()=>resetVolunteerPassword(token,selected.id,p),"اتعمل باسورد مؤقت.");}}>باسورد مؤقت</button>
+     {(!decided||decided==="approved")&&<button className={btnPrimary} disabled={decided==="approved"} onClick={()=>chooseStatus("approved",tr("اتعتمد."))}>{tr("اعتماد")}{decided==="approved"?" ✓":""}</button>}
+     {(!decided||decided==="rejected")&&<button className={btnGhost} disabled={decided==="rejected"} onClick={()=>chooseStatus("rejected",tr("اترفض."))}>{tr("رفض")}{decided==="rejected"?" ✓":""}</button>}
+     {(!decided||decided==="pending")&&<button className={btnGhost} disabled={decided==="pending"} onClick={()=>chooseStatus("pending",tr("رجع قيد المراجعة."))}>{tr("قيد المراجعة")}{decided==="pending"?" ✓":""}</button>}
+     <button className={btnGhost} onClick={()=>void act(async()=>{await setVolunteerStatus(token,selected.id,"suspended");if(decided)rememberChoice(decided);},tr("اتوقف الحساب."))}>{tr("إيقاف الحساب")}</button>
+     <button className={btnGhost} onClick={()=>{const p=prompt(tr("باسورد مؤقت جديد للمتطوع (6 على الأقل)"));if(p)void act(()=>resetVolunteerPassword(token,selected.id,p),tr("اتعمل باسورد مؤقت."));}}>{tr("باسورد مؤقت")}</button>
     </div>
    </article>
   </>:<>
    <div className="grid gap-2">
     <div className="relative">
-     <input className={`${inputCls} min-w-0 ps-11 pe-11 text-right`} type="search" aria-label="بحث بالاسم أو الرقم أو اللجنة" placeholder="دور بالاسم أو الرقم أو اللجنة" value={q} onChange={e=>setQ(e.target.value)}/>
+     <input className={`${inputCls} min-w-0 ps-11 pe-11 text-start`} type="search" aria-label={tr("بحث بالاسم أو الرقم أو اللجنة")} placeholder={tr("دور بالاسم أو الرقم أو اللجنة")} value={q} onChange={e=>setQ(e.target.value)}/>
      <svg className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
-     {q&&<button type="button" aria-label="مسح البحث" title="مسح" className="absolute end-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-lg font-bold leading-none text-[var(--dim)] hover:text-[var(--accent)]" onClick={()=>setQ("")}>×</button>}
+     {q&&<button type="button" aria-label={tr("مسح البحث")} title={tr("مسح")} className="absolute end-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-lg font-bold leading-none text-[var(--dim)] hover:text-[var(--accent)]" onClick={()=>setQ("")}>×</button>}
     </div>
     <div className="grid grid-cols-2 gap-2">
-     <FilterPicker label="فلترة بالحالة" title="الحالة" value={status} onChange={setStatus} options={[{value:"",label:"كل الحالات"},{value:"pending",label:"قيد المراجعة"},{value:"approved",label:"مقبول"},{value:"rejected",label:"مرفوض"},{value:"suspended",label:"موقوف"}]}/>
-     <FilterPicker label="فلترة باللجنة" title="اللجنة" value={committee} onChange={setCommittee} searchable options={[{value:"",label:"كل اللجان"},...COMMITTEES.map(c=>({value:c,label:c,count:committeeCounts[c]||0}))]}/>
+     <FilterPicker label={tr("فلترة بالحالة")} title={tr("الحالة")} value={status} onChange={setStatus} options={[{value:"",label:tr("كل الحالات")},{value:"pending",label:tr("قيد المراجعة")},{value:"approved",label:tr("مقبول")},{value:"rejected",label:tr("مرفوض")},{value:"suspended",label:tr("موقوف")}]}/>
+     <FilterPicker label={tr("فلترة باللجنة")} title={tr("اللجنة")} value={committee} onChange={setCommittee} searchable options={[{value:"",label:tr("كل اللجان")},...COMMITTEES.map(c=>({value:c,label:c,count:committeeCounts[c]||0}))]}/>
     </div>
-    <p aria-live="polite" className="px-1 text-xs font-medium text-[var(--dim)]">{searching?"بندور…":`${volunteers.length} متطوع`}</p>
+    <p aria-live="polite" className="px-1 text-xs font-medium text-[var(--dim)]">{searching?tr("بندور…"):trf("{0} متطوع", volunteers.length)}</p>
    </div>
-   {volunteers.map((v:Row)=><button key={v.id} type="button" onClick={async()=>{setSelectedVolunteerId(v.id);setSelectedPhotos(null);try{setSelectedPhotos(await fetchAdminVolunteerPhotos(token,v.id));}catch{setSelectedPhotos({});}}} className="w-full rounded-2xl border border-[var(--border)] p-4 text-right transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
+   {volunteers.map((v:Row)=><button key={v.id} type="button" onClick={async()=>{setSelectedVolunteerId(v.id);setSelectedPhotos(null);try{setSelectedPhotos(await fetchAdminVolunteerPhotos(token,v.id));}catch{setSelectedPhotos({});}}} className="w-full rounded-2xl border border-[var(--border)] p-4 text-start transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
     <strong className="block">{v.name}</strong>
-    <span className="mt-1 block text-sm text-[var(--dim)]">{v.committee} · <span dir="ltr">{v.phone}</span>{v.admin_role?" · 🛡️ بورد":""}{v.interview_status==="required"?" · ⏳ مستني الانترفيو":v.interview_status==="skip_pending"?" · ⏳ طلب تخطي انترفيو":""}</span>
+    <span className="mt-1 block text-sm text-[var(--dim)]">{tr(v.committee)} · <span dir="ltr">{v.phone}</span>{v.admin_role?tr(" · 🛡️ بورد"):""}{v.interview_status==="required"?tr(" · ⏳ مستني الانترفيو"):v.interview_status==="skip_pending"?tr(" · ⏳ طلب تخطي انترفيو"):""}</span>
    </button>)}
   </>;})()}
   {tab==="events"&&selectedEventId!==null&&(()=>{const e=content.events.find((x:Row)=>x.id===selectedEventId);return e?<EventDetails event={e} applicants={apps[e.id]||[]} onBack={()=>setSelectedEventId(null)}
-    actions={admin?.scopeAll?<><button className={btnPrimary} onClick={()=>{setEditEvent(e);setSelectedEventId(null);window.scrollTo({top:0,behavior:"smooth"});}}>✏️ تعديل الفعالية</button><button className={btnGhost} onClick={()=>{if(confirm("حذف الفعالية وطلباتها؟"))void act(async()=>{await adminDelete(token,"events",e.id);setSelectedEventId(null);},"اتحذفت.");}}>حذف</button></>:null}
+    actions={admin?.scopeAll?<><button className={btnPrimary} onClick={()=>{setEditEvent(e);setSelectedEventId(null);window.scrollTo({top:0,behavior:"smooth"});}}>{tr("✏️ تعديل الفعالية")}</button><button className={btnGhost} onClick={()=>{if(confirm(tr("حذف الفعالية وطلباتها؟")))void act(async()=>{await adminDelete(token,"events",e.id);setSelectedEventId(null);},tr("اتحذفت."));}}>{tr("حذف")}</button></>:null}
     attendanceActions={(a:Row,started:boolean)=><>
-      <button disabled={!started} className={a.attendance==="present"?btnPrimary:btnGhost} onClick={()=>void act(async()=>{await setApplicationAttendance(token,a.id,"present");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتسجل إنه جه.")}>✓ جه</button>
-      <button disabled={!started} className={a.attendance==="absent"?btnPrimary:btnGhost} onClick={()=>{if(confirm("تسجيل غياب؟ أول غياب بيحظر فعاليتين، وتكراره بيوقف الحساب."))void act(async()=>{await setApplicationAttendance(token,a.id,"absent");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتسجل إنه ما جاش واتطبقت القاعدة.");}}>✕ ما جاش</button>
-      {a.attendance&&<button disabled={!started} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationAttendance(token,a.id,null);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتمسح تسجيل الحضور.")}>مسح</button>}
+      <button disabled={!started} className={a.attendance==="present"?btnPrimary:btnGhost} onClick={()=>void act(async()=>{await setApplicationAttendance(token,a.id,"present");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتسجل إنه جه."))}>{tr("✓ جه")}</button>
+      <button disabled={!started} className={a.attendance==="absent"?btnPrimary:btnGhost} onClick={()=>{if(confirm(tr("تسجيل غياب؟ أول غياب بيحظر فعاليتين، وتكراره بيوقف الحساب.")))void act(async()=>{await setApplicationAttendance(token,a.id,"absent");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتسجل إنه ما جاش واتطبقت القاعدة."));}}>{tr("✕ ما جاش")}</button>
+      {a.attendance&&<button disabled={!started} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationAttendance(token,a.id,null);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتمسح تسجيل الحضور."))}>{tr("مسح")}</button>}
     </>}
-    applicantActions={(a:Row)=><>{admin?.scopeAll&&<span className="flex flex-wrap gap-1"><FilterPicker key={`${a.id}-${a.event_role||""}-${roleReset}`} label="دوره في الإيفنت" title="دوره في الإيفنت" defaultValue={a.event_role||""} onChange={v=>{const role=v||null;const committee=role&&role!=="event_leader"?(prompt("يمسك لجنة إيه في الإيفنت؟ اكتب اسم اللجنة",a.event_committee||a.committee||"")||""):undefined;if(role&&role!=="event_leader"&&!committee){setRoleReset(r=>r+1);return;}void act(async()=>{await setApplicationEventRole(token,a.id,role,committee);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحفظ دوره في الإيفنت.");}} options={[{value:"",label:"متطوع عادي في الإيفنت"},{value:"event_leader",label:"ليدر الإيفنت"},{value:"committee_leader",label:"ليدر لجنة في الإيفنت"},{value:"committee_deputy",label:"نائب لجنة في الإيفنت"}]}/></span>}<AdminRating value={a.rating} onRate={rating=>void act(async()=>{await setVolunteerRating(token,a.volunteer_id,rating);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحفظ التقييم.")}/>{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},"اتحدثت الحالة.")}>{st==="approved"?"اعتماد":st==="rejected"?"رفض":"مراجعة"}</button>)}</>}
+    applicantActions={(a:Row)=><>{admin?.scopeAll&&<span className="flex flex-wrap gap-1"><FilterPicker key={`${a.id}-${a.event_role||""}-${roleReset}`} label={tr("دوره في الإيفنت")} title={tr("دوره في الإيفنت")} defaultValue={a.event_role||""} onChange={v=>{const role=v||null;const committee=role&&role!=="event_leader"?(prompt(tr("يمسك لجنة إيه في الإيفنت؟ اكتب اسم اللجنة"),a.event_committee||a.committee||"")||""):undefined;if(role&&role!=="event_leader"&&!committee){setRoleReset(r=>r+1);return;}void act(async()=>{await setApplicationEventRole(token,a.id,role,committee);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتحفظ دوره في الإيفنت."));}} options={[{value:"",label:tr("متطوع عادي في الإيفنت")},{value:"event_leader",label:tr("ليدر الإيفنت")},{value:"committee_leader",label:tr("ليدر لجنة في الإيفنت")},{value:"committee_deputy",label:tr("نائب لجنة في الإيفنت")}]}/></span>}<AdminRating value={a.rating} onRate={rating=>void act(async()=>{await setVolunteerRating(token,a.volunteer_id,rating);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتحفظ التقييم."))}/>{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتحدثت الحالة."))}>{st==="approved"?tr("اعتماد"):st==="rejected"?tr("رفض"):tr("مراجعة")}</button>)}</>}
    />:null;})()}
   {tab==="events"&&selectedEventId===null&&<>
-   {admin?.scopeAll&&<><div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] p-4 text-sm"><span><strong>إيميلات الموافقة والشهادات</strong><span className="block text-[var(--dim)]">الإيميلات بتتجهز تلقائيًا — الإرسال لسه مش مفعّل.</span></span>
-   <button className={btnGhost} onClick={()=>void act(async()=>{const r=await processEmailOutbox(token) as Row;if(!r.configured)throw new Error("الإرسال لسه مش مفعّل، الإيميلات بتتجهز وتستنى التفعيل.");},"اتعالجت قائمة الإيميلات.")}>معالجة الإيميلات دلوقتي</button></div>
-   <form key={editEvent?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;const fd=new FormData(form);const d:Row=Object.fromEntries(fd.entries());try{await adminSaveEvent(token,{...d,id:editEvent?.id,capacity:d.capacity?Number(d.capacity):null});setMsg(editEvent?"اتعدلت الفعالية ✓":"اتحفظت الفعالية ✓");setError("");setEditEvent(null);form.reset();await load();}catch(err){setError(err instanceof Error?err.message:"حصلت مشكلة في حفظ الفعالية.");}}}>
-    <strong className="sm:col-span-2">{editEvent?`✏️ تعديل فعالية: ${editEvent.title}`:"فعالية أو قافلة جديدة"}</strong>
-    <input name="title" required defaultValue={editEvent?.title||""} className={inputCls} placeholder="العنوان"/>
-    <FilterPicker label="نوع الفعالية" title="نوع الفعالية" name="kind" defaultValue={editEvent?.kind||"convoy"} options={Object.entries(KIND_LABELS).map(([k,t])=>({value:k,label:t}))}/>
-    <label className="grid gap-1 text-sm font-semibold">تاريخ البداية<input name="date" type="date" required defaultValue={editEvent?.date||""} className={inputCls}/></label>
-    <label className="grid gap-1 text-sm font-semibold">تاريخ النهاية (لو أكتر من يوم)<input name="end_date" type="date" defaultValue={editEvent?.end_date||editEvent?.date||""} className={inputCls}/></label>
-    <input name="time" defaultValue={editEvent?.time||""} className={inputCls} placeholder="الوقت"/>
-    <input name="location" defaultValue={editEvent?.location||""} className={inputCls} placeholder="المكان"/>
-    <input name="capacity" type="number" min="1" defaultValue={editEvent?.capacity||""} className={inputCls} placeholder="العدد المطلوب"/>
-    <textarea name="description" defaultValue={editEvent?.description||""} className={`${inputCls} sm:col-span-2`} placeholder="الوصف"/>
-    <button className={btnPrimary}>{editEvent?"حفظ التعديل":"حفظ"}</button>{editEvent&&<button type="button" className={btnGhost} onClick={()=>setEditEvent(null)}>إلغاء التعديل</button>}
+   {admin?.scopeAll&&<><div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] p-4 text-sm"><span><strong>{tr("إيميلات الموافقة والشهادات")}</strong><span className="block text-[var(--dim)]">{tr("الإيميلات بتتجهز تلقائيًا — الإرسال لسه مش مفعّل.")}</span></span>
+   <button className={btnGhost} onClick={()=>void act(async()=>{const r=await processEmailOutbox(token) as Row;if(!r.configured)throw new Error(tr("الإرسال لسه مش مفعّل، الإيميلات بتتجهز وتستنى التفعيل."));},tr("اتعالجت قائمة الإيميلات."))}>{tr("معالجة الإيميلات دلوقتي")}</button></div>
+   <form key={editEvent?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;const fd=new FormData(form);const d:Row=Object.fromEntries(fd.entries());try{await adminSaveEvent(token,{...d,id:editEvent?.id,capacity:d.capacity?Number(d.capacity):null});setMsg(editEvent?tr("اتعدلت الفعالية ✓"):tr("اتحفظت الفعالية ✓"));setError("");setEditEvent(null);form.reset();await load();}catch(err){setError(err instanceof Error?err.message:tr("حصلت مشكلة في حفظ الفعالية."));}}}>
+    <strong className="sm:col-span-2">{editEvent?trf("✏️ تعديل فعالية: {0}", editEvent.title):tr("فعالية أو قافلة جديدة")}</strong>
+    <input name="title" required defaultValue={editEvent?.title||""} className={inputCls} placeholder={tr("العنوان")}/>
+    <FilterPicker label={tr("نوع الفعالية")} title={tr("نوع الفعالية")} name="kind" defaultValue={editEvent?.kind||"convoy"} options={Object.entries(KIND_LABELS).map(([k,t])=>({value:k,label:t}))}/>
+    <label className="grid gap-1 text-sm font-semibold">{tr("تاريخ البداية")}<input name="date" type="date" required defaultValue={editEvent?.date||""} className={inputCls}/></label>
+    <label className="grid gap-1 text-sm font-semibold">{tr("تاريخ النهاية (لو أكتر من يوم)")}<input name="end_date" type="date" defaultValue={editEvent?.end_date||editEvent?.date||""} className={inputCls}/></label>
+    <input name="time" defaultValue={editEvent?.time||""} className={inputCls} placeholder={tr("الوقت")}/>
+    <input name="location" defaultValue={editEvent?.location||""} className={inputCls} placeholder={tr("المكان")}/>
+    <input name="capacity" type="number" min="1" defaultValue={editEvent?.capacity||""} className={inputCls} placeholder={tr("العدد المطلوب")}/>
+    <textarea name="description" defaultValue={editEvent?.description||""} className={`${inputCls} sm:col-span-2`} placeholder={tr("الوصف")}/>
+    <button className={btnPrimary}>{editEvent?tr("حفظ التعديل"):tr("حفظ")}</button>{editEvent&&<button type="button" className={btnGhost} onClick={()=>setEditEvent(null)}>{tr("إلغاء التعديل")}</button>}
    </form></>}
    {content.events.map((e:Row)=><article key={e.id} role="button" tabIndex={0} onClick={async()=>{const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}} onKeyDown={ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();(ev.currentTarget as HTMLElement).click();}}} className="cursor-pointer rounded-2xl border border-[var(--border)] p-4 transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
-    <strong>{e.title}</strong><p className="text-sm text-[var(--dim)]">{KIND_LABELS[e.kind]??e.kind} · {formatDateRangeAr(e.date,e.end_date)} · {e.approvedCount} مقبول · {e.pendingCount} قيد المراجعة</p>
+    <strong>{e.title}</strong><p className="text-sm text-[var(--dim)]">{kindLabel(e.kind,isEn())} · {dateRangeLabel(e.date,e.end_date)} · {trf("{0} مقبول · {1} قيد المراجعة", e.approvedCount, e.pendingCount)}</p>
     <div className="mt-2 flex flex-wrap gap-2">
-     {admin?.scopeAll&&<button className={btnPrimary} onClick={ev=>{ev.stopPropagation();setEditEvent(e);window.scrollTo({top:0,behavior:"smooth"});}}>✏️ تعديل الفعالية</button>}
-     <button className={btnGhost} onClick={async ev=>{ev.stopPropagation();const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));setSelectedEventId(e.id);}}>المتقدمين</button>
-     {admin?.scopeAll&&<button className={btnGhost} onClick={ev=>{ev.stopPropagation();if(confirm("حذف الفعالية وطلباتها؟"))void act(()=>adminDelete(token,"events",e.id),"اتحذفت.");}}>حذف</button>}</div>
+     {admin?.scopeAll&&<button className={btnPrimary} onClick={ev=>{ev.stopPropagation();setEditEvent(e);window.scrollTo({top:0,behavior:"smooth"});}}>{tr("✏️ تعديل الفعالية")}</button>}
+     <button className={btnGhost} onClick={async ev=>{ev.stopPropagation();const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));setSelectedEventId(e.id);}}>{tr("المتقدمين")}</button>
+     {admin?.scopeAll&&<button className={btnGhost} onClick={ev=>{ev.stopPropagation();if(confirm(tr("حذف الفعالية وطلباتها؟")))void act(()=>adminDelete(token,"events",e.id),tr("اتحذفت."));}}>{tr("حذف")}</button>}</div>
     {(apps[e.id]||[]).map((a:Row)=><div key={a.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
-      <span>{a.name} · {a.committee} · <span dir="ltr">{a.phone}</span> · {a.status}</span>
-      <span className="flex gap-1">{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps({...apps,[e.id]:r.applications});},"اتحدثت الحالة.")}>{st==="approved"?"اعتماد":st==="rejected"?"رفض":"مراجعة"}</button>)}</span></div>)}
+      <span>{a.name} · {tr(a.committee)} · <span dir="ltr">{a.phone}</span> · {eventStatusLabel(a.status)}</span>
+      <span className="flex gap-1">{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps({...apps,[e.id]:r.applications});},tr("اتحدثت الحالة."))}>{st==="approved"?tr("اعتماد"):st==="rejected"?tr("رفض"):tr("مراجعة")}</button>)}</span></div>)}
    </article>)}
   </>}
   {tab==="announcements"&&admin?.scopeAll&&<>
    <PushBroadcastCard token={token}/>
-   <form className="grid gap-3 rounded-2xl border border-[var(--border)] p-4" onSubmit={e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget).entries());void act(()=>adminCreateAnnouncement(token,d),"اتنشر الإعلان.");e.currentTarget.reset();}}>
-    <input name="title" required className={inputCls} placeholder="عنوان الإعلان"/>
-    <textarea name="body" required rows={4} className={inputCls} placeholder="نص الإعلان"/>
-    <FilterPicker label="الإعلان يروح لمين؟" title="الإعلان يروح لمين؟" name="audience" searchable defaultValue="all" options={[{value:"all",label:"كل المتطوعين"},...COMMITTEES.map(c=>({value:c,label:c}))]}/>
-    <button className={btnPrimary}>نشر</button></form>
+   <form className="grid gap-3 rounded-2xl border border-[var(--border)] p-4" onSubmit={e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget).entries());void act(()=>adminCreateAnnouncement(token,d),tr("اتنشر الإعلان."));e.currentTarget.reset();}}>
+    <input name="title" required className={inputCls} placeholder={tr("عنوان الإعلان")}/>
+    <textarea name="body" required rows={4} className={inputCls} placeholder={tr("نص الإعلان")}/>
+    <FilterPicker label={tr("الإعلان يروح لمين؟")} title={tr("الإعلان يروح لمين؟")} name="audience" searchable defaultValue="all" options={[{value:"all",label:tr("كل المتطوعين")},...COMMITTEES.map(c=>({value:c,label:c}))]}/>
+    <button className={btnPrimary}>{tr("نشر")}</button></form>
    {content.announcements.map((a:Row)=><article key={a.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{a.title}</strong>
-    <p className="text-sm text-[var(--dim)]">{a.body} · {a.audience==="all"?"الكل":a.audience}</p>
-    <button className={`${btnGhost} mt-2`} onClick={()=>void act(()=>adminDelete(token,"announcements",a.id),"اتحذف.")}>حذف</button></article>)}
+    <p className="text-sm text-[var(--dim)]">{a.body} · {a.audience==="all"?tr("الكل"):tr(a.audience)}</p>
+    <button className={`${btnGhost} mt-2`} onClick={()=>void act(()=>adminDelete(token,"announcements",a.id),tr("اتحذف."))}>{tr("حذف")}</button></article>)}
   </>}
   {tab==="polls"&&<>
-   <form className="grid gap-3 rounded-2xl border border-[var(--border)] p-4" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void act(()=>adminCreatePoll(token,{question:fd.get("question"),options:String(fd.get("options")).split("\n")}),"اتعمل الاستطلاع.");e.currentTarget.reset();}}>
-    <input name="question" required className={inputCls} placeholder="سؤال الاستطلاع"/>
-    <textarea name="options" required rows={4} className={inputCls} placeholder={"كل اختيار في سطر\nاختيار 1\nاختيار 2"}/>
-    <button className={btnPrimary}>إنشاء</button></form>
+   <form className="grid gap-3 rounded-2xl border border-[var(--border)] p-4" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void act(()=>adminCreatePoll(token,{question:fd.get("question"),options:String(fd.get("options")).split("\n")}),tr("اتعمل الاستطلاع."));e.currentTarget.reset();}}>
+    <input name="question" required className={inputCls} placeholder={tr("سؤال الاستطلاع")}/>
+    <textarea name="options" required rows={4} className={inputCls} placeholder={tr("كل اختيار في سطر\nاختيار 1\nاختيار 2")}/>
+    <button className={btnPrimary}>{tr("إنشاء")}</button></form>
    {content.polls.map((p:Row)=><article key={p.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{p.question}</strong>
     <p className="text-sm text-[var(--dim)]">{p.options.map((o:Row)=>`${o.label}: ${o.votes}`).join(" · ")}</p>
-    <div className="mt-2 flex gap-2"><button className={btnGhost} onClick={()=>void act(()=>adminPollStatus(token,p.id,p.status==="open"?"closed":"open"),"اتحدث.")}>{p.status==="open"?"قفل":"فتح"}</button>
-    <button className={btnGhost} onClick={()=>void act(()=>adminDelete(token,"polls",p.id),"اتحذف.")}>حذف</button></div></article>)}
+    <div className="mt-2 flex gap-2"><button className={btnGhost} onClick={()=>void act(()=>adminPollStatus(token,p.id,p.status==="open"?"closed":"open"),tr("اتحدث."))}>{p.status==="open"?tr("قفل"):tr("فتح")}</button>
+    <button className={btnGhost} onClick={()=>void act(()=>adminDelete(token,"polls",p.id),tr("اتحذف."))}>{tr("حذف")}</button></div></article>)}
   </>}
   {tab==="feedback"&&feedback.map((f:Row)=><article key={f.id} className="rounded-2xl border border-[var(--border)] p-4">
-    <strong>{f.kind==="complaint"?"شكوى":"اقتراح"} — {f.name}</strong><p className="text-sm text-[var(--dim)]">{f.committee} · <span dir="ltr">{f.phone}</span></p><p className="mt-1">{f.message}</p></article>)}
+    <strong>{f.kind==="complaint"?tr("شكوى"):tr("اقتراح")} — {f.name}</strong><p className="text-sm text-[var(--dim)]">{tr(f.committee)} · <span dir="ltr">{f.phone}</span></p><p className="mt-1">{f.message}</p></article>)}
   {tab==="cadre"&&admin?.role==="board"&&admin?.scopeAll&&<>
-   <form key={editCadre?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();const d:Row=Object.fromEntries(new FormData(e.currentTarget).entries());void act(()=>saveCadre(token,{...d,id:editCadre?.id}),"اتحفظ الكادر.");setEditCadre(null);e.currentTarget.reset();}}>
-    <strong className="sm:col-span-2">{editCadre?"تعديل كادر":"إضافة كادر"}</strong>
-    <input name="name" required defaultValue={editCadre?.name||""} className={inputCls} placeholder="الاسم"/>
-    <input name="email" type="email" required defaultValue={editCadre?.email||""} className={inputCls} placeholder="الإيميل"/>
-    <FilterPicker label="دور الكادر" title="دور الكادر" name="role" defaultValue={editCadre?.role||"project"} options={[{value:"project",label:"قائد الإيفنت",note:"لجنته بس"},{value:"board",label:"بورد",note:"لجنته بس، وHR ومن غير لجنة يشوف الكل"}]}/>
-    <FilterPicker label="لجنة الكادر" title="لجنة الكادر" name="committee" searchable defaultValue={editCadre?.committee||""} options={[{value:"",label:"من غير لجنة",note:"ليدر فرع / نائب"},...COMMITTEES.map(c=>({value:c,label:c}))]}/>
-    <input name="password" type="password" className={inputCls} placeholder={editCadre?"باسورد جديد (اختياري)":"الباسورد"} dir="ltr"/>
-    <button className={btnPrimary}>{editEvent?"حفظ التعديل":"حفظ"}</button>{editCadre&&<button type="button" className={btnGhost} onClick={()=>setEditCadre(null)}>إلغاء التعديل</button>}
+   <form key={editCadre?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();const d:Row=Object.fromEntries(new FormData(e.currentTarget).entries());void act(()=>saveCadre(token,{...d,id:editCadre?.id}),tr("اتحفظ الكادر."));setEditCadre(null);e.currentTarget.reset();}}>
+    <strong className="sm:col-span-2">{editCadre?tr("تعديل كادر"):tr("إضافة كادر")}</strong>
+    <input name="name" required defaultValue={editCadre?.name||""} className={inputCls} placeholder={tr("الاسم")}/>
+    <input name="email" type="email" required defaultValue={editCadre?.email||""} className={inputCls} placeholder={tr("الإيميل")}/>
+    <FilterPicker label={tr("دور الكادر")} title={tr("دور الكادر")} name="role" defaultValue={editCadre?.role||"project"} options={[{value:"project",label:tr("قائد الإيفنت"),note:tr("لجنته بس")},{value:"board",label:tr("بورد"),note:tr("لجنته بس، وHR ومن غير لجنة يشوف الكل")}]}/>
+    <FilterPicker label={tr("لجنة الكادر")} title={tr("لجنة الكادر")} name="committee" searchable defaultValue={editCadre?.committee||""} options={[{value:"",label:tr("من غير لجنة"),note:tr("ليدر فرع / نائب")},...COMMITTEES.map(c=>({value:c,label:c}))]}/>
+    <input name="password" type="password" className={inputCls} placeholder={editCadre?tr("باسورد جديد (اختياري)"):tr("الباسورد")} dir="ltr"/>
+    <button className={btnPrimary}>{editEvent?tr("حفظ التعديل"):tr("حفظ")}</button>{editCadre&&<button type="button" className={btnGhost} onClick={()=>setEditCadre(null)}>{tr("إلغاء التعديل")}</button>}
    </form>
    {cadre.map((c:Row)=><article key={c.id} className="rounded-2xl border border-[var(--border)] p-4">
-    <div className="flex flex-wrap justify-between gap-2"><strong>{c.name}</strong><span className="text-sm font-bold">{c.roleLabel}</span></div>
-    <p className="text-sm text-[var(--dim)]">{c.email}{c.committee?` · ${c.committee}`:" · ليدر فرع / نائب"}</p>
-    <div className="mt-2 flex flex-wrap gap-2"><button className={btnGhost} onClick={()=>setEditCadre(c)}>تعديل</button>
-    <button className={btnGhost} onClick={()=>{if(confirm("حذف الكادر ده؟"))void act(()=>deleteCadre(token,c.id),"اتحذف الكادر.");}}>حذف</button></div>
+    <div className="flex flex-wrap justify-between gap-2"><strong>{c.name}</strong><span className="text-sm font-bold">{tr(c.roleLabel)}</span></div>
+    <p className="text-sm text-[var(--dim)]">{c.email}{c.committee?` · ${tr(c.committee)}`:tr(" · ليدر فرع / نائب")}</p>
+    <div className="mt-2 flex flex-wrap gap-2"><button className={btnGhost} onClick={()=>setEditCadre(c)}>{tr("تعديل")}</button>
+    <button className={btnGhost} onClick={()=>{if(confirm(tr("حذف الكادر ده؟")))void act(()=>deleteCadre(token,c.id),tr("اتحذف الكادر."));}}>{tr("حذف")}</button></div>
    </article>)}
   </>}
   {tab==="export"&&<><MfaCard token={token} admin={admin} onChange={()=>void load()}/><div className="grid gap-3 rounded-2xl border border-[var(--border)] p-4">
-    <p className="text-sm text-[var(--dim)]">نسخة احتياطية وقائمة متطوعين، من غير باسوردات أو هاشات أو صور مستندات.</p>
-    <button className={btnPrimary} onClick={async()=>download("qwafel-backup.json",JSON.stringify(await fetchExport(token),null,2),"application/json")}>تنزيل نسخة JSON</button>
-    <button className={btnGhost} onClick={()=>{const rows=[["الاسم","الموبايل","الإيميل","اللجنة","الحالة"],...volunteers.map((v:Row)=>[v.name,v.phone,v.email,v.committee,v.status])];
-      download("volunteers.csv","\ufeff"+rows.map(r=>r.map((x:Row)=>`"${String(x??"").replaceAll('"','""')}"`).join(",")).join("\n"),"text/csv");}}>تنزيل المتطوعين Excel/CSV</button>
+    <p className="text-sm text-[var(--dim)]">{tr("نسخة احتياطية وقائمة متطوعين، من غير باسوردات أو هاشات أو صور مستندات.")}</p>
+    <button className={btnPrimary} onClick={async()=>download("qwafel-backup.json",JSON.stringify(await fetchExport(token),null,2),"application/json")}>{tr("تنزيل نسخة JSON")}</button>
+    <button className={btnGhost} onClick={()=>{const rows=[[tr("الاسم"),tr("الموبايل"),tr("الإيميل"),tr("اللجنة"),tr("الحالة")],...volunteers.map((v:Row)=>[v.name,v.phone,v.email,v.committee,v.status])];
+      download("volunteers.csv","\ufeff"+rows.map(r=>r.map((x:Row)=>`"${String(x??"").replaceAll('"','""')}"`).join(",")).join("\n"),"text/csv");}}>{tr("تنزيل المتطوعين Excel/CSV")}</button>
   </div></>}
   </div>
  </section>;
