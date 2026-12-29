@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { sliderDeparture, sliderOrganization, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, atharDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE, imgSrcSet } from "./site-data";
+import { sliderDeparture, sliderOrganization, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, campDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE, imgSrcSet } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
 import { PrefsProvider, usePrefs } from "./prefs";
 import { tr, trf, isEn, dateLabel, dateRangeLabel } from "./i18n";
@@ -711,7 +711,7 @@ function PublicSite() {
   const L = (ar: string, enText: string) => (en ? enText : ar);
   const [menuOpen,setMenuOpen]=useState(false);
   const [portalOpen,setPortalOpen]=useState(()=>typeof window!=="undefined"&&window.location.hash==="#portal");
-  const [atharOpen,setAtharOpen]=useState(false);
+  const [campOpen,setCampOpen]=useState(false);
   const [heroCtaVisible,setHeroCtaVisible]=useState(true);
   const [blogOpen,setBlogOpen]=useState(false);
   const touchStart=useRef<{x:number;y:number;skip:boolean}|null>(null);
@@ -727,7 +727,7 @@ function PublicSite() {
   },[]);
   const openPortal=()=>{setPortalOpen(true);try{history.replaceState(null,"","#portal");}catch{}};
   const closePortal=()=>{setPortalOpen(false);try{history.replaceState(null,"",window.location.pathname+window.location.search);}catch{}};
-  const openAthar=()=>{setAtharOpen(true);window.setTimeout(()=>document.getElementById("athar")?.scrollIntoView({behavior:"smooth",block:"start"}),60);};
+  const openDonate=()=>{setCampOpen(true);window.setTimeout(()=>document.getElementById("athar")?.scrollIntoView({behavior:"smooth",block:"start"}),60);};
   const [eventFilter, setEventFilter] = useState<string>("all");
   const [selectedEvent,setSelectedEvent]=useState<Row|null>(null);
 
@@ -836,7 +836,7 @@ function PublicSite() {
                 onClick={l.href==="#portal"?(e)=>{e.preventDefault();openPortal();}:undefined}
                 className="whitespace-nowrap rounded-full px-3 py-2 text-sm text-[var(--dim)] transition hover:bg-[var(--brand-50)] hover:text-[var(--accent)]"
               >
-                {en ? ({"#about":"About","#events":"Events","#athar":"Athar Nara","#portal":"Volunteer Portal","#branch":"Branch & Contact"} as Record<string,string>)[l.href] ?? l.label : l.label}
+                {en ? ({"#about":"About","#events":"Events","#athar":"Donate","#portal":"Volunteer Portal","#branch":"Branch & Contact"} as Record<string,string>)[l.href] ?? l.label : l.label}
               </a>
             ))}
           </nav>
@@ -852,7 +852,7 @@ function PublicSite() {
             <span aria-hidden={heroCtaVisible} className={`flex items-center gap-2 overflow-hidden transition-all duration-300 ${heroCtaVisible?"pointer-events-none max-w-0 -translate-y-1 opacity-0 sm:max-w-[220px]":"max-w-[220px] translate-y-0 opacity-100"}`}>
               <a
                 href="#athar" tabIndex={heroCtaVisible?-1:undefined}
-                onClick={(e)=>{e.preventDefault();openAthar();}}
+                onClick={(e)=>{e.preventDefault();openDonate();}}
                 aria-label={L("تبرع","Donate")}
                 className={`${btnAmber} !min-h-10 whitespace-nowrap !px-3 !py-1.5 text-[13px] sm:!px-4 sm:text-sm`}
               >
@@ -869,7 +869,7 @@ function PublicSite() {
           </div>
         </div>
         {menuOpen&&<nav aria-label={L("قائمة الموبايل","Mobile menu")} className="border-t border-[var(--border)]/60 px-4 py-2 xl:hidden">
-          {NAV_LINKS.map(l=><a key={l.href} href={l.href} onClick={(e)=>{setMenuOpen(false);if(l.href==="#portal"){e.preventDefault();openPortal();}}} className="block rounded-xl px-3 py-2.5 font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">{en ? ({"#about":"About","#events":"Events","#athar":"Athar Nara","#portal":"Volunteer Portal","#branch":"Branch & Contact"} as Record<string,string>)[l.href] ?? l.label : l.label}</a>)}
+          {NAV_LINKS.map(l=><a key={l.href} href={l.href} onClick={(e)=>{setMenuOpen(false);if(l.href==="#portal"){e.preventDefault();openPortal();}}} className="block rounded-xl px-3 py-2.5 font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">{en ? ({"#about":"About","#events":"Events","#athar":"Donate","#portal":"Volunteer Portal","#branch":"Branch & Contact"} as Record<string,string>)[l.href] ?? l.label : l.label}</a>)}
           <button type="button" onClick={()=>{setMenuOpen(false);setBlogOpen(true);}} className="block w-full rounded-xl px-3 py-2.5 text-start font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">{L("حكايات القوافل","Convoy Stories")}</button>
           <a href="#privacy" onClick={()=>setMenuOpen(false)} className="block rounded-xl px-3 py-2.5 font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">{L("سياسة الخصوصية","Privacy Policy")}</a>
           <div className="flex gap-2 px-3 py-2.5">
@@ -1054,47 +1054,35 @@ function PublicSite() {
       </section>
 
 
-      {/* حملة أثر نرى: كارت مختصر، والتفاصيل للي عايز يتبرع */}
+      {/* التبرع: كامب الوادي الحملة الشغالة، وأثر نرى تمت الحمد لله */}
       <section id="athar" className="scroll-mt-20 bg-[var(--surface)] py-6 lg:py-8">
-        <div className="mx-auto w-full max-w-6xl px-3 sm:px-4">
+        <div className="mx-auto grid w-full max-w-6xl gap-4 px-3 sm:px-4">
           <div className={`${cardCls} !p-4 sm:!p-5`}>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <h2 className="font-[family-name:var(--font-display)] text-xl font-bold">{L("حملة أثر نرى","Athar Nara Campaign")}</h2>
-              <p className="text-sm font-bold text-[var(--accent-deep)] dark:text-[var(--text)]">
-                {en?`Raised ${arNum(1400)} of ${arNum(3000)} EGP (${arNum(46.7)}%) · ${arNum(1600)} to go`:`اتجمع ${arNum(1400)} من ${arNum(3000)} جنيه (${arNum(46.7)}٪) · فاضل ${arNum(1600)}`}
-              </p>
+              <h2 className="font-[family-name:var(--font-display)] text-xl font-bold">{L("حملة كامب الوادي","Wadi Camp Campaign")}</h2>
+              <span className="rounded-full bg-[var(--teal)] px-2.5 py-0.5 text-[13px] font-bold text-white">{L("الحملة الشغالة الآن","Active now")}</span>
             </div>
-            <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-              {L("حملة مستقلة لعمليات العيون، منفصلة عن تبرعات كامب الوادي.","An independent campaign for eye surgeries, separate from Wadi camp donations.")}
+            <p className="mt-2 text-sm font-bold text-[var(--accent-deep)] dark:text-[var(--text)]">
+              {en?`Goal ${arNum(10000)} EGP · share ${arNum(50)} EGP`:`هدف الحملة ${arNum(10000)} جنيه · قيمة السهم ${arNum(50)} جنيه`}
             </p>
-            <div
-              className="mt-3 h-2.5 overflow-hidden rounded-full bg-[var(--brand-50)]"
-              role="progressbar"
-              aria-label={L("تقدم حملة أثر نرى","Athar Nara campaign progress")}
-              aria-valuemin={0}
-              aria-valuemax={3000}
-              aria-valuenow={1400}
-            >
-              <div className="h-full rounded-full bg-[var(--teal)]" style={{ width: `${(1400 / 3000) * 100}%` }} />
-            </div>
-            <p className="mt-2 text-xs text-[var(--dim)]">{L("آخر تحديث لأرقام الحملة: 20 ديسمبر 2026","Campaign figures last updated: 20 December 2026")}</p>
+            <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+              {L("كامب الوادي من 28 لـ30 يناير 2027. تبرعك بيدعم تجهيز الكامب وخدمة الأهالي هناك.","Wadi Camp runs 28-30 January 2027. Your donation supports preparing the camp and serving people there.")}
+            </p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <a href={atharDonateHref} target="_blank" rel="noreferrer" className={btnAmber}>
+              <a href={campDonateHref} target="_blank" rel="noreferrer" className={btnAmber}>
                 <Icon d={ICONS.heart} />
-                {L("اتبرع لحملة أثر نرى واتساب","Donate to Athar Nara on WhatsApp")}
+                {L("اتبرع لكامب الوادي واتساب","Donate to Wadi Camp on WhatsApp")}
               </a>
-              <button type="button" aria-expanded={atharOpen} onClick={()=>setAtharOpen(v=>!v)} className={btnGhost}>
-                {atharOpen ? L("إخفاء التفاصيل","Hide details") : L("تفاصيل الحملة","Campaign details")}
+              <button type="button" aria-expanded={campOpen} onClick={()=>setCampOpen(v=>!v)} className={btnGhost}>
+                {campOpen ? L("إخفاء التفاصيل","Hide details") : L("تفاصيل الحملة","Campaign details")}
               </button>
             </div>
-            {atharOpen && (
+            {campOpen && (
               <div className="mt-5">
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3">
                   {[
-                    { t: L("الهدف","Goal"), s: `${arNum(3000)} ${L("جنيه","EGP")}` },
-                    { t: L("قيمة السهم","Share value"), s: `${arNum(100)} ${L("جنيه","EGP")}` },
-                    { t: L("اتجمع","Raised"), s: `${arNum(1400)} ${L("جنيه","EGP")} (${arNum(14)} ${L("سهم","shares")})` },
-                    { t: L("فاضل","Remaining"), s: `${arNum(1600)} ${L("جنيه","EGP")} (${arNum(16)} ${L("سهم","shares")})` },
+                    { t: L("الهدف","Goal"), s: `${arNum(10000)} ${L("جنيه","EGP")}` },
+                    { t: L("قيمة السهم","Share value"), s: `${arNum(50)} ${L("جنيه","EGP")}` },
                   ].map((f) => (
                     <div key={f.t} className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--brand-50)]/60 p-4 text-center">
                       <h3 className="text-sm font-bold text-[var(--dim)]">{f.t}</h3>
@@ -1103,14 +1091,23 @@ function PublicSite() {
                   ))}
                 </div>
                 <p className="mt-4 text-sm leading-relaxed text-[var(--dim)]">
-                  {L("التبرع بيتم بالتواصل مع واتساب الفرع وتحديد إن التبرع لحملة أثر نرى.","To donate, contact the branch on WhatsApp and mention that your donation is for the Athar Nara campaign.")}
+                  {L("التبرع بيتم بالتواصل مع واتساب الفرع وتحديد إن التبرع لكامب الوادي.","To donate, contact the branch on WhatsApp and mention that your donation is for Wadi Camp.")}
                 </p>
-                <a href={atharDonateHref} target="_blank" rel="noreferrer" className={`${btnAmber} mt-3`}>
+                <a href={campDonateHref} target="_blank" rel="noreferrer" className={`${btnAmber} mt-3`}>
                   <Icon d={ICONS.heart} />
                   {L("اتبرع عن طريق واتساب الفرع","Donate via branch WhatsApp")}
                 </a>
               </div>
             )}
+          </div>
+          <div className={`${cardCls} !p-4 sm:!p-5`}>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <h2 className="font-[family-name:var(--font-display)] text-xl font-bold">{L("حملة أثر نرى","Athar Nara Campaign")}</h2>
+              <span className="rounded-full bg-[var(--teal)] px-2.5 py-0.5 text-[13px] font-bold text-white">{L("تمت الحمد لله ✓","Completed, thank God ✓")}</span>
+            </div>
+            <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+              {L("حملة عمليات العيون اتقفلت وتمت الحمد لله. شكرًا لكل من ساهم وشارك.","The eye-surgery campaign is now complete, thank God. Thank you to everyone who contributed.")}
+            </p>
           </div>
         </div>
       </section>
@@ -1215,7 +1212,7 @@ function PublicSite() {
             { q: L("إزاي أتطوع مع قوافل طبية رسالة فيصل؟","How do I volunteer with Resala Faisal Medical Convoys?"), a: L("سجّل بياناتك من الموقع واختار لجنتك، وبعدين احضر الانترفيو الإلزامي للمتطوعين الجدد قبل ما تقدم على القوافل والكامبات.","Register on the website and choose your committee, then attend the mandatory new-volunteer interview before applying for convoys and camps.") },
             { q: L("الانترفيو إمتى؟","When is the interview?"), a: L("الانترفيو آخر سبت من كل شهر، والجمعة 22 يناير 2027 استثناء من 1 لـ5 مساءً في فرع فيصل، ومفيش انترفيو 30 يناير 2027، واللي بعده السبت 27 فبراير 2027.","The interview is on the last Saturday of each month. Friday 22 January 2027 is an exception, from 1 to 5 pm at the Faisal branch; there is no interview on 30 January 2027, and the next one is Saturday 27 February 2027.") },
             { q: L("كام لجنة في قوافل فيصل؟","How many committees are there?"), a: L("عندنا 14 لجنة، منها التنظيم والعيادات والمعمل والصيدلية والدكاترة والأسنان والتوعية والفحص المبدئي والميديا.","We have 14 committees, including Organization, Clinics, Lab, Pharmacy, Doctors, Dentistry, Awareness & Screening, and Media.") },
-            { q: L("إزاي أتبرع لحملة أثر نرى؟","How do I donate to Athar Nara?"), a: L("التبرع بيتم بالتواصل مع واتساب الفرع وتحديد إن التبرع لحملة أثر نرى، وقيمة السهم 100 جنيه.","Contact the branch on WhatsApp and mention that your donation is for Athar Nara. Each share is 100 EGP.") },
+            { q: L("إزاي أتبرع لكامب الوادي؟","How do I donate to Wadi Camp?"), a: L("التبرع بيتم بالتواصل مع واتساب الفرع وتحديد إن التبرع لكامب الوادي، وقيمة السهم 50 جنيه.","Contact the branch on WhatsApp and mention that your donation is for Wadi Camp. Each share is 50 EGP.") },
           ].map((f) => (
             <details key={f.q} className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--surface)] px-4 py-3">
               <summary className="cursor-pointer font-bold">{f.q}</summary>
