@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { sliderDeparture, sliderOrganization, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, newsRemontada, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, campDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE, imgSrcSet } from "./site-data";
+import { sliderDeparture, sliderOrganization, committeeHr, aboutConvoy, newsRemontada, branchLogo, sameeLogo, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, campDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE, imgSrcSet } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
-import { PrefsProvider, usePrefs } from "./prefs";
+import { usePrefs } from "./prefs";
 import { tr, trf, isEn, dateLabel, dateRangeLabel } from "./i18n";
 import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, subscribePublicPush, unsubscribePublicPush, askAi, processEmailOutbox, fetchPushStats, sendPushBroadcast, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, switchSession, readAnnouncement, registerVolunteer, trackMetric, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 
@@ -18,7 +18,6 @@ import {
   btnPrimary,
   cardCls,
   chipCls,
-  formatDateAr,
   formatDateRangeAr,
   todayCairo,
   inputCls,
@@ -32,6 +31,16 @@ type Row = Record<string, any>;
 type Pair = any[];
 type SessionWindow = Window & { __qwafelToken?: string; __qwafelAdminToken?: string };
 const sessionWindow = () => window as SessionWindow;
+// localStorage JSON is untrusted (old versions / manual edits): never throw, fall back.
+function safeStoredJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const v = JSON.parse(raw);
+    return (v ?? fallback) as T;
+  } catch { return fallback; }
+}
+const isPlainObject = (v: unknown): v is Row => !!v && typeof v === "object" && !Array.isArray(v);
 async function persistSession(token: string, kind: "volunteer" | "admin") {
   if (kind === "admin") sessionWindow().__qwafelAdminToken = token; else sessionWindow().__qwafelToken = token;
   const key = kind === "admin" ? "qwafel-admin-token" : "qwafel-session-token";
@@ -244,7 +253,7 @@ function AiAssistant(){
  const [open,setOpen]=useState(false);
  const [messages,setMessages]=useState<{role:string;content:string}[]>([{role:"assistant",content:"أهلًا بيك، أنا سميع القوافل 👂🧠 بسمع الخير اللي بيدور في دماغ المتطوعين. اسألني عن القوافل والتطوع واللجان والفرع بس."}]);
  const [input,setInput]=useState("");const [busy,setBusy]=useState(false);const [error,setError]=useState("");
- const [pos,setPos]=useState<{x:number;y:number}|null>(()=>{try{const raw=localStorage.getItem("qwafel-samee-pos");return raw?JSON.parse(raw):null;}catch{return null;}});
+ const [pos,setPos]=useState<{x:number;y:number}|null>(()=>{const v=safeStoredJson<{x:number;y:number}|null>("qwafel-samee-pos",null);return v&&Number.isFinite(v.x)&&Number.isFinite(v.y)?{x:v.x,y:v.y}:null;});
  const [dragging,setDragging]=useState(false);
  const suppressClickUntil=useRef(0);
  const dragRef=useRef<{timer:number;active:boolean;moved:boolean;startX:number;startY:number;offsetX:number;offsetY:number}|null>(null);
@@ -787,63 +796,6 @@ function PublicSite() {
       : upcoming.filter((e:Row) => e.kind === eventFilter);
   const committees = COMMITTEES.filter((c) => c !== "أخرى");
 
-  const news = [
-    {
-      img: sliderDeparture,
-      alt: "تجمع متطوعي الفرع قبل تحرك قافلة كفر الزيات",
-      chip: "قافلة",
-      date: "الجمعة 25 ديسمبر 2026",
-      title: "قافلة «السطر الأخير» في كفر الزيات",
-      text: "آخر قوافل السنة وصلت منشأة سليمان، والشغل كان في المعهد الأزهري بنين بفرق كل اللجان.",
-      href: FACEBOOK_PAGE,
-      linkLabel: "تابعنا على فيسبوك",
-      external: true,
-    },
-    {
-      img: newsCampAila,
-      alt: "تصميم كامب العيلة في مرسى مطروح",
-      chip: "كامب",
-      date: "27 – 28 نوفمبر",
-      title: "كامب «العيلة» في مرسى مطروح",
-      text: "رحلة عيلة القوافل لمرسى مطروح — قلوب اجتمعت على الخير قبل ما تجتمع الخطوات.",
-      href: FACEBOOK_PAGE,
-      linkLabel: "شوف الصور",
-      external: true,
-    },
-    {
-      img: newsWadiCamp,
-      alt: "عربيات القافلة الطبية في قرية",
-      chip: "كامب",
-      date: "28 – 30 يناير 2027",
-      title: "كامب الوادي في إجازة نص السنة",
-      text: "التحرك الأربعاء 27 يناير مساءً، الشغل 28–30 يناير، والرجوع الأحد 31 يناير صباحًا. التسجيل للمتطوعين من بوابة الفرع.",
-      href: "#portal",
-      linkLabel: "سجّل من البوابة",
-      external: true,
-    },
-    {
-      img: committeeHr,
-      alt: "متطوعون بيراجعوا كشوف التسجيل في القافلة",
-      chip: "تطوع",
-      date: "آخر سبت من كل شهر",
-      title: "باب التطوع مفتوح للمتطوعين الجدد",
-      text: "سجّل بياناتك دلوقتي. الانترفيو آخر سبت من كل شهر، والجمعة 22 يناير 2027 استثناء مقصود قبل كامب الوادي، ومفيش انترفيو 30 يناير. اختار لجنتك واحضر الانترفيو وابدأ معانا.",
-      href: "#portal",
-      linkLabel: "سجّل كمتطوع",
-      external: true,
-    },
-    {
-      img: committeeAwareness,
-      alt: "متطوع بيستقبل حالة على مكتب التسجيل في القافلة",
-      chip: "الفرع",
-      date: "جديد",
-      title: "بوابة المتطوعين بقت إلكترونية",
-      text: "تسجيلك وقوافلك وسجل مشاركاتك في مكان واحد من موبايلك، بدل روابط واتساب المتفرقة.",
-      href: "#portal",
-      linkLabel: "ادخل البوابة",
-      external: false,
-    },
-  ];
 
   return (
     <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
@@ -1611,7 +1563,7 @@ function loadRegDraft(): RegDraft | null {
     const raw = localStorage.getItem(REG_DRAFT_KEY);
     if (!raw) return null;
     const d = JSON.parse(raw) as RegDraft;
-    if (!d?.fields || Date.now() - (d.savedAt || 0) > 7 * 24 * 60 * 60 * 1000) { localStorage.removeItem(REG_DRAFT_KEY); return null; }
+    if (!d?.fields || typeof d.fields !== "object" || Array.isArray(d.fields) || Date.now() - (d.savedAt || 0) > 7 * 24 * 60 * 60 * 1000) { localStorage.removeItem(REG_DRAFT_KEY); return null; }
     return d;
   } catch { return null; }
 }
@@ -1650,7 +1602,6 @@ function PortalAccess() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [canSwitch, setCanSwitch] = useState(false);
   const [profile, setProfile] = useState<VolunteerProfile | null>(null);
   const [regStep, setRegStep] = useState(() => Math.min(3, Math.max(1, draft?.step || 1)));
   const [rulesChecked, setRulesChecked] = useState<boolean[]>(() => BRANCH_RULES.map(() => false));
@@ -1909,7 +1860,7 @@ function BottomNav({items,tab,onChange,primary}:{items:[string,string,string,(nu
 function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;notice:string;onLogout:()=>void}){
  const token=currentToken("volunteer");
  const [home,setHome]=useState<VolunteerHome|null>(null);
- const [tab,setTab]=useState("events"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||""); const [acting,setActing]=useState(false); const actingRef=useRef(false); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [applyGate,setApplyGate]=useState<{event:Row;checked:boolean[]}|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
+ const [tab,setTab]=useState("events"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||""); const [acting,setActing]=useState(false); const actingRef=useRef(false); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [applyGate,setApplyGate]=useState<{event:Row;checked:boolean[]}|null>(null);
  const load=()=>fetchHome(token).then(setHome).catch(e=>setError(e.message));
  useEffect(()=>{void load();},[]);
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{if(actingRef.current)return;actingRef.current=true;setActing(true);setError("");try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:tr("حصلت مشكلة."));}finally{actingRef.current=false;setActing(false);}};
@@ -1926,7 +1877,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
   {acting&&<p role="status" className="mt-3 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold text-[var(--accent)]">{tr("بننفذ طلبك… استنى لحظة.")}</p>}
   {msg&&<p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {tr(msg)}</p>}
   {error&&<p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {tr(error)}</p>}
-  {applyGate&&(()=>{const conds=eventConditions(applyGate.event.kind);const all=[...BRANCH_RULES,...conds];return <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/60 p-3" role="dialog" aria-modal="true" aria-label={tr("لايحة الفرع وشروط الإيفنت")}>
+  {applyGate&&(()=>{const conds=eventConditions(applyGate.event.kind);return <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/60 p-3" role="dialog" aria-modal="true" aria-label={tr("لايحة الفرع وشروط الإيفنت")}>
    <div className="mx-auto my-4 max-w-2xl rounded-[18px] bg-[var(--surface)] p-5">
     <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">{trf("قبل ما تقدم على {0}", applyGate.event.title)}</h3>
     <div className="mt-4 grid gap-4">
@@ -2172,10 +2123,10 @@ function PushBroadcastCard({ token }: { token: string }) {
 function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const [token,setToken]=useState(()=>currentToken("admin")||"cookie");
  const [tab,setTab]=useState("volunteers"); const [error,setError]=useState(""); const [msg,setMsg]=useState(""); const [busy,setBusy]=useState(false);
- const [volunteers,setVolunteers]=useState<AdminVolunteer[]>([]); const [status,setStatus]=useState(""); const [q,setQ]=useState(""); const [committee,setCommittee]=useState(""); const [committeeCounts,setCommitteeCounts]=useState<Record<string,number>>({}); const [admin,setAdmin]=useState<Row|null>(()=>{try{return JSON.parse(localStorage.getItem("qwafel-admin-profile")||"null")}catch{return null}}); const [cadre,setCadre]=useState<Row[]>([]); const [editCadre,setEditCadre]=useState<Row|null>(null);
+ const [volunteers,setVolunteers]=useState<AdminVolunteer[]>([]); const [status,setStatus]=useState(""); const [q,setQ]=useState(""); const [committee,setCommittee]=useState(""); const [committeeCounts,setCommitteeCounts]=useState<Record<string,number>>({}); const [admin,setAdmin]=useState<Row|null>(()=>{const v=safeStoredJson<Row|null>("qwafel-admin-profile",null);return isPlainObject(v)?v:null;}); const [cadre,setCadre]=useState<Row[]>([]); const [editCadre,setEditCadre]=useState<Row|null>(null);
  const [content,setContent]=useState<{events:Row[];announcements:Row[];polls:Row[]}>({events:[],announcements:[],polls:[]}); const [feedback,setFeedback]=useState<Row[]>([]);
- const [apps,setApps]=useState<Record<number,Row[]>>({}); const [roleReset,setRoleReset]=useState(0); const [editEvent,setEditEvent]=useState<Row|null>(null); const [selectedVolunteerId,setSelectedVolunteerId]=useState<number|null>(null); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [applyGate,setApplyGate]=useState<{event:Row;checked:boolean[]}|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
- const [statusChoice,setStatusChoice]=useState<Record<number,string>>(()=>{try{return JSON.parse(localStorage.getItem("qwafel-admin-status-choice")||"{}")}catch{return {}}});
+ const [apps,setApps]=useState<Record<number,Row[]>>({}); const [roleReset,setRoleReset]=useState(0); const [editEvent,setEditEvent]=useState<Row|null>(null); const [selectedVolunteerId,setSelectedVolunteerId]=useState<number|null>(null); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
+ const [statusChoice,setStatusChoice]=useState<Record<number,string>>(()=>{const v=safeStoredJson<Record<number,string>>("qwafel-admin-status-choice",{});return isPlainObject(v)?v:{};});
  const [showScopeNotice,setShowScopeNotice]=useState(()=>{try{const at=Number(localStorage.getItem("qwafel-admin-scope-notice-at")||0);return !at||Date.now()-at>7*24*60*60*1000;}catch{return false;}});
  const dismissScopeNotice=()=>{setShowScopeNotice(false);try{localStorage.setItem("qwafel-admin-scope-notice-at",String(Date.now()));}catch{}};
  const [searching,setSearching]=useState(false); const firstFilterRef=useRef(true);
