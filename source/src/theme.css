@@ -80,11 +80,28 @@
 
 @layer base {
   button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
-    min-height: 2rem;
+    min-height: 2.75rem;
   }
   body {
     font-family: var(--font-sans);
-    line-height: 1.7;
+    font-size: 1.0625rem;
+    line-height: 1.75;
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    line-height: 1.4;
+    letter-spacing: 0;
+    text-wrap: balance;
+  }
+  p, li {
+    text-wrap: pretty;
+  }
+  [dir="rtl"] * {
+    letter-spacing: 0 !important;
   }
   @media (prefers-reduced-motion: no-preference) {
     html {
