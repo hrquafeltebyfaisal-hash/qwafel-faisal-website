@@ -109,9 +109,11 @@ function ClockIcon() {
 
 function Loading({ text = tr("بنحمّل…") }: { text?: string }) {
   return (
-    <div className="flex flex-col items-center gap-3 py-16 text-[var(--dim)]">
-      <div className="h-9 w-9 animate-spin rounded-full border-[3px] border-[var(--border)] border-t-[var(--accent)]" />
-      <p className="text-sm">{tr(text)}</p>
+    <div className="mx-auto w-full max-w-2xl px-3 py-10" role="status" aria-label={tr(text)}>
+      <div className="qw-skeleton h-8 w-2/5" />
+      <div className="qw-skeleton mt-4 h-28 w-full" />
+      <div className="qw-skeleton mt-3 h-28 w-full" />
+      <p className="mt-4 text-center text-sm text-[var(--dim)]">{tr(text)}</p>
     </div>
   );
 }
@@ -225,8 +227,9 @@ function PushToggle({light=false}:{light?:boolean}){
  const {state,note,enable,disable}=usePush();
  if(state==="loading"||state==="unsupported")return null;
  return <span className="inline-flex flex-wrap items-center gap-2">
-  <button type="button" disabled={state==="busy"} className={light?"text-white/80 underline-offset-4 hover:text-white hover:underline":"text-sm font-bold text-[var(--accent)] underline-offset-4 hover:underline"}
+  <button type="button" role="switch" aria-checked={state==="on"} disabled={state==="busy"} className={`inline-flex items-center gap-2 ${light?"text-white/80 hover:text-white":"text-sm font-bold text-[var(--accent)]"}`}
    onClick={()=>void (state==="on"?disable():enable())}>
+   <span className="qw-switch" aria-hidden="true"><span className="qw-switch__knob" /></span>
    {tr("🔔 الإشعارات")} {state==="on"?tr("شغالة — اقفلها"):state==="denied"?tr("محظورة من المتصفح"):tr("مقفولة — فعّلها")}
   </button>
   {note&&<span className="text-xs font-semibold">{tr(note)}</span>}
@@ -415,7 +418,7 @@ function AppShell({ title, subtitle, onBack, hideHero, switchLabel, onSwitch, ch
             </span>
             <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label={tr("القائمة")} title={tr("القائمة")} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 text-lg font-extrabold text-[var(--accent)] transition hover:bg-[var(--brand-50)] sm:hidden">☰</button>
             {menuOpen && (
-              <div role="menu" className="absolute end-0 top-[calc(100%+8px)] z-40 w-56 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-[0_18px_40px_-16px_rgba(1,42,85,0.45)] sm:hidden">
+              <div role="menu" className="qw-origin-menu absolute end-0 top-[calc(100%+8px)] z-40 w-56 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-[0_18px_40px_-16px_rgba(1,42,85,0.45)] sm:hidden">
                 <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onBack(); }} className={menuItem}><span aria-hidden="true">🏠</span>{tr("الموقع الرئيسي")}</button>
                 {switchLabel && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onSwitch?.(); }} className={menuItem}>{switchLabel}</button>}
                 <button type="button" role="menuitem" aria-pressed={theme === "dark"} onClick={() => { toggleTheme(); setMenuOpen(false); }} className={menuItem}><span aria-hidden="true">{theme === "dark" ? "☀️" : "🌙"}</span>{theme === "dark" ? tr("الوضع النهاري") : tr("الوضع الليلي")}</button>
@@ -457,7 +460,7 @@ function PrefToggles({className=""}:{className?:string}){
   const en=lang==="en";
   const btn="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 text-sm font-extrabold text-[var(--accent)] transition hover:bg-[var(--brand-50)]";
   return <span className={`items-center gap-1.5 ${className}`}>
-    <button type="button" onClick={toggleTheme} aria-pressed={theme==="dark"} aria-label={en?(theme==="dark"?"Switch to light mode":"Switch to dark mode"):(theme==="dark"?tr("الوضع النهاري"):tr("الوضع الليلي"))} title={en?(theme==="dark"?"Light mode":"Dark mode"):(theme==="dark"?tr("الوضع النهاري"):tr("الوضع الليلي"))} className={btn}>{theme==="dark"?"☀️":"🌙"}</button>
+    <button type="button" onClick={toggleTheme} aria-pressed={theme==="dark"} aria-label={en?(theme==="dark"?"Switch to light mode":"Switch to dark mode"):(theme==="dark"?tr("الوضع النهاري"):tr("الوضع الليلي"))} title={en?(theme==="dark"?"Light mode":"Dark mode"):(theme==="dark"?tr("الوضع النهاري"):tr("الوضع الليلي"))} className={`${btn} qw-squash`}>{theme==="dark"?"☀️":"🌙"}</button>
     <button type="button" onClick={toggleLang} aria-label={en?tr("التبديل للعربية"):"Switch to English"} title={en?tr("العربية"):"English"} className={btn}><TranslateIcon/></button>
   </span>;
 }
@@ -877,9 +880,10 @@ function PublicSite() {
                 href="#athar" tabIndex={heroCtaVisible?-1:undefined}
                 onClick={(e)=>{e.preventDefault();openDonate();}}
                 aria-label={L("تبرع","Donate")}
+                data-magnetic
                 className={`${btnAmber} !min-h-10 whitespace-nowrap !px-3 !py-1.5 text-[13px] sm:!px-4 sm:text-sm`}
               >
-                <Icon d={ICONS.heart} />
+                <span className="qw-liquid-heart"><Icon d={ICONS.heart} /></span>
                 <span className="hidden sm:inline">{L("تبرع","Donate")}</span>
               </a>
               <a
@@ -891,7 +895,7 @@ function PublicSite() {
             </span>
           </div>
         </div>
-        {menuOpen&&<nav aria-label={L("قائمة الموبايل","Mobile menu")} className="border-t border-[var(--border)]/60 px-4 py-2 xl:hidden">
+        {menuOpen&&<nav aria-label={L("قائمة الموبايل","Mobile menu")} className="qw-origin-menu border-t border-[var(--border)]/60 px-4 py-2 xl:hidden">
           {NAV_LINKS.map(l=><a key={l.href} href={l.href} onClick={(e)=>{setMenuOpen(false);if(l.href==="#portal"){e.preventDefault();openPortal();}}} className="block rounded-xl px-3 py-2.5 font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">{en ? ({"#about":"About","#events":"Events","#athar":"Donate","#portal":"Volunteer Portal","#branch":"Branch & Contact"} as Record<string,string>)[l.href] ?? l.label : l.label}</a>)}
           <button type="button" onClick={()=>{setMenuOpen(false);setBlogOpen(true);}} className="block w-full rounded-xl px-3 py-2.5 text-start font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">{L("حكايات القوافل","Convoy Stories")}</button>
           <a href="#privacy" onClick={()=>setMenuOpen(false)} className="block rounded-xl px-3 py-2.5 font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">{L("سياسة الخصوصية","Privacy Policy")}</a>
@@ -919,6 +923,7 @@ function PublicSite() {
           <div ref={heroCtaRef} className="mt-7 flex flex-wrap gap-3">
             <a
               href="#portal" onClick={(e)=>{e.preventDefault();openPortal();}}
+              data-magnetic
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-7 py-3 text-base font-bold text-[#013a75] transition hover:bg-white/90"
             >
               {L("تطوع معانا","Volunteer with us")}
@@ -928,9 +933,10 @@ function PublicSite() {
               href={donateHref}
               target="_blank"
               rel="noreferrer"
+              data-magnetic
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--teal)] px-7 py-3 text-base font-bold text-white transition hover:bg-[var(--teal-dark)]"
             >
-              <Icon d={ICONS.heart} />
+              <span className="qw-liquid-heart"><Icon d={ICONS.heart} /></span>
               {L("تبرع","Donate")}
             </a>
             <a
@@ -1101,8 +1107,8 @@ function PublicSite() {
               </div>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              <a href={campDonateHref} target="_blank" rel="noreferrer" className={btnAmber}>
-                <Icon d={ICONS.heart} />
+              <a href={campDonateHref} target="_blank" rel="noreferrer" className={btnAmber} data-magnetic>
+                <span className="qw-liquid-heart"><Icon d={ICONS.heart} /></span>
                 {L("اتبرع لكامب الوادي واتساب","Donate to Wadi Camp on WhatsApp")}
               </a>
               <button type="button" aria-expanded={campOpen} onClick={()=>setCampOpen(v=>!v)} className={btnGhost}>
@@ -1490,7 +1496,7 @@ function PublicEventCard({ event,onOpen,onApply }: { event: PublicEvent;onOpen?:
   const { lang } = usePrefs(); const en = lang === "en";
   const full = event.capacity != null && event.approvedCount != null && event.approvedCount >= event.capacity;
   return (
-    <article role="button" tabIndex={0} onClick={onOpen} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onOpen?.();}}} className="flex cursor-pointer flex-col rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(1,42,85,0.06)] transition hover:-translate-y-0.5 hover:border-[var(--brand-500)]/50 hover:shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]">
+    <article data-tilt role="button" tabIndex={0} onClick={onOpen} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onOpen?.();}}} className="flex cursor-pointer flex-col rounded-[18px] border border-[var(--border)]/70 bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(1,42,85,0.06)] transition hover:-translate-y-0.5 hover:border-[var(--brand-500)]/50 hover:shadow-[0_14px_34px_-20px_rgba(1,42,85,0.35)]">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`${chipCls} bg-[var(--brand-50)] text-[var(--brand-700)]`}>
           {kindLabel(event.kind, en)}
@@ -1856,14 +1862,16 @@ function PortalAccess() {
 function BottomNav({items,tab,onChange,primary}:{items:[string,string,string,(number|string)?][];tab:string;onChange:(k:string)=>void;primary?:string}){
  const many=items.length>6;
  const ordered=(()=>{if(!primary)return items;const i=items.findIndex(x=>x[0]===primary);if(i<0)return items;const rest=items.filter((_,j)=>j!==i);const at=items.length%2===0?items.length/2-1:Math.floor(items.length/2);return [...rest.slice(0,at),items[i] as typeof items[number],...rest.slice(at)];})();
+ const activeIdx=ordered.findIndex(x=>x[0]===tab);
  return <nav aria-label={tr("التنقل")} className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--border)] bg-[var(--surface)]/96 shadow-[0_-10px_30px_-18px_rgba(1,42,85,0.45)] backdrop-blur" style={{paddingBottom:"env(safe-area-inset-bottom)"}}>
-  <div className="mx-auto flex max-w-6xl items-end gap-1 px-1 py-2">
+  <div className="relative mx-auto flex max-w-6xl items-end gap-1 px-1 py-2">
+   <span aria-hidden="true" className="qw-tab-pill" style={{width:`calc((100% - .5rem - ${(ordered.length-1)*.25}rem) / ${ordered.length})`,opacity:activeIdx>=0&&ordered[activeIdx]?.[0]!==primary?1:0,transform:`translateX(calc(var(--qw-dir) * ${Math.max(activeIdx,0)} * (100% + .25rem)))`}} />
    {ordered.map(([k,t,icon,badge])=>{
     const isPrimary=k===primary;
     const hasBadge=badge!==undefined&&badge!==0&&badge!=="";
     return (
     <button key={k} type="button" style={{flex:"1 1 0"}} aria-current={tab===k?"page":undefined} onClick={()=>{onChange(k);window.scrollTo({top:0,behavior:"smooth"});}}
-     className={`relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-0 py-2 leading-tight transition ${many?"text-[9px] sm:text-[11px]":"text-[10.5px] sm:text-[11px]"} ${isPrimary?"font-extrabold text-[var(--accent)]":tab===k?"bg-[var(--accent)] font-bold text-[var(--on-accent)]":hasBadge?"font-extrabold text-[var(--accent)]":"font-bold text-[var(--dim)] hover:bg-[var(--surface-alt)] hover:text-[var(--accent)]"}`}>
+     className={`relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-0 py-2 leading-tight transition ${many?"text-[9px] sm:text-[11px]":"text-[10.5px] sm:text-[11px]"} ${isPrimary?"font-extrabold text-[var(--accent)]":tab===k?"font-bold text-[var(--on-accent)]":hasBadge?"font-extrabold text-[var(--accent)]":"font-bold text-[var(--dim)] hover:bg-[var(--surface-alt)] hover:text-[var(--accent)]"}`}>
      {isPrimary
        ? <span className="flex h-12 w-12 -translate-y-4 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)] shadow-[0_10px_20px_-8px_rgba(1,42,85,0.65)] ring-4 ring-[var(--surface)]"><Icon d={icon}/></span>
        : <Icon d={icon}/>}
@@ -1916,7 +1924,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{a.body}</p>
      {!a.isRead&&<button className={`${btnGhost} mt-2`} onClick={()=>void act(()=>readAnnouncement(token,a.id),tr("اتعلم كمقروء."))}>{tr("علّم كمقروء")}</button>}
     </article>))}
-   {tab==="events"&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?tr("مقبول"):e.myStatus==="rejected"?tr("مرفوض"):tr("قدمت — قيد المراجعة")}</span><button className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),tr("اتلغى تقديمك."))}>{tr("إلغاء التقديم")}</button>{e.myAttendance==="present"&&<button className={btnPrimary} onClick={()=>downloadCertificate(e,home?.profile||profile)}>{tr("شهادة الحضور")}</button>}</>:<button className={btnPrimary} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={()=>e.kind==="interview"?void act(()=>applyEvent(token,e.id),tr("اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.")):setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)})}>{e.kind==="interview"?tr("سجّل في الانترفيو"):tr("قدّم")}</button>}/>:null;})()}
+   {tab==="events"&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?tr("مقبول"):e.myStatus==="rejected"?tr("مرفوض"):tr("قدمت — قيد المراجعة")}</span><button data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),tr("اتلغى تقديمك."))}>{tr("إلغاء التقديم")}</button>{e.myAttendance==="present"&&<button className={btnPrimary} onClick={()=>downloadCertificate(e,home?.profile||profile)}>{tr("شهادة الحضور")}</button>}</>:<button className={btnPrimary} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={()=>e.kind==="interview"?void act(()=>applyEvent(token,e.id),tr("اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.")):setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)})}>{e.kind==="interview"?tr("سجّل في الانترفيو"):tr("قدّم")}</button>}/>:null;})()}
    {tab==="events"&&selectedEventId===null&&home.events.filter(e=>e.kind!=="interview"||(home?.profile||profile).interviewRequired).map(e=>(
     <article key={e.id} role="button" tabIndex={0} onClick={()=>{setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}} onKeyDown={ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();setSelectedEventId(e.id);}}} className="cursor-pointer rounded-2xl border border-[var(--border)] p-4 transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
      <div className="flex flex-wrap items-center justify-between gap-2"><strong>{e.title}</strong><span className="rounded-full bg-[var(--brand-50)] px-2.5 py-0.5 text-xs font-bold text-[var(--brand-700)]">{kindLabel(e.kind,isEn())}</span></div>
@@ -1925,7 +1933,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
       {e.myStatus&&<span className={`shrink-0 rounded-full px-3 py-1 text-sm font-bold ${e.myStatus==="approved"?"bg-emerald-100 text-emerald-800":e.myStatus==="rejected"?"bg-red-100 text-red-700":"bg-amber-100 text-amber-800"}`}>{e.myStatus==="approved"?tr("✓ مقبول"):e.myStatus==="rejected"?tr("مرفوض"):tr("⏳ قدمت — قيد المراجعة")}</span>}
       <span className="flex-1"/>
       {e.myStatus
-       ?<button type="button" className={`${btnGhost} !min-h-10 shrink-0 !px-4 !py-1.5 text-sm`} onClick={ev=>{ev.stopPropagation();void act(()=>cancelEvent(token,e.id),tr("اتلغى تقديمك."));}}>{tr("إلغاء التقديم")}</button>
+       ?<button data-hold title={tr("دوس مطولًا للتأكيد")} type="button" className={`${btnGhost} !min-h-10 shrink-0 !px-4 !py-1.5 text-sm`} onClick={ev=>{ev.stopPropagation();void act(()=>cancelEvent(token,e.id),tr("اتلغى تقديمك."));}}>{tr("إلغاء التقديم")}</button>
        :<button type="button" className={`${btnPrimary} !min-h-10 shrink-0 !px-5 !py-1.5 text-sm`} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={ev=>{ev.stopPropagation();if(e.kind==="interview")void act(()=>applyEvent(token,e.id),tr("اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل."));else setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)});}}>{e.kind==="interview"?tr("سجّل في الانترفيو"):tr("قدّم")}</button>}
      </div>
     </article>))}
@@ -2066,7 +2074,7 @@ function FilterPicker({ label, title, value, defaultValue, name, id, required, p
      <button type="button" aria-label={tr("إغلاق القائمة")} className="grid h-9 w-9 place-items-center rounded-full border border-[var(--border)] text-lg font-bold leading-none text-[var(--dim)] hover:text-[var(--accent)]" onClick={() => { setOpen(false); setFilter(""); triggerRef.current?.focus(); }}>×</button>
     </div>
     {searchable && <div className="px-5 pb-2">
-     <input autoFocus className={`${inputCls} text-start`} type="search" aria-label={trf("دور في {0}", tr(title))} placeholder={tr("دور هنا…")} value={filter} onChange={e => setFilter(e.target.value)}/>
+     <input autoFocus className={`${inputCls} qw-search text-start`} type="search" aria-label={trf("دور في {0}", tr(title))} placeholder={tr("دور هنا…")} value={filter} onChange={e => setFilter(e.target.value)}/>
     </div>}
     <div role="listbox" aria-label={tr(title)} className="min-h-0 overflow-y-auto px-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
      {shown.map(o => {
@@ -2235,7 +2243,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
   </>:<>
    <div className="grid gap-2">
     <div className="relative">
-     <input className={`${inputCls} min-w-0 ps-11 pe-11 text-start`} type="search" aria-label={tr("بحث بالاسم أو الرقم أو اللجنة")} placeholder={tr("دور بالاسم أو الرقم أو اللجنة")} value={q} onChange={e=>setQ(e.target.value)}/>
+     <input className={`${inputCls} qw-search min-w-0 ps-11 pe-11 text-start`} type="search" aria-label={tr("بحث بالاسم أو الرقم أو اللجنة")} placeholder={tr("دور بالاسم أو الرقم أو اللجنة")} value={q} onChange={e=>setQ(e.target.value)}/>
      <svg className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
      {q&&<button type="button" aria-label={tr("مسح البحث")} title={tr("مسح")} className="absolute end-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-lg font-bold leading-none text-[var(--dim)] hover:text-[var(--accent)]" onClick={()=>setQ("")}>×</button>}
     </div>
@@ -2251,7 +2259,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
    </button>)}
   </>;})()}
   {tab==="events"&&selectedEventId!==null&&(()=>{const e=content.events.find((x:Row)=>x.id===selectedEventId);return e?<EventDetails event={e} applicants={apps[e.id]||[]} onBack={()=>setSelectedEventId(null)}
-    actions={admin?.scopeAll?<><button className={btnPrimary} onClick={()=>{setEditEvent(e);setSelectedEventId(null);window.scrollTo({top:0,behavior:"smooth"});}}>{tr("✏️ تعديل الفعالية")}</button><button className={btnGhost} onClick={()=>{if(confirm(tr("حذف الفعالية وطلباتها؟")))void act(async()=>{await adminDelete(token,"events",e.id);setSelectedEventId(null);},tr("اتحذفت."));}}>{tr("حذف")}</button></>:null}
+    actions={admin?.scopeAll?<><button className={btnPrimary} onClick={()=>{setEditEvent(e);setSelectedEventId(null);window.scrollTo({top:0,behavior:"smooth"});}}>{tr("✏️ تعديل الفعالية")}</button><button data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>{if(confirm(tr("حذف الفعالية وطلباتها؟")))void act(async()=>{await adminDelete(token,"events",e.id);setSelectedEventId(null);},tr("اتحذفت."));}}>{tr("حذف")}</button></>:null}
     attendanceActions={(a:Row,started:boolean)=><>
       <button disabled={!started} className={a.attendance==="present"?btnPrimary:btnGhost} onClick={()=>void act(async()=>{await setApplicationAttendance(token,a.id,"present");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتسجل إنه جه."))}>{tr("✓ جه")}</button>
       <button disabled={!started} className={a.attendance==="absent"?btnPrimary:btnGhost} onClick={()=>{if(confirm(tr("تسجيل غياب؟ أول غياب بيحظر فعاليتين، وتكراره بيوقف الحساب.")))void act(async()=>{await setApplicationAttendance(token,a.id,"absent");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتسجل إنه ما جاش واتطبقت القاعدة."));}}>{tr("✕ ما جاش")}</button>
@@ -2279,7 +2287,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <div className="mt-2 flex flex-wrap gap-2">
      {admin?.scopeAll&&<button className={btnPrimary} onClick={ev=>{ev.stopPropagation();setEditEvent(e);window.scrollTo({top:0,behavior:"smooth"});}}>{tr("✏️ تعديل الفعالية")}</button>}
      <button className={btnGhost} onClick={async ev=>{ev.stopPropagation();const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));setSelectedEventId(e.id);}}>{tr("المتقدمين")}</button>
-     {admin?.scopeAll&&<button className={btnGhost} onClick={ev=>{ev.stopPropagation();if(confirm(tr("حذف الفعالية وطلباتها؟")))void act(()=>adminDelete(token,"events",e.id),tr("اتحذفت."));}}>{tr("حذف")}</button>}</div>
+     {admin?.scopeAll&&<button data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={ev=>{ev.stopPropagation();if(confirm(tr("حذف الفعالية وطلباتها؟")))void act(()=>adminDelete(token,"events",e.id),tr("اتحذفت."));}}>{tr("حذف")}</button>}</div>
     {(apps[e.id]||[]).map((a:Row)=><div key={a.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
       <span>{a.name} · {tr(a.committee)} · <span dir="ltr">{a.phone}</span> · {eventStatusLabel(a.status)}</span>
       <span className="flex gap-1">{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps({...apps,[e.id]:r.applications});},tr("اتحدثت الحالة."))}>{st==="approved"?tr("اعتماد"):st==="rejected"?tr("رفض"):tr("مراجعة")}</button>)}</span></div>)}
@@ -2294,7 +2302,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <button className={btnPrimary}>{tr("نشر")}</button></form>
    {content.announcements.map((a:Row)=><article key={a.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{a.title}</strong>
     <p className="text-sm text-[var(--dim)]">{a.body} · {a.audience==="all"?tr("الكل"):tr(a.audience)}</p>
-    <button className={`${btnGhost} mt-2`} onClick={()=>void act(()=>adminDelete(token,"announcements",a.id),tr("اتحذف."))}>{tr("حذف")}</button></article>)}
+    <button data-hold title={tr("دوس مطولًا للتأكيد")} className={`${btnGhost} mt-2`} onClick={()=>void act(()=>adminDelete(token,"announcements",a.id),tr("اتحذف."))}>{tr("حذف")}</button></article>)}
   </>}
   {tab==="polls"&&<>
    <form className="grid gap-3 rounded-2xl border border-[var(--border)] p-4" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void act(()=>adminCreatePoll(token,{question:fd.get("question"),options:String(fd.get("options")).split("\n")}),tr("اتعمل الاستطلاع."));e.currentTarget.reset();}}>
@@ -2304,7 +2312,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
    {content.polls.map((p:Row)=><article key={p.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{p.question}</strong>
     <p className="text-sm text-[var(--dim)]">{p.options.map((o:Row)=>`${o.label}: ${o.votes}`).join(" · ")}</p>
     <div className="mt-2 flex gap-2"><button className={btnGhost} onClick={()=>void act(()=>adminPollStatus(token,p.id,p.status==="open"?"closed":"open"),tr("اتحدث."))}>{p.status==="open"?tr("قفل"):tr("فتح")}</button>
-    <button className={btnGhost} onClick={()=>void act(()=>adminDelete(token,"polls",p.id),tr("اتحذف."))}>{tr("حذف")}</button></div></article>)}
+    <button data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>void act(()=>adminDelete(token,"polls",p.id),tr("اتحذف."))}>{tr("حذف")}</button></div></article>)}
   </>}
   {tab==="feedback"&&feedback.map((f:Row)=><article key={f.id} className="rounded-2xl border border-[var(--border)] p-4">
     <strong>{f.kind==="complaint"?tr("شكوى"):tr("اقتراح")} — {f.name}</strong><p className="text-sm text-[var(--dim)]">{tr(f.committee)} · <span dir="ltr">{f.phone}</span></p><p className="mt-1">{f.message}</p></article>)}
@@ -2322,7 +2330,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <div className="flex flex-wrap justify-between gap-2"><strong>{c.name}</strong><span className="text-sm font-bold">{tr(c.roleLabel)}</span></div>
     <p className="text-sm text-[var(--dim)]">{c.email}{c.committee?` · ${tr(c.committee)}`:tr(" · ليدر فرع / نائب")}</p>
     <div className="mt-2 flex flex-wrap gap-2"><button className={btnGhost} onClick={()=>setEditCadre(c)}>{tr("تعديل")}</button>
-    <button className={btnGhost} onClick={()=>{if(confirm(tr("حذف الكادر ده؟")))void act(()=>deleteCadre(token,c.id),tr("اتحذف الكادر."));}}>{tr("حذف")}</button></div>
+    <button data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>{if(confirm(tr("حذف الكادر ده؟")))void act(()=>deleteCadre(token,c.id),tr("اتحذف الكادر."));}}>{tr("حذف")}</button></div>
    </article>)}
   </>}
   {tab==="export"&&<><MfaCard token={token} admin={admin} onChange={()=>void load()}/><div className="grid gap-3 rounded-2xl border border-[var(--border)] p-4">

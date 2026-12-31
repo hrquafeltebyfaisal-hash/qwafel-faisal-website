@@ -4,6 +4,7 @@ import { App } from "./App";
 import { PrefsProvider } from "./prefs";
 import "./static-base.css";
 import "./theme.css";
+import { initMotion } from "./motion";
 
 // Apply saved theme/language before first paint (splash covers the rest).
 try {
@@ -127,6 +128,7 @@ function hideSplash() {
 }
 window.setTimeout(hideSplash, 6000);
 
+initMotion();
 createRoot(rootEl).render(
   <StrictMode>
     <div className="hatch-space-root" data-hatch-space-root>
