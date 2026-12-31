@@ -1538,26 +1538,50 @@ function PublicEventCard({ event,onOpen,onApply }: { event: PublicEvent;onOpen?:
 }
 
 
-async function compressPhoto(file:File,maxSide:number,targetBytes=170000):Promise<string>{
- if(!file.type.startsWith("image/")) throw new Error(tr("اختار صورة صحيحة."));
- const bitmap=await createImageBitmap(file).catch(async()=>{
+// ضغط قبل الرفع: تصغير المقاس الأول (أكبر توفير)، وبعدين جودة JPEG محسوبة.
+// البطاقة ليها أرضية مقاس وجودة عشان النص يفضل مقروء، والشخصية تتضغط أكتر.
+// إعادة الرسم على canvas بتشيل EXIF (ومنها الموقع) قبل ما الصورة تسيب المتصفح.
+type PhotoKind="id"|"personal";
+const PHOTO_PRESETS:Record<PhotoKind,{maxSide:number;minSide:number;quality:number;minQuality:number;targetChars:number}>={
+ id:{maxSide:1600,minSide:1200,quality:.86,minQuality:.72,targetChars:365000},
+ personal:{maxSide:800,minSide:560,quality:.82,minQuality:.62,targetChars:200000},
+};
+async function compressPhoto(file:File,kind:PhotoKind):Promise<string>{
+ if(!file.type.startsWith("image/")||file.type==="image/svg+xml") throw new Error(tr("اختار صورة صحيحة."));
+ const preset=PHOTO_PRESETS[kind];
+ const bitmap=await createImageBitmap(file,{imageOrientation:"from-image"}).catch(async()=>{
   const url=URL.createObjectURL(file); const img=new Image();
-  await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url;});
+  try{await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url;});}
+  finally{URL.revokeObjectURL(url);}
   return img;
  });
- let side=maxSide, quality=.82, out="";
- for(let i=0;i<10;i++){
+ const encode=(side:number,quality:number)=>{
   const scale=Math.min(1,side/Math.max(bitmap.width,bitmap.height));
   const canvas=document.createElement("canvas");
   canvas.width=Math.max(1,Math.round(bitmap.width*scale));
   canvas.height=Math.max(1,Math.round(bitmap.height*scale));
   const ctx=canvas.getContext("2d"); if(!ctx) throw new Error(tr("المتصفح مش قادر يضغط الصورة."));
   ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
   ctx.drawImage(bitmap as CanvasImageSource,0,0,canvas.width,canvas.height);
-  out=canvas.toDataURL("image/jpeg",quality);
-  if(out.length<=targetBytes*1.37) break;
-  if(quality>.45) quality-=.12; else side=Math.round(side*.8);
- }
+  return canvas.toDataURL("image/jpeg",quality);
+ };
+ let out="";
+ try{
+  // جرّب الجودة من الأعلى للأرضية عند كل مقاس قبل ما تصغّر المقاس.
+  for(let side=preset.maxSide;;side=Math.max(preset.minSide,Math.round(side*.9))){
+   for(let q=preset.quality;q>=preset.minQuality-.001;q-=.04){
+    out=encode(side,Math.max(preset.minQuality,q));
+    if(out.length<=preset.targetChars) return out;
+   }
+   if(side<=preset.minSide) break;
+  }
+  // صورة صاخبة جدًا ولسه فوق حد السيرفر: كمّل نزول بالجودة/المقاس بدل رفع الأصلية.
+  for(let side=preset.minSide,q=preset.minQuality;out.length>375000&&q>.45;){
+   q-=.07; if(q<.55&&side>800) side=Math.round(side*.85);
+   out=encode(side,Math.max(.45,q));
+  }
+ }finally{ if("close" in bitmap) (bitmap as ImageBitmap).close(); }
  if(out.length>380000) throw new Error(tr("الصورة لسه كبيرة بعد الضغط. جرّب صورة أصغر."));
  return out;
 }
@@ -1723,14 +1747,14 @@ function PortalAccess() {
     </div>
   );
 
-  const photoField=(label:string,key:"id"|"personal",value:string,setter:(v:string)=>void,maxSide:number)=>(
+  const photoField=(label:string,key:"id"|"personal",value:string,setter:(v:string)=>void)=>(
     <div className="rounded-2xl border border-[var(--border)] p-3">
       <label htmlFor={`reg-${key}-photo`} className={labelCls}>{label} *</label>
       <input id={`reg-${key}-photo`} type="file" accept="image/*" aria-describedby={`reg-${key}-photo-hint`} required={regStep===3&&!value} className={inputCls}
         onChange={async e=>{const f=e.target.files?.[0]; if(!f)return; setPhotoBusy(key); setError("");
-          try{setter(await compressPhoto(f,maxSide));}catch(err){setter("");setError(err instanceof Error?err.message:tr("الصورة مش صحيحة."));}
+          try{setter(await compressPhoto(f,key));}catch(err){setter("");setError(err instanceof Error?err.message:tr("الصورة مش صحيحة."));}
           finally{setPhotoBusy("");}}} />
-      <p id={`reg-${key}-photo-hint`} className="mt-1 text-xs text-[var(--dim)]">{photoBusy===key?tr("بنضغط الصورة…"):value?tr("اترفعت واتضغطت ✓"):tr("هتتضغط في متصفحك قبل الإرسال، وتظهر للإدارة بس.")}</p>
+      <p id={`reg-${key}-photo-hint`} className="mt-1 text-xs text-[var(--dim)]">{photoBusy===key?tr("بنضغط الصورة…"):value?trf("اترفعت واتضغطت ✓ ({0} كيلوبايت)",Math.max(1,Math.round(value.length*3/4096))):tr("هتتضغط في متصفحك قبل الإرسال، وتظهر للإدارة بس.")}</p>
       {value&&<img src={value} alt={tr(label)} decoding="async" className="mt-2 max-h-44 w-full rounded-xl object-contain bg-[var(--surface-alt)]"/>}
     </div>
   );
@@ -1841,8 +1865,8 @@ function PortalAccess() {
             {field(tr("صلة القرابة"), "emergencyRelation", { placeholder: tr("أب / أم / أخ") })}
             {field(tr("رقم موبايل الطوارئ *"), "emergencyPhone", { required: regStep===3, inputMode: "tel", dir: "ltr", placeholder: "01xxxxxxxxx" })}
             <div className="rounded-xl bg-[var(--surface-alt)] p-3 text-sm text-[var(--dim)]">{tr("راجع بياناتك، واعمل باسورد هتدخل بيه بعد كده برقمك أو اسمك أو إيميلك.")}</div>
-            {photoField(tr("صورة البطاقة"),"id",idPhoto,setIdPhoto,1200)}
-            {photoField(tr("الصورة الشخصية"),"personal",personalPhoto,setPersonalPhoto,800)}
+            {photoField(tr("صورة البطاقة"),"id",idPhoto,setIdPhoto)}
+            {photoField(tr("الصورة الشخصية"),"personal",personalPhoto,setPersonalPhoto)}
             <div>{field(tr("الباسورد *"), "password", { required: regStep===3, type: "password", minLength: 6, maxLength: 128, autoComplete: "new-password", dir: "ltr", "aria-describedby": "reg-password-hint", placeholder: tr("6 حروف أو أرقام على الأقل") })}<p id="reg-password-hint" className="mt-1 text-xs font-semibold text-[var(--dim)]">{tr("الباسورد لازم يكون 6 حروف أو أرقام على الأقل، واكتبه زي ما هو في التأكيد.")}</p></div>
             {field(tr("تأكيد الباسورد *"), "passwordConfirm", { required: regStep===3, type: "password", minLength: 6, autoComplete: "new-password" })}
           </div>

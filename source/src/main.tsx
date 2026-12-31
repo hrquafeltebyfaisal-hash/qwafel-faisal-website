@@ -21,6 +21,49 @@ try {
   }
 } catch {}
 
+// Ramadan icon: on for the whole Hijri month of Ramadan (month 9) and off
+// automatically from 1 Shawwal (Eid al-Fitr), every year — no fixed
+// Gregorian dates in code, since Ramadan follows the Hijri calendar.
+// ?ramadan-icon=1 / =0 forces it on/off for preview and testing.
+const originalIconHrefs = new Map<HTMLLinkElement, string>();
+function isRamadanNow(): boolean {
+  try {
+    const forced = new URLSearchParams(window.location.search).get("ramadan-icon");
+    if (forced === "1") return true;
+    if (forced === "0") return false;
+    const month = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", {
+      month: "numeric",
+    }).format(new Date());
+    return Number(month) === 9;
+  } catch {
+    return false;
+  }
+}
+function applyRamadanIcon() {
+  const ramadan = isRamadanNow();
+  document.documentElement.dataset.ramadan = ramadan ? "1" : "0";
+  const links = document.querySelectorAll<HTMLLinkElement>(
+    'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"], link[rel="manifest"]',
+  );
+  links.forEach((link) => {
+    if (!originalIconHrefs.has(link)) originalIconHrefs.set(link, link.href);
+    if (!ramadan) {
+      link.href = originalIconHrefs.get(link)!;
+    } else if (link.rel === "manifest") {
+      link.href = new URL("manifest-ramadan.webmanifest", window.location.href).href;
+    } else {
+      link.type = "image/svg+xml";
+      link.href = new URL("ramadan-icon.svg", window.location.href).href;
+    }
+  });
+}
+applyRamadanIcon();
+// A tab left open across the Eid boundary switches back on its own.
+window.setInterval(applyRamadanIcon, 60 * 60 * 1000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") applyRamadanIcon();
+});
+
 const rootEl = document.querySelector<HTMLElement>("[data-generated-space-root]");
 if (!rootEl) {
   throw new Error("missing generated space root element");
