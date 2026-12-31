@@ -91,7 +91,7 @@ const EN: Record<string, string> = {
   "اتخطى باعتماد الأدمن ✓": "Skipped with admin approval ✓",
   "اترفض.": "Rejected.",
   "اترفع الحظر/الإيقاف واتصفّر عدّاد الغياب.": "Ban/suspension lifted and absence counter reset.",
-  "اترفعت واتضغطت ✓": "Uploaded and compressed ✓",
+  "اترفعت واتضغطت ✓ ({0} كيلوبايت)": "Uploaded and compressed ✓ ({0} KB)",
   "اتسجل إنه جه.": "Marked as attended.",
   "اتسجل إنه ما جاش واتطبقت القاعدة.": "Marked as absent and the rule was applied.",
   "اتسجل حضور الانترفيو والحساب اتعتمد.": "Interview attendance recorded and account approved.",
