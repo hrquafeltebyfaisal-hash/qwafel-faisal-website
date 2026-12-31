@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { sliderDeparture, sliderOrganization, committeeAwareness, committeeHr, aboutConvoy, newsCampAila, newsWadiCamp, newsRemontada, branchLogo, sameeLogo, committeesOverview, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, campDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE, imgSrcSet } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
@@ -1091,6 +1091,15 @@ function PublicSite() {
             <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
               {L("كامب الوادي من 28 لـ30 يناير 2027. تبرعك بيدعم تجهيز الكامب وخدمة الأهالي هناك.","Wadi Camp runs 28-30 January 2027. Your donation supports preparing the camp and serving people there.")}
             </p>
+            <div className="mt-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm font-bold">
+                <span>{en?`Collected ${arNum(650)} of ${arNum(10000)} EGP`:`اتجمع ${arNum(650)} من ${arNum(10000)} جنيه`}</span>
+                <span className="text-[var(--dim)]">{en?`${arNum(9350)} EGP remaining`:`المتبقي ${arNum(9350)} جنيه`}</span>
+              </div>
+              <div className="goal-progress mt-2" role="progressbar" aria-valuenow={650} aria-valuemin={0} aria-valuemax={10000} aria-label={L("تقدم تبرعات كامب الوادي","Wadi Camp donation progress")}>
+                <div className="goal-progress__fill" style={{ "--value": 650, "--max": 10000 } as CSSProperties} />
+              </div>
+            </div>
             <div className="mt-4 flex flex-wrap gap-2">
               <a href={campDonateHref} target="_blank" rel="noreferrer" className={btnAmber}>
                 <Icon d={ICONS.heart} />
@@ -1106,6 +1115,8 @@ function PublicSite() {
                   {[
                     { t: L("الهدف","Goal"), s: `${arNum(10000)} ${L("جنيه","EGP")}` },
                     { t: L("قيمة السهم","Share value"), s: `${arNum(50)} ${L("جنيه","EGP")}` },
+                    { t: L("اتجمع","Collected"), s: `${arNum(650)} ${L("جنيه","EGP")}` },
+                    { t: L("المتبقي","Remaining"), s: `${arNum(9350)} ${L("جنيه","EGP")}` },
                   ].map((f) => (
                     <div key={f.t} className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--brand-50)]/60 p-4 text-center">
                       <h3 className="text-sm font-bold text-[var(--dim)]">{f.t}</h3>
