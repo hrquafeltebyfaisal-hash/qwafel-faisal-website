@@ -59,7 +59,9 @@ export const trackMetric=(event:string,source:string)=>{void post("/api/metrics/
 export const registerVolunteer = (input: RegisterInput) => post("/api/register", input, 90000) as Promise<{ token: string; profile: VolunteerProfile }>;
 export const loginVolunteer = (identifier: string, password: string) =>
   post("/api/login", { identifier, password }) as Promise<{ token: string; profile: VolunteerProfile }>;
-export const fetchMe = (token: string, light = false) => call(light ? "/api/me?light=1" : "/api/me", { headers: auth(token) }) as Promise<{ profile: VolunteerProfile }>;
+// افتراضيًا خفيف من غير صورة؛ الصورة بطلب صريح لوحدها عشان الدخول ما يعلّقش.
+export const fetchMe = (token: string, light = true) => call(light ? "/api/me?light=1" : "/api/me?photo=1", { headers: auth(token) }) as Promise<{ profile: VolunteerProfile }>;
+export const fetchMyPhoto = (token: string) => call("/api/me?photo=1", { headers: auth(token) }) as Promise<{ profile: VolunteerProfile }>;
 export const loginAdmin = (email: string, password: string, mfaCode = "") =>
   post("/api/admin/login", { email, password, mfaCode }) as Promise<{ token: string; admin: AdminProfile }>;
 export const mfaSetup=(token:string)=>postAuth(token,"/api/admin/mfa/setup",{}) as Promise<{secret:string;otpauth:string}>;

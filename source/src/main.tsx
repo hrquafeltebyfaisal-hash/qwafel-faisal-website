@@ -127,7 +127,7 @@ async function checkForNewVersion() {
     const current = document.querySelector<HTMLScriptElement>('script[src*="assets/index-"]')?.src ?? "";
     const currentName = current.match(/assets\/index-[^?"]+\.js/)?.[0];
     if (!currentName) return;
-    const res = await fetch(new URL("index.html", window.location.href), { cache: "no-store" });
+    const res = await fetch(new URL("index.html", window.location.href), { cache: "no-store", signal: AbortSignal.timeout(10000) });
     if (!res.ok) return;
     const html = await res.text();
     const latestName = html.match(/assets\/index-[^?"]+\.js/)?.[0];
