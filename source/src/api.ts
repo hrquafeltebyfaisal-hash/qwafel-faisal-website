@@ -62,6 +62,9 @@ export const loginVolunteer = (identifier: string, password: string) =>
 // افتراضيًا خفيف من غير صورة؛ الصورة بطلب صريح لوحدها عشان الدخول ما يعلّقش.
 export const fetchMe = (token: string, light = true) => call(light ? "/api/me?light=1" : "/api/me?photo=1", { headers: auth(token) }) as Promise<{ profile: VolunteerProfile }>;
 export const fetchMyPhoto = (token: string) => call("/api/me?photo=1", { headers: auth(token) }) as Promise<{ profile: VolunteerProfile }>;
+// تعديل المتطوع لبياناته من بروفايله (مهلة أطول عشان رفع الصور)
+export const updateMyProfile = (token: string, data: Record<string, unknown>) =>
+  call("/api/me", { method: "PATCH", headers: auth(token), body: JSON.stringify(data) }, 90000) as Promise<{ profile: VolunteerProfile }>;
 export const loginAdmin = (email: string, password: string, mfaCode = "") =>
   post("/api/admin/login", { email, password, mfaCode }) as Promise<{ token: string; admin: AdminProfile }>;
 export const mfaSetup=(token:string)=>postAuth(token,"/api/admin/mfa/setup",{}) as Promise<{secret:string;otpauth:string}>;

@@ -4,7 +4,7 @@ import { sliderDeparture, sliderOrganization, committeeHr, aboutConvoy, newsRemo
 import { SafeAreaTopScrim } from "./static-ui";
 import { usePrefs } from "./prefs";
 import { tr, trf, isEn, dateLabel, dateRangeLabel } from "./i18n";
-import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchMyPhoto, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, subscribePublicPush, unsubscribePublicPush, askAi, processEmailOutbox, fetchPushStats, sendPushBroadcast, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, switchSession, readAnnouncement, registerVolunteer, trackMetric, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
+import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchMyPhoto, updateMyProfile, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, subscribePublicPush, unsubscribePublicPush, askAi, processEmailOutbox, fetchPushStats, sendPushBroadcast, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, switchSession, readAnnouncement, registerVolunteer, trackMetric, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 
 import {
   COMMITTEES,
@@ -1829,10 +1829,106 @@ function BottomNav({items,tab,onChange,primary}:{items:[string,string,string,(nu
  </nav>;
 }
 
+
+// فورم تعديل المتطوع لبياناته من بروفايله: نفس حقول التسجيل، والحالة والانترفيو مش بيتعدلوا من هنا.
+function EditProfileForm({token,me,onCancel,onSaved}:{token:string;me:VolunteerProfile;onCancel:()=>void;onSaved:(p:VolunteerProfile,newPhoto:string)=>void}){
+ const [f,setF]=useState<Record<string,string>>({
+  name:me.name||"",phone:me.phone||"",email:me.email||"",birthDate:me.birthDate||"",
+  nationality:me.nationality||"",governorate:me.governorate||"",address:me.address||"",college:me.college||"",
+  committee:me.committee||"",availability:me.availability||"",experience:me.experience||"",
+  tshirt:me.tshirt||"لأ",wantsToLearn:me.wantsToLearn||"",goals:me.goals||"",heardFrom:me.heardFrom||"",
+  hasHealthIssue:me.hasHealthIssue?"yes":"no",healthIssueDetails:me.healthIssueDetails||"",
+  travelIssue:me.travelIssue||"none",travelIssueDetails:me.travelIssueDetails||"",
+  emergencyName:me.emergencyName||"",emergencyRelation:me.emergencyRelation||"",emergencyPhone:me.emergencyPhone||"",
+  currentPassword:"",newPassword:"",newPasswordConfirm:""});
+ const [newPersonal,setNewPersonal]=useState(""); const [newId,setNewId]=useState("");
+ const [photoBusy,setPhotoBusy]=useState(""); const [busy,setBusy]=useState(false); const [err,setErr]=useState("");
+ const set=(k:string,v:string)=>setF(prev=>({...prev,[k]:v}));
+ const text=(label:string,k:string,props:Record<string,unknown>={})=>(<div>
+   <label htmlFor={`edit-${k}`} className={labelCls}>{label}</label>
+   <input id={`edit-${k}`} name={k} className={inputCls} value={f[k]} onChange={e=>set(k,e.target.value)} {...props}/></div>);
+ const photo=(label:string,key:"id"|"personal",value:string,setter:(v:string)=>void)=>(<div className="rounded-2xl border border-[var(--border)] p-3">
+   <label htmlFor={`edit-${key}-photo`} className={labelCls}>{label}</label>
+   <input id={`edit-${key}-photo`} type="file" accept="image/*" className={inputCls}
+     onChange={async e=>{const file=e.target.files?.[0];if(!file)return;setPhotoBusy(key);setErr("");
+       try{setter(await compressPhoto(file,key));}catch(ex){setter("");setErr(ex instanceof Error?ex.message:tr("الصورة مش صحيحة."));}
+       finally{setPhotoBusy("");}}}/>
+   <p className="mt-1 text-xs text-[var(--dim)]">{photoBusy===key?tr("بنضغط الصورة…"):value?trf("صورة جديدة جاهزة ✓ ({0} كيلوبايت) — هتتحفظ لما تدوس حفظ.",Math.max(1,Math.round(value.length*3/4096))):tr("سيبها فاضية لو مش عايز تغيّر الصورة الحالية.")}</p>
+   {value&&<img src={value} alt={tr(label)} decoding="async" className="mt-2 max-h-44 w-full rounded-xl bg-[var(--surface-alt)] object-contain"/>}
+ </div>);
+ const bd=(f.birthDate||"").split("-"); const nowY=new Date().getFullYear();
+ const setBirth=(part:number,v:string)=>{const parts=[bd[0]||"",bd[1]||"",bd[2]||""];parts[part]=v;set("birthDate",parts.join("-"));};
+ const submit=async(e:{preventDefault:()=>void})=>{e.preventDefault();if(busy||photoBusy)return;setErr("");
+   if(f.newPassword&&f.newPassword!==f.newPasswordConfirm){setErr(tr("الباسورد الجديد وتأكيده مش زي بعض."));return;}
+   if(f.newPassword&&!f.currentPassword){setErr(tr("اكتب الباسورد الحالي عشان تغيّره."));return;}
+   setBusy(true);
+   try{
+     const payload:Record<string,unknown>={...f};
+     delete payload.newPasswordConfirm;
+     if(!f.newPassword){delete payload.newPassword;delete payload.currentPassword;}
+     if(newPersonal)payload.personalPhoto=newPersonal;
+     if(newId)payload.idPhoto=newId;
+     const r=await updateMyProfile(token,payload);
+     onSaved(r.profile,newPersonal);
+   }catch(ex){setErr(ex instanceof Error?ex.message:tr("حصلت مشكلة."));}
+   finally{setBusy(false);}};
+ return <form onSubmit={submit} className="grid gap-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label={tr("تعديل بياناتي")}>
+  <h4 className="font-[family-name:var(--font-display)] text-xl font-bold">{tr("تعديل بياناتي")}</h4>
+  <p className="-mt-2 text-sm text-[var(--dim)]">{tr("عدّل أي بيان ودوس حفظ. حالة الحساب والانترفيو بيتعدلوا من الإدارة بس.")}</p>
+  <div className="grid gap-4 sm:grid-cols-2">
+   {text(tr("الاسم بالكامل *"),"name",{required:true,minLength:3,autoComplete:"name"})}
+   <div><span className={labelCls}>{tr("تاريخ الميلاد * (يوم / شهر / سنة)")}</span>
+    <div className="grid grid-cols-3 gap-2" dir={isEn()?"ltr":"rtl"}>
+     <FilterPicker label={tr("يوم الميلاد")} title={tr("اليوم")} placeholder={tr("اليوم")} value={bd[2]||""} onChange={v=>setBirth(2,v)} options={Array.from({length:31},(_,i)=>String(i+1).padStart(2,"0")).map(v=>({value:v,label:String(Number(v))}))}/>
+     <FilterPicker label={tr("شهر الميلاد")} title={tr("الشهر")} placeholder={tr("الشهر")} value={bd[1]||""} onChange={v=>setBirth(1,v)} options={[tr("يناير"),tr("فبراير"),tr("مارس"),tr("أبريل"),tr("مايو"),tr("يونيو"),tr("يوليو"),tr("أغسطس"),tr("سبتمبر"),tr("أكتوبر"),tr("نوفمبر"),tr("ديسمبر")].map((n,i)=>({value:String(i+1).padStart(2,"0"),label:`${i+1} — ${n}`}))}/>
+     <FilterPicker label={tr("سنة الميلاد")} title={tr("السنة")} placeholder={tr("السنة")} value={bd[0]||""} searchable onChange={v=>setBirth(0,v)} options={Array.from({length:90},(_,i)=>String(nowY-i)).map(v=>({value:v,label:v}))}/>
+    </div></div>
+   {text(tr("رقم الموبايل *"),"phone",{required:true,inputMode:"tel",dir:"ltr",autoComplete:"tel"})}
+   {text(tr("الإيميل *"),"email",{required:true,type:"email",dir:"ltr",autoComplete:"email"})}
+   {text(tr("الجنسية"),"nationality",{autoComplete:"country-name"})}
+   <div><label htmlFor="edit-governorate" className={labelCls}>{tr("المحافظة *")}</label>
+    <FilterPicker id="edit-governorate" label={tr("المحافظة")} title={tr("المحافظة")} value={f.governorate} onChange={v=>set("governorate",v)} options={[{value:"القاهرة",label:tr("القاهرة")},{value:"الجيزة",label:tr("الجيزة")}]}/></div>
+   {text(tr("العنوان بالتفصيل"),"address",{autoComplete:"street-address"})}
+   {text(tr("الكلية والفرقة"),"college")}
+   <div><label htmlFor="edit-committee" className={labelCls}>{tr("اللجنة *")}</label>
+    <FilterPicker id="edit-committee" label={tr("اللجنة")} title={tr("اختار لجنتك")} value={f.committee} searchable onChange={v=>set("committee",v)} options={COMMITTEES.map(c=>({value:c,label:tr(committeeLabel(c)),disabled:FULL_COMMITTEES.includes(c)&&c!==me.committee,note:FULL_COMMITTEES.includes(c)?tr("مكتمل"):undefined}))}/></div>
+   {text(tr("متاح إمتى؟"),"availability",{placeholder:tr("مثال: الجمعة والسبت / بعد الجامعة")})}
+   {text(tr("خبرة سابقة"),"experience")}
+   <div><label htmlFor="edit-tshirt" className={labelCls}>{tr("معاك تي شيرت النشاط؟")}</label>
+    <FilterPicker id="edit-tshirt" label={tr("معاك تي شيرت النشاط؟")} title={tr("معاك تي شيرت النشاط؟")} value={f.tshirt} onChange={v=>set("tshirt",v)} options={[{value:"لأ",label:tr("لأ")},{value:"أيوه",label:tr("أيوه")}]}/></div>
+   {text(tr("عايز تتعلم إيه؟"),"wantsToLearn")}
+   {text(tr("أهدافك من التطوع"),"goals")}
+   {text(tr("عرفت عننا منين؟"),"heardFrom")}
+   <div><label htmlFor="edit-health" className={labelCls}>{tr("عندك مشكلة صحية الإدارة لازم تعرفها؟")}</label>
+    <FilterPicker id="edit-health" label={tr("عندك مشكلة صحية الإدارة لازم تعرفها؟")} title={tr("مشكلة صحية؟")} value={f.hasHealthIssue} onChange={v=>set("hasHealthIssue",v)} options={[{value:"no",label:tr("لأ")},{value:"yes",label:tr("أيوه")}]}/></div>
+   {text(tr("تفاصيل المشكلة الصحية إن وجدت"),"healthIssueDetails")}
+   <div><label htmlFor="edit-travel" className={labelCls}>{tr("عندك مشكلة في السفر للقوافل أو الكامبات؟")}</label>
+    <FilterPicker id="edit-travel" label={tr("عندك مشكلة في السفر للقوافل أو الكامبات؟")} title={tr("مشكلة في السفر؟")} value={f.travelIssue} onChange={v=>set("travelIssue",v)} options={[{value:"none",label:tr("لأ، مفيش مشكلة")},{value:"camps_only",label:tr("الكامبات بس")},{value:"all",label:tr("القوافل والكامبات")}]}/></div>
+   {text(tr("تفاصيل مشكلة السفر إن وجدت"),"travelIssueDetails")}
+   {text(tr("اسم قريب للطوارئ *"),"emergencyName",{required:true})}
+   {text(tr("صلة القرابة"),"emergencyRelation",{placeholder:tr("أب / أم / أخ")})}
+   {text(tr("رقم موبايل الطوارئ *"),"emergencyPhone",{required:true,inputMode:"tel",dir:"ltr"})}
+   {photo(tr("الصورة الشخصية"),"personal",newPersonal,setNewPersonal)}
+   {photo(tr("صورة البطاقة"),"id",newId,setNewId)}
+  </div>
+  <div className="grid gap-4 rounded-2xl bg-[var(--surface-alt)] p-4 sm:grid-cols-3">
+   <p className="text-sm font-bold sm:col-span-3">{tr("تغيير الباسورد (اختياري — سيبه فاضي لو مش عايز تغيّره)")}</p>
+   {text(tr("الباسورد الحالي"),"currentPassword",{type:"password",dir:"ltr",autoComplete:"current-password"})}
+   {text(tr("الباسورد الجديد"),"newPassword",{type:"password",dir:"ltr",autoComplete:"new-password",minLength:6,maxLength:128,placeholder:tr("6 حروف أو أرقام على الأقل")})}
+   {text(tr("تأكيد الباسورد الجديد"),"newPasswordConfirm",{type:"password",dir:"ltr",autoComplete:"new-password"})}
+  </div>
+  {err&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {tr(err)}</p>}
+  <div className="flex gap-3">
+   <button type="submit" aria-busy={busy||!!photoBusy} disabled={busy||!!photoBusy} className={`${btnPrimary} flex-1 disabled:opacity-50`}>{busy?tr("بنحفظ…"):photoBusy?tr("بنضغط الصورة…"):tr("حفظ التعديلات")}</button>
+   <button type="button" className={btnGhost} onClick={onCancel}>{tr("إلغاء")}</button>
+  </div>
+ </form>;
+}
+
 function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;notice:string;onLogout:()=>void}){
  const token=currentToken("volunteer");
  const [home,setHome]=useState<VolunteerHome|null>(null);
- const [tab,setTab]=useState("events"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||""); const [acting,setActing]=useState(false); const actingRef=useRef(false); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [applyGate,setApplyGate]=useState<{event:Row;checked:boolean[]}|null>(null);
+ const [tab,setTab]=useState("events"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||""); const [acting,setActing]=useState(false); const actingRef=useRef(false); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [editingProfile,setEditingProfile]=useState(false); const [applyGate,setApplyGate]=useState<{event:Row;checked:boolean[]}|null>(null);
  const load=()=>keepScroll(()=>fetchHome(token).then(setHome).catch(e=>setError(e.message)));
  useEffect(()=>{void load();},[]);
  // الصورة الشخصية بتتحمل لوحدها لما يفتح «ملفي» بس، مش مع كل تحميل للبوابة.
@@ -1841,7 +1937,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{if(actingRef.current)return;actingRef.current=true;setActing(true);setError("");try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:tr("حصلت مشكلة."));}finally{actingRef.current=false;setActing(false);}};
  return <section className="pb-28 pt-2" aria-label={tr("بوابة المتطوع")} aria-busy={acting}>
   {tab!=="profile"&&<div className="flex flex-wrap items-start justify-between gap-3">
-   <div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">{trf("أهلًا {0}", profile.name)}{(home?.profile||profile).status==="approved"&&<span role="img" aria-label={tr("حساب معتمد")} title={tr("حساب معتمد")} className="mr-2 align-middle text-2xl">⭐</span>}</h2>
+   <div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">{trf("أهلًا {0}", (home?.profile||profile).name)}{(home?.profile||profile).status==="approved"&&<span role="img" aria-label={tr("حساب معتمد")} title={tr("حساب معتمد")} className="mr-2 align-middle text-2xl">⭐</span>}</h2>
    <p className="mt-0.5 text-xs text-[var(--dim)]">{tr((home?.profile||profile).committee)}{home?.unreadCount?trf(" · {0} إشعار جديد", home.unreadCount):""}</p></div>
    <button type="button" aria-label={tr("تسجيل خروج")} title={tr("تسجيل خروج")} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--accent)] transition hover:border-red-300 hover:text-red-600" onClick={onLogout}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
   </div>}
@@ -1901,24 +1997,27 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <FilterPicker label={tr("نوع الرسالة")} title={tr("نوع الرسالة")} name="kind" defaultValue="suggestion" options={[{value:"suggestion",label:tr("اقتراح")},{value:"complaint",label:tr("شكوى")}]}/>
      <textarea name="message" required minLength={3} rows={5} className={inputCls} placeholder={tr("اكتب اقتراحك أو شكواك")}/>
      <button className={btnPrimary}>{tr("ابعت للإدارة")}</button></form>}
-   {tab==="profile"&&(()=>{const me=home?.profile||profile;const ivLabel=me.interviewStatus==="attended"?tr("حضر الانترفيو ✓"):me.interviewStatus==="skip_approved"?tr("اتخطى باعتماد الأدمن ✓"):me.interviewStatus==="skip_pending"?tr("طلب تخطي مستني اعتماد الأدمن"):me.interviewRequired?trf("لازم يحضر انترفيو آخر سبت من الشهر{0}", me.nextInterviewDate?trf(" — الجاي {0}", dateLabel(me.nextInterviewDate)):""):tr("مش مطلوب");const initials=profile.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("");const rowIcon=(k:string)=>k.includes("موبايل")||k.includes("طوارئ")&&k.includes("رقم")?ICONS.phone:k.includes("إيميل")?ICONS.mail:k.includes("لجنة")?ICONS.users:k.includes("حالة")||k.includes("انترفيو")?ICONS.check:k.includes("تاريخ")?ICONS.calendar:k.includes("محافظة")||k.includes("عنوان")?ICONS.home:k.includes("صحة")||k.includes("سفر")?ICONS.heart:k.includes("حظر")?ICONS.shield:ICONS.user;return <div className="grid gap-3">
+   {tab==="profile"&&(()=>{const me=home?.profile||profile;const ivLabel=me.interviewStatus==="attended"?tr("حضر الانترفيو ✓"):me.interviewStatus==="skip_approved"?tr("اتخطى باعتماد الأدمن ✓"):me.interviewStatus==="skip_pending"?tr("طلب تخطي مستني اعتماد الأدمن"):me.interviewRequired?trf("لازم يحضر انترفيو آخر سبت من الشهر{0}", me.nextInterviewDate?trf(" — الجاي {0}", dateLabel(me.nextInterviewDate)):""):tr("مش مطلوب");const initials=me.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("");const rowIcon=(k:string)=>k.includes("موبايل")||k.includes("طوارئ")&&k.includes("رقم")?ICONS.phone:k.includes("إيميل")?ICONS.mail:k.includes("لجنة")?ICONS.users:k.includes("حالة")||k.includes("انترفيو")?ICONS.check:k.includes("تاريخ")?ICONS.calendar:k.includes("محافظة")||k.includes("عنوان")?ICONS.home:k.includes("صحة")||k.includes("سفر")?ICONS.heart:k.includes("حظر")?ICONS.shield:ICONS.user;return <div className="grid gap-3">
      <div className="overflow-hidden rounded-[28px] shadow-md" style={{background:"linear-gradient(135deg,var(--accent-deep) 0%,var(--accent) 55%,var(--teal-dark) 130%)"}}>
       <div className="flex flex-col items-center px-4 py-7 text-center text-white">
-        {(me.personalPhoto||profile.personalPhoto)?<img src={(me.personalPhoto||profile.personalPhoto) as string} alt={trf("صورة {0}", profile.name)} width={800} height={800} className="h-24 w-24 shrink-0 rounded-full object-cover shadow-lg ring-4 ring-white/25 sm:h-28 sm:w-28"/>
+        {(me.personalPhoto||me.personalPhoto)?<img src={(me.personalPhoto||me.personalPhoto) as string} alt={trf("صورة {0}", me.name)} width={800} height={800} className="h-24 w-24 shrink-0 rounded-full object-cover shadow-lg ring-4 ring-white/25 sm:h-28 sm:w-28"/>
         :<div aria-hidden className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-white/15 font-[family-name:var(--font-display)] text-4xl font-bold text-white shadow-lg ring-4 ring-white/25 sm:h-28 sm:w-28">{initials}</div>}
-       <h3 className="mt-3.5 max-w-full break-words font-[family-name:var(--font-display)] text-[28px] font-bold leading-tight">{profile.name}{me.status==="approved"&&<span role="img" aria-label={tr("حساب معتمد")} title={tr("حساب معتمد")} className="mr-2 align-middle text-[22px]">⭐</span>}</h3>
+       <h3 className="mt-3.5 max-w-full break-words font-[family-name:var(--font-display)] text-[28px] font-bold leading-tight">{me.name}{me.status==="approved"&&<span role="img" aria-label={tr("حساب معتمد")} title={tr("حساب معتمد")} className="mr-2 align-middle text-[22px]">⭐</span>}</h3>
        <p className="mt-3 flex max-w-full flex-wrap items-center justify-center gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1 text-sm font-bold text-[var(--accent-deep)] shadow-sm">🛡️ {tr(me.rankLabel||tr("متطوع"))}</span>
         {me.committee&&<span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1 text-sm font-bold text-white ring-1 ring-white/30">{tr(me.committee)}</span>}
        </p>
       </div>
      </div>
+     {editingProfile
+       ? <EditProfileForm token={token} me={me} onCancel={()=>setEditingProfile(false)} onSaved={(np,newPhoto)=>{setEditingProfile(false);setMsg(tr("اتحفظت بياناتك ✓"));setHome(h=>h?{...h,profile:{...np,personalPhoto:newPhoto||h.profile.personalPhoto||np.personalPhoto}}:h);void load();}}/>
+       : <button type="button" className={`${btnPrimary} w-full`} onClick={()=>setEditingProfile(true)}>{tr("✏️ تعديل بياناتي")}</button>}
      {[
-      [tr("نبذة"),[[tr("تاريخ الميلاد"),profile.birthDate],[tr("الجنسية"),profile.nationality],[tr("المحافظة"),profile.governorate],[tr("العنوان"),profile.address],[tr("الكلية والفرقة"),profile.college]]],
-      [tr("التواصل والحساب"),[[tr("الموبايل"),profile.phone],[tr("الإيميل"),profile.email],[tr("حالة الحساب"),me.statusLabel],[tr("الانترفيو"),ivLabel],[tr("عدد مرات الغياب"),me.absenceCount??0],[tr("الحظر/الإيقاف"),me.penaltyLabel||tr("لا يوجد")],[tr("تاريخ التسجيل"),profile.createdAt?dateLabel(profile.createdAt.slice(0,10)):""]]],
-      [tr("التطوع"),[[tr("الإتاحة"),profile.availability],[tr("الخبرة السابقة"),profile.experience],[tr("مقاس التيشيرت"),profile.tshirt],[tr("عايز يتعلم"),profile.wantsToLearn],[tr("الأهداف"),profile.goals],[tr("عرف عننا منين"),profile.heardFrom]]],
-      [tr("الصحة والسفر"),[[tr("مشكلة صحية"),profile.hasHealthIssue?tr("أيوه"):tr("لا")],[tr("تفاصيل المشكلة الصحية"),profile.healthIssueDetails],[tr("مشكلة سفر للقوافل/الكامبات"),profile.travelIssue==="none"?tr("مفيش"):profile.travelIssue],[tr("تفاصيل مشكلة السفر"),profile.travelIssueDetails]]],
-      [tr("الطوارئ"),[[tr("اسم قريب الطوارئ"),profile.emergencyName],[tr("صلة القرابة"),profile.emergencyRelation],[tr("رقم الطوارئ"),profile.emergencyPhone]]],
+      [tr("نبذة"),[[tr("تاريخ الميلاد"),me.birthDate],[tr("الجنسية"),me.nationality],[tr("المحافظة"),me.governorate],[tr("العنوان"),me.address],[tr("الكلية والفرقة"),me.college]]],
+      [tr("التواصل والحساب"),[[tr("الموبايل"),me.phone],[tr("الإيميل"),me.email],[tr("حالة الحساب"),me.statusLabel],[tr("الانترفيو"),ivLabel],[tr("عدد مرات الغياب"),me.absenceCount??0],[tr("الحظر/الإيقاف"),me.penaltyLabel||tr("لا يوجد")],[tr("تاريخ التسجيل"),me.createdAt?dateLabel(me.createdAt.slice(0,10)):""]]],
+      [tr("التطوع"),[[tr("الإتاحة"),me.availability],[tr("الخبرة السابقة"),me.experience],[tr("مقاس التيشيرت"),me.tshirt],[tr("عايز يتعلم"),me.wantsToLearn],[tr("الأهداف"),me.goals],[tr("عرف عننا منين"),me.heardFrom]]],
+      [tr("الصحة والسفر"),[[tr("مشكلة صحية"),me.hasHealthIssue?tr("أيوه"):tr("لا")],[tr("تفاصيل المشكلة الصحية"),me.healthIssueDetails],[tr("مشكلة سفر للقوافل/الكامبات"),me.travelIssue==="none"||!me.travelIssue?tr("مفيش"):me.travelIssue==="camps_only"?tr("الكامبات بس"):me.travelIssue==="all"?tr("القوافل والكامبات"):me.travelIssue],[tr("تفاصيل مشكلة السفر"),me.travelIssueDetails]]],
+      [tr("الطوارئ"),[[tr("اسم قريب الطوارئ"),me.emergencyName],[tr("صلة القرابة"),me.emergencyRelation],[tr("رقم الطوارئ"),me.emergencyPhone]]],
      ].map(([title,rows]:Pair)=>(
       <div key={title} className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm shadow-sm sm:p-5">
        <h4 className="mb-2 flex items-center gap-2 font-[family-name:var(--font-display)] text-lg font-bold"><span aria-hidden className="h-5 w-1.5 rounded-full bg-[var(--teal)]"/>{tr(title)}</h4>

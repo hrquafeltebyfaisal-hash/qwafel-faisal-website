@@ -55,6 +55,7 @@ export default {
       else if (route === 'POST /api/metrics/event') data = await metricEvent(request, env);
       else if (route === 'POST /api/login') data = await login(request, env, 'volunteer');
       else if (route === 'GET /api/me') data = await me(request, env, url);
+      else if (route === 'PATCH /api/me') data = await updateMe(request, env);
       else if (route === 'POST /api/admin/bootstrap') data = await bootstrapAdmin(request, env);
       else if (route === 'POST /api/admin/login') data = await login(request, env, 'admin');
       else if (route === 'GET /api/admin/me') data = await adminMe(request, env);
@@ -272,6 +273,73 @@ async function me(request, env, url) {
   if (!row) throw httpError('الجلسة انتهت.', 401);
   const wantPhoto = url && url.searchParams.get('photo') === '1';
   return { profile: profile(await withPenaltyInfo(env,row), wantPhoto) };
+}
+
+
+// تعديل المتطوع لبياناته من بروفايله: بياناته هو بس (من الجلسة)،
+// وحالة الحساب والانترفيو والعقوبات والتقييم مش قابلة للتعديل من هنا.
+async function updateMe(request, env) {
+  const session = await requireSession(request, env, 'volunteer');
+  await rateLimit(env, `update-me:${session.subject_id}`, 30);
+  const row = await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(session.subject_id).first();
+  if (!row) throw httpError('الجلسة انتهت.', 401);
+  const b = await body(request);
+  const has = (k) => Object.prototype.hasOwnProperty.call(b, k);
+  const name = has('name') ? clean(b.name, 120) : row.name;
+  const phone = has('phone') ? normalizePhone(b.phone) : row.phone;
+  const email = has('email') ? clean(b.email, 160).toLowerCase() : row.email;
+  const committee = has('committee') ? canonicalCommittee(clean(b.committee, 80)) : canonicalCommittee(row.committee);
+  const governorate = has('governorate') ? clean(b.governorate, 80) : row.governorate;
+  const birthDate = has('birthDate') ? clean(b.birthDate, 20) : row.birth_date;
+  const emergencyPhone = has('emergencyPhone') ? normalizePhone(b.emergencyPhone) : row.emergency_phone;
+  const emergencyName = has('emergencyName') ? clean(b.emergencyName, 120) : row.emergency_name;
+  if (name.length < 3) throw httpError('اكتب الاسم بالكامل.');
+  if (!/^01\d{9}$/.test(phone)) throw httpError('رقم الموبايل مش صحيح.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError('الإيميل مش صحيح.');
+  if (!COMMITTEES.includes(committee)) throw httpError('اختار لجنة صحيحة.');
+  if (committee !== canonicalCommittee(row.committee) && FULL_COMMITTEES.includes(committee))
+    throw httpError(`لجنة ${committee} مكتملة حاليًا. اختار لجنة تانية.`);
+  if (!['القاهرة', 'الجيزة'].includes(governorate)) throw httpError('التسجيل لسكان القاهرة والجيزة بس.');
+  const todayCairo = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+  const bdCheck = /^\d{4}-\d{2}-\d{2}$/.test(birthDate || '') ? new Date(`${birthDate}T00:00:00Z`) : null;
+  if (!bdCheck || isNaN(bdCheck.getTime()) || bdCheck.toISOString().slice(0, 10) !== birthDate
+      || birthDate > todayCairo || Number(birthDate.slice(0, 4)) < Number(todayCairo.slice(0, 4)) - 89)
+    throw httpError('تاريخ الميلاد مش صحيح، راجع اليوم والشهر والسنة.');
+  if (!emergencyName || !/^01\d{9}$/.test(emergencyPhone || '')) throw httpError('اكتب اسم ورقم قريب للطوارئ.');
+  const travelIssue = has('travelIssue') ? (clean(b.travelIssue, 30) || 'none') : (row.travel_issue || 'none');
+  if (!['none', 'camps_only', 'all'].includes(travelIssue)) throw httpError('اختيار مشكلة السفر مش صحيح.');
+  const idPhoto = b.idPhoto ? validPhoto(b.idPhoto, 'صورة البطاقة') : row.id_photo;
+  const personalPhoto = b.personalPhoto ? validPhoto(b.personalPhoto, 'الصورة الشخصية') : row.personal_photo;
+  let passwordHash = row.password_hash;
+  if (b.newPassword) {
+    const np = String(b.newPassword);
+    if (!(await verifyPassword(String(b.currentPassword || ''), row.password_hash)))
+      throw httpError('الباسورد الحالي مش صحيح.', 401);
+    if (np.length < 6 || np.length > 128) throw httpError('الباسورد الجديد لازم يكون 6 حروف أو أرقام على الأقل.');
+    if (/^(123456|12345678|password|qwerty|111111|000000|abcdef|iloveyou|admin123)$/i.test(np))
+      throw httpError('الباسورد ده سهل زيادة، اختار واحد أصعب.');
+    passwordHash = await hashPassword(np);
+  }
+  const pick = (k, col, max) => has(k) ? clean(b[k], max) : row[col];
+  try {
+    await env.DB.prepare(`UPDATE volunteers SET name=?,birth_date=?,phone=?,email=?,password_hash=?,nationality=?,governorate=?,address=?,college=?,committee=?,experience=?,tshirt=?,wants_to_learn=?,heard_from=?,emergency_name=?,emergency_relation=?,emergency_phone=?,availability=?,has_health_issue=?,health_issue_details=?,travel_issue=?,travel_issue_details=?,goals=?,id_photo=?,personal_photo=? WHERE id=?`)
+      .bind(name, birthDate, phone, email, passwordHash,
+        pick('nationality','nationality',80) || 'مصرية', governorate,
+        pick('address','address',200), pick('college','college',160), committee,
+        pick('experience','experience',500), pick('tshirt','tshirt',20),
+        pick('wantsToLearn','wants_to_learn',500), pick('heardFrom','heard_from',200),
+        emergencyName, pick('emergencyRelation','emergency_relation',80), emergencyPhone,
+        pick('availability','availability',300),
+        has('hasHealthIssue') ? (b.hasHealthIssue === true || b.hasHealthIssue === 'yes' || b.hasHealthIssue === 1 ? 1 : 0) : row.has_health_issue,
+        pick('healthIssueDetails','health_issue_details',500), travelIssue,
+        pick('travelIssueDetails','travel_issue_details',500), pick('goals','goals',1000),
+        idPhoto, personalPhoto, row.id).run();
+  } catch (e) {
+    if (String(e.message).includes('UNIQUE')) throw httpError('الرقم أو الإيميل مسجل لحساب تاني. جرّب رقم أو إيميل تاني أو كلّم الإدارة.');
+    throw e;
+  }
+  const updated = await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(row.id).first();
+  return { profile: profile(await withPenaltyInfo(env, updated), false) };
 }
 
 async function bootstrapAdmin(request, env) {

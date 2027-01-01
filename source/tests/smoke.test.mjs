@@ -93,9 +93,9 @@ test("source: no secrets committed, interview + Samee present", async () => {
   assert.match(app, /سميع القوافل/);
   assert.match(worker, /interview/i);
   assert.match(worker, /INTERVIEW_SKIPPED_DATES = new Set\(\['2027-01-30'\]\)/);
-  assert.match(worker, /الجمعة 22 يناير 2027 استثناء مقصود قبل كامب الوادي/);
-  assert.match(worker, /التحرك الأربعاء 27 يناير 2027 مساءً، والرجوع الأحد 31 يناير 2027 صباحًا/);
-  assert.match(app, /التحرك الأربعاء 27 يناير مساءً، الشغل 28–30 يناير، والرجوع الأحد 31 يناير صباحًا/);
+  assert.match(worker, /الجمعة 22 يناير 2027/);
+  assert.doesNotMatch(app, /كامب الوادي/);
+  assert.match(worker, /const FULL_COMMITTEES = \[\];/);
 });
 
 test("security headers on API + CORS allowlist rejects foreign origin", async () => {
@@ -144,6 +144,9 @@ test("permissions matrix: every admin/personal endpoint rejects anonymous (IDOR 
     assert.equal(r.headers.get("cache-control"), "no-store", `${p} no-store`);
   }
   // جلسة مزيفة ما تعديش
+  // تعديل البروفايل من غير جلسة مرفوض
+  const patchAnon = await fetch(API + "/api/me", { method: "PATCH", headers: { "content-type": "application/json", Origin: SITE }, body: JSON.stringify({ name: "اختبار" }) });
+  assert.ok([401, 403].includes(patchAnon.status), `PATCH /api/me anon = ${patchAnon.status}`);
   const fake = await get(API + "/api/admin/volunteers", { headers: { Authorization: "Bearer " + "0".repeat(64) } });
   assert.ok([401, 403].includes(fake.status), `fake token = ${fake.status}`);
 });
@@ -154,4 +157,27 @@ test("metrics endpoint: allowlist only, anonymous aggregate", async () => {
     body: JSON.stringify({ event: "register_submit_success", source: "facebook" }),
   });
   assert.equal(bad.status, 400, "success event is server-side only");
+});
+
+test("regression: auth/home responses stay light, no embedded photos (login hang guard)", async () => {
+  const worker = await readFile(new URL("../worker/src/index.js", import.meta.url), "utf8");
+  const api = await readFile(new URL("../src/api.ts", import.meta.url), "utf8");
+  // الصورة ممنوعة افتراضيًا في البروفايل، والحارس بيشيل أي صورة تقيلة من الردود العادية
+  assert.match(worker, /function profile\(row, includePhoto = false\)/);
+  assert.match(worker, /stripHeavyImages\(data\)/);
+  assert.match(worker, /profile\(v,false\)/);
+  assert.match(api, /fetchMe = \(token: string, light = true\)/);
+  assert.match(api, /AbortController/);
+  // لايف: ردود الدخول الفاشل والصحة والرئيسية صغيرة ومن غير صور مضمنة وبترد بسرعة
+  const timed = async (u, o) => { const t = Date.now(); const r = await fetch(u, o); const buf = await r.arrayBuffer(); return { r, buf, ms: Date.now() - t }; };
+  const bad = await timed(API + "/api/login", { method: "POST", headers: { "content-type": "application/json", Origin: SITE }, body: JSON.stringify({ identifier: "00000000000", password: "wrong-password-test" }) });
+  assert.ok(bad.buf.byteLength < 4096, `bad login body ${bad.buf.byteLength}B`);
+  assert.ok(bad.ms < 10000, `bad login took ${bad.ms}ms`);
+  for (const p of ["/api/health", "/api/public/home"]) {
+    const x = await timed(API + p, { headers: { Origin: SITE } });
+    assert.equal(x.r.status, 200, p);
+    assert.ok(x.buf.byteLength < 32768, `${p} body ${x.buf.byteLength}B over light budget`);
+    assert.doesNotMatch(Buffer.from(x.buf).toString("utf8"), /data:image\//, `${p} must not embed photos`);
+    assert.ok(x.ms < 10000, `${p} took ${x.ms}ms`);
+  }
 });
