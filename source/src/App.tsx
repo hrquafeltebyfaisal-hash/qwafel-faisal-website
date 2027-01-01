@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { sliderDeparture, sliderOrganization, committeeHr, aboutConvoy, newsRemontada, branchLogo, sameeLogo, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE, imgSrcSet } from "./site-data";
+import { sliderDeparture, sliderOrganization, committeeHr, aboutConvoy, newsRemontada, branchLogo, sameeLogo, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, helpHref, FACEBOOK_PAGE, INSTAGRAM_PAGE, imgSrcSet } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
 import { usePrefs } from "./prefs";
 import { tr, trf, isEn, dateLabel, dateRangeLabel } from "./i18n";
@@ -269,6 +269,12 @@ function linkify(text:string){
   ? <a key={i} href={part} target="_blank" rel="noreferrer" dir="ltr" className="font-bold text-[var(--accent)] underline underline-offset-2">{part}</a>
   : part);
 }
+function WhatsAppHelp(){
+ return <a href={helpHref} target="_blank" rel="noreferrer" aria-label={tr("كلمنا واتساب للمساعدة")} title={tr("كلمنا واتساب للمساعدة")} className="fixed bottom-[10.25rem] left-3 z-[70] flex min-h-12 items-center gap-2 rounded-full bg-[#1ebe5d] px-4 py-2 font-bold text-[#06351c] shadow-2xl ring-2 ring-white/80 transition hover:scale-105 sm:left-5">
+  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6 shrink-0" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.3Z"/></svg>
+  <span>{tr("مساعدة واتساب")}</span>
+ </a>;
+}
 function AiAssistant(){
  const [open,setOpen]=useState(false);
  const [messages,setMessages]=useState<{role:string;content:string}[]>([{role:"assistant",content:"أهلًا بيك، أنا سميع القوافل 👂🧠 بسمع الخير اللي بيدور في دماغ المتطوعين. اسألني عن القوافل والتطوع واللجان والفرع بس."}]);
@@ -416,6 +422,7 @@ export function App() {
         <PublicSite />
       )}
       {view!=="admin"&&<PushPrompt mandatory={view==="volunteer"} />}
+      {view!=="admin"&&<WhatsAppHelp />}
       <AiAssistant />
     </div>
   );
@@ -1935,7 +1942,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
  const photoTried=useRef(false);
  useEffect(()=>{if(tab!=="profile"||photoTried.current||home?.profile?.personalPhoto||profile.personalPhoto)return;photoTried.current=true;fetchMyPhoto(token).then(r=>{if(r.profile.personalPhoto)setHome(h=>h?{...h,profile:{...h.profile,personalPhoto:r.profile.personalPhoto}}:h);}).catch(()=>{});},[tab,home?.profile?.personalPhoto]);
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{if(actingRef.current)return;actingRef.current=true;setActing(true);setError("");try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:tr("حصلت مشكلة."));}finally{actingRef.current=false;setActing(false);}};
- return <section className="pb-28 pt-2" aria-label={tr("بوابة المتطوع")} aria-busy={acting}>
+ return <section className="qw-portal pb-28 pt-2" aria-label={tr("بوابة المتطوع")} aria-busy={acting}>
   {tab!=="profile"&&<div className="flex flex-wrap items-start justify-between gap-3">
    <div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">{trf("أهلًا {0}", (home?.profile||profile).name)}{(home?.profile||profile).status==="approved"&&<span role="img" aria-label={tr("حساب معتمد")} title={tr("حساب معتمد")} className="mr-2 align-middle text-2xl">⭐</span>}</h2>
    <p className="mt-0.5 text-xs text-[var(--dim)]">{tr((home?.profile||profile).committee)}{home?.unreadCount?trf(" · {0} إشعار جديد", home.unreadCount):""}</p></div>
@@ -2226,7 +2233,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
   <div><label className={labelCls} htmlFor="admin-mfa">{tr("كود التحقق بخطوتين (لو مفعّله)")}</label><input id="admin-mfa" name="mfaCode" inputMode="numeric" autoComplete="one-time-code" className={inputCls} dir="ltr" placeholder="123456"/></div>
   <button disabled={busy} aria-busy={busy} className={btnPrimary}>{busy?tr("بنراجع…"):tr("دخول الأدمن")}</button></form>;
  const download=(name:string,text:string,type:string)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();};
- return <section className="pb-28 pt-6" aria-label={tr("لوحة الأدمن")}>
+ return <section className="qw-admin pb-28 pt-6" aria-label={tr("لوحة الأدمن")}>
   <div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">{tr("لوحة الإدارة")}</h2>{admin&&<p className="mt-0.5 max-w-[70vw] truncate text-xs font-medium text-[var(--dim)]" title={`${admin.name} · ${tr(admin.roleLabel)}${admin.committee?` · ${tr(admin.committee)}`:""}`}>{admin.name} · {tr(admin.roleLabel)}{admin.committee&&admin.committee!=="الموارد البشرية (HR)"?` · ${tr(admin.committee)}`:""}</p>}</div>
    <button type="button" aria-label={tr("خروج")} title={tr("خروج")} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--accent)] transition hover:border-red-300 hover:text-red-600" onClick={()=>{void logoutApi(token).catch(()=>{});localStorage.removeItem("qwafel-admin-token");sessionWindow().__qwafelAdminToken="";localStorage.removeItem("qwafel-admin-profile");setAdmin(null);setToken("");onLogout?.();}}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button></div>
   {acting&&<p role="status" className="mt-3 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold text-[var(--accent)]">{tr("بننفذ طلبك… استنى لحظة.")}</p>}

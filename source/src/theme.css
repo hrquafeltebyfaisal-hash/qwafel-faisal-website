@@ -246,3 +246,72 @@ a:hover .qw-liquid-heart svg, a:focus-visible .qw-liquid-heart svg {
   .qw-skeleton::after, .qw-content-in, .qw-origin-menu,
   button[aria-busy="true"]::after, .qw-hold-hint { animation: none; }
 }
+
+/* --- تحسين شكل بوابة المتطوع والإداري (1/1/2027): ألوان أهدى، ظلال أخف، مسافات أريح --- */
+:root {
+  --bg: #f6f9fd;
+  --surface-alt: #f0f6fc;
+  --border: #e0eaf5;
+}
+:root[data-theme="dark"] {
+  --bg: #081120;
+  --surface: #101f36;
+  --surface-alt: #172b4a;
+  --border: #233d5f;
+  --brand-50: #12263f;
+  --brand-100: #1a3355;
+}
+.qw-portal, .qw-admin {
+  --qw-card-shadow: 0 6px 20px -14px rgba(1, 42, 85, 0.30);
+  --qw-card-border: color-mix(in srgb, var(--border) 72%, transparent);
+}
+:root[data-theme="dark"] .qw-portal,
+:root[data-theme="dark"] .qw-admin {
+  --qw-card-shadow: 0 8px 22px -16px rgba(0, 0, 0, 0.65);
+}
+/* عنوان القسم: خط تركوازي صغير يميّز المهم من أول نظرة */
+.qw-portal > div h2::after, .qw-admin > div h2::after {
+  content: ""; display: block; width: 3rem; height: .3rem;
+  margin-top: .4rem; border-radius: 999px;
+  background: linear-gradient(90deg, var(--teal), var(--brand-500));
+}
+/* الكروت: سطح متدرج خفيف وحدود أنعم وظل أخف بدل الكحلي الواحد التقيل */
+.qw-portal article, .qw-admin article,
+.qw-portal form.rounded-3xl, .qw-admin form.rounded-2xl {
+  background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--brand-50) 55%, var(--surface)));
+  border-color: var(--qw-card-border);
+  box-shadow: var(--qw-card-shadow);
+}
+/* صفوف المتطوعين/الفعاليات القابلة للضغط: أخف وتفاعل أوضح */
+.qw-portal button.rounded-2xl, .qw-admin button.rounded-2xl {
+  border-color: var(--qw-card-border);
+  box-shadow: 0 4px 14px -12px rgba(1, 42, 85, 0.35);
+}
+.qw-portal button.rounded-2xl:hover, .qw-admin button.rounded-2xl:hover {
+  box-shadow: 0 10px 24px -16px rgba(1, 42, 85, 0.45);
+}
+/* مسافات أريح بين الكروت */
+.qw-portal .grid.gap-3, .qw-admin .grid.gap-3 { gap: 1rem; }
+.qw-portal .grid.gap-4, .qw-admin .grid.gap-4 { gap: 1.15rem; }
+/* خانات الإدخال: حدود أنعم وتركيز تركوازي واضح */
+.qw-portal input, .qw-portal select, .qw-portal textarea,
+.qw-admin input, .qw-admin select, .qw-admin textarea {
+  border-color: var(--qw-card-border);
+  border-radius: .9rem;
+}
+.qw-portal input:focus, .qw-portal select:focus, .qw-portal textarea:focus,
+.qw-admin input:focus, .qw-admin select:focus, .qw-admin textarea:focus {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 22%, transparent);
+  outline: none;
+}
+/* تنبيهات الحالة: زوايا أنعم وحد جانبي ملوّن بدل كتلة لون واحدة */
+.qw-portal [role="alert"], .qw-portal [role="status"],
+.qw-admin [role="alert"], .qw-admin [role="status"] {
+  border-radius: 1rem;
+  border-inline-start: 4px solid var(--teal);
+  box-shadow: var(--qw-card-shadow);
+}
+.qw-portal [role="alert"], .qw-admin [role="alert"] {
+  border-inline-start-color: var(--brick);
+}
