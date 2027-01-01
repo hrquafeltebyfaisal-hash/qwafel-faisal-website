@@ -45,7 +45,7 @@ async function persistSession(token: string, kind: "volunteer" | "admin") {
   if (kind === "admin") sessionWindow().__qwafelAdminToken = token; else sessionWindow().__qwafelToken = token;
   const key = kind === "admin" ? "qwafel-admin-token" : "qwafel-session-token";
   try {
-    if (kind === "admin") await fetchAdminMe(""); else await fetchMe("");
+    if (kind === "admin") await fetchAdminMe(""); else await fetchMe("", true);
     localStorage.removeItem(key); // cookie works: no token in localStorage
   } catch {
     localStorage.setItem(key, token); // cookie blocked (e.g. Safari cross-site): keep session
@@ -618,7 +618,6 @@ function HeroSlider() {
         {SLIDES.map((s, i) => (
           <button type="button"
             key={s.caption}
-            type="button"
             aria-label={`صورة ${i + 1}: ${s.caption}`}
             aria-current={i === index}
             onClick={() => setIndex(i)}
@@ -1012,7 +1011,6 @@ function PublicSite() {
               {(["all", ...eventKinds] as string[]).map((k) => (
                 <button type="button"
                   key={k}
-                  type="button"
                   aria-pressed={eventFilter === k}
                   onClick={() => setEventFilter(k)}
                   className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
@@ -1631,7 +1629,7 @@ function PortalAccess() {
       localStorage.removeItem(REG_DRAFT_KEY); setDraft(null);
       if (r.token) await persistSession(r.token, "volunteer");
       setNotice(r.profile.interviewStatus==="skip_pending" ? tr("تم التسجيل. طلبت تخطي الانترفيو كمتطوع قديم، والتخطي مستني اعتماد الأدمن، ولحد ما يتعتمد مش هتقدر تقدم على قافلة أو كامب أو إيفنت.") : trf("تم التسجيل. لازم تسجل في انترفيو المتطوعين الجدد وتحضره، وهو آخر سبت من كل شهر{0}. قبل حضور الانترفيو مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت.", r.profile.nextInterviewDate?trf(" والجاي {0}", dateLabel(r.profile.nextInterviewDate)):""));
-      setProfile(r.profile);
+      setProfile({ ...r.profile, personalPhoto: r.profile.personalPhoto || personalPhoto });
     } catch (err) {
       setError(err instanceof Error ? err.message : tr("حصلت مشكلة، جرّب تاني."));
     } finally { setBusy(false); }
@@ -1786,6 +1784,7 @@ function PortalAccess() {
             {field(tr("تأكيد الباسورد *"), "passwordConfirm", { required: regStep===3, type: "password", minLength: 6, autoComplete: "new-password" })}
           </div>
 
+          {error && regStep===4 && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {tr(error)}</p>}
           <div className="mt-5 flex gap-3">
             {regStep>1 && <button type="button" className={btnGhost} onClick={(e)=>{const n=regStep-1; setRegStep(n); if(e.currentTarget.form) saveDraft(e.currentTarget.form,n);}}>{tr("رجوع")}</button>}
             {regStep<4
@@ -2097,8 +2096,8 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const loadVolunteers=async(st=status,qq=q,com=committee,t=token)=>keepScroll(async()=>{setSearching(true);try{const v=await fetchAdminVolunteers(t,st,qq,com);setVolunteers(v.volunteers);setCommitteeCounts(v.committeeCounts||{});}catch(e){setError(e instanceof Error?e.message:tr("حصلت مشكلة في البحث."));}finally{setSearching(false);}});
  useEffect(()=>{if(firstFilterRef.current){firstFilterRef.current=false;return;}const id=setTimeout(()=>{void loadVolunteers(status,q,committee);},350);return ()=>clearTimeout(id);},[q,status,committee]);
  async function load(t=token){return keepScroll(async()=>{setBusy(true);try{
-   const me=await fetchAdminMe(t); setAdmin(me.admin); localStorage.setItem('qwafel-admin-profile',JSON.stringify(me.admin));
-   const v=await fetchAdminVolunteers(t,status,q,committee);const c=await fetchAdminContent(t).catch(()=>({events:[],announcements:[],polls:[]}));const f=await fetchFeedback(t).catch(()=>({feedback:[]}));
+   const [me,v,c,f]=await Promise.all([fetchAdminMe(t),fetchAdminVolunteers(t,status,q,committee),fetchAdminContent(t).catch(()=>({events:[],announcements:[],polls:[]})),fetchFeedback(t).catch(()=>({feedback:[]}))]);
+   setAdmin(me.admin); localStorage.setItem('qwafel-admin-profile',JSON.stringify(me.admin));
    setVolunteers(v.volunteers);setCommitteeCounts(v.committeeCounts||{});setContent(c);setFeedback(f.feedback);
    if(me.admin.role==='board'&&me.admin.scopeAll){const cd=await fetchCadre(t);setCadre(cd.cadre);}else setCadre([]);
  }catch(e){if(t==="cookie")setToken("");setError(e instanceof Error?e.message:tr("حصلت مشكلة."));}finally{setBusy(false);}});}
@@ -2106,7 +2105,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const [acting,setActing]=useState(false); const actingRef=useRef(false);
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{if(actingRef.current)return;actingRef.current=true;setActing(true);setError("");try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:tr("حصلت مشكلة."));}finally{actingRef.current=false;setActing(false);}};
  if(!token)return <form className="grid gap-4 pt-6" onSubmit={async e=>{e.preventDefault();setBusy(true);const fd=new FormData(e.currentTarget);
-   try{const r=await loginAdmin(String(fd.get("email")),String(fd.get("password")),String(fd.get("mfaCode")||""));await persistSession(r.token,"admin");localStorage.setItem("qwafel-admin-profile",JSON.stringify(r.admin));setAdmin(r.admin);setToken(r.token);window.dispatchEvent(new CustomEvent("qwafel-auth",{detail:{type:"admin"}}));await load(r.token);}
+   try{const r=await loginAdmin(String(fd.get("email")),String(fd.get("password")),String(fd.get("mfaCode")||""));await persistSession(r.token,"admin");localStorage.setItem("qwafel-admin-profile",JSON.stringify(r.admin));setAdmin(r.admin);setToken(r.token);window.dispatchEvent(new CustomEvent("qwafel-auth",{detail:{type:"admin"}}));void load(r.token);}
    catch(err){setError(err instanceof Error?err.message:tr("بيانات الدخول مش صحيحة."));}finally{setBusy(false);}}}>
   <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">{tr("دخول الإدارة")}</h3>
   <p className="mt-1 text-sm text-[var(--dim)]">{tr("للقادة والبورد بس، مش للمتطوعين.")}</p>

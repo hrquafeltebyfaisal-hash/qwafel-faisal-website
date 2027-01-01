@@ -19,17 +19,27 @@ export type VolunteerProfile = {
 export type AdminVolunteer = Record<string, any> & { id:number; name:string; phone:string; email:string; committee:string; status:string; created_at:string };
 export type AdminProfile={id:number;name:string;email:string;role:'board'|'project';roleLabel:string;committee?:string|null;mfaEnabled?:boolean;scopeAll?:boolean;hasVolunteer?:boolean};
 
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 25000): Promise<T> {
   if (!API_BASE_URL) throw new Error(tr("ربط قاعدة البيانات لسه ما اتفعّلش. الإدارة بتجهزه دلوقتي."));
   let res: Response;
-  const doFetch = () => fetch(`${API_BASE_URL}${path}`, {
-    credentials: 'include',
-    ...init,
-    headers: { "Content-Type": "application/json", ...(init.headers || {}) },
-  });
+  // مهلة زمنية لكل طلب عشان الزر ما يفضلش واقف على «بنبعت…» لو النت علّق.
+  const doFetch = async () => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      return await fetch(`${API_BASE_URL}${path}`, {
+        credentials: 'include',
+        ...init,
+        signal: ctrl.signal,
+        headers: { "Content-Type": "application/json", ...(init.headers || {}) },
+      });
+    } finally { clearTimeout(timer); }
+  };
   try {
     res = await doFetch();
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError")
+      throw new Error(tr("الاتصال طول زيادة والطلب ما كملش. اتأكد من النت وجرّب تاني، ولو كنت بتسجل جرّب تسجيل الدخول برقمك الأول يمكن تسجيلك وصل."));
     // إعادة محاولة واحدة للطلبات الآمنة (قراءة أو سميع) لو الاتصال وقع لحظيًا
     const safeRetry = !init.method || init.method === "GET" || path.startsWith("/api/ai/");
     if (!safeRetry) throw new Error(tr("الاتصال بالسيرفر وقع. اتأكد من النت وجرّب تاني."));
@@ -41,15 +51,15 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok || !json?.ok) throw new Error(tr(json?.error || "حصلت مشكلة، جرّب تاني."));
   return json.data as T;
 }
-const post = (path: string, data: unknown) => call(path, { method: "POST", body: JSON.stringify(data) });
+const post = (path: string, data: unknown, timeoutMs?: number) => call(path, { method: "POST", body: JSON.stringify(data) }, timeoutMs);
 const auth = (token: string): Record<string,string> => token && token !== 'cookie' ? { Authorization: `Bearer ${token}` } : {};
 
 export type RegisterInput = Record<string, string>;
 export const trackMetric=(event:string,source:string)=>{void post("/api/metrics/event",{event,source}).catch(()=>{});};
-export const registerVolunteer = (input: RegisterInput) => post("/api/register", input) as Promise<{ token: string; profile: VolunteerProfile }>;
+export const registerVolunteer = (input: RegisterInput) => post("/api/register", input, 90000) as Promise<{ token: string; profile: VolunteerProfile }>;
 export const loginVolunteer = (identifier: string, password: string) =>
   post("/api/login", { identifier, password }) as Promise<{ token: string; profile: VolunteerProfile }>;
-export const fetchMe = (token: string) => call("/api/me", { headers: auth(token) }) as Promise<{ profile: VolunteerProfile }>;
+export const fetchMe = (token: string, light = false) => call(light ? "/api/me?light=1" : "/api/me", { headers: auth(token) }) as Promise<{ profile: VolunteerProfile }>;
 export const loginAdmin = (email: string, password: string, mfaCode = "") =>
   post("/api/admin/login", { email, password, mfaCode }) as Promise<{ token: string; admin: AdminProfile }>;
 export const mfaSetup=(token:string)=>postAuth(token,"/api/admin/mfa/setup",{}) as Promise<{secret:string;otpauth:string}>;

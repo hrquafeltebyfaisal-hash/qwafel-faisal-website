@@ -164,6 +164,7 @@ const EN: Record<string, string> = {
   "الإيميل مش صحيح.": "The email address is invalid.",
   "الإيميلات بتتجهز تلقائيًا — الإرسال لسه مش مفعّل.": "Emails are prepared automatically — sending isn't enabled yet.",
   "الاتصال بالسيرفر وقع. اتأكد من النت وجرّب تاني.": "Connection to the server dropped. Check your internet connection and try again.",
+  "الاتصال طول زيادة والطلب ما كملش. اتأكد من النت وجرّب تاني، ولو كنت بتسجل جرّب تسجيل الدخول برقمك الأول يمكن تسجيلك وصل.": "The connection took too long and the request did not finish. Check your internet and try again; if you were registering, try logging in with your number first in case your registration went through.",
   "الاختلاط ممنوع": "Gender mixing is prohibited",
   "الاستطلاع مش متاح.": "The poll is not available.",
   "الاستطلاع مقفول.": "The poll is closed.",

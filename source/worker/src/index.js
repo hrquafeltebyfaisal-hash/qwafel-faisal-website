@@ -54,7 +54,7 @@ export default {
       else if (route === 'POST /api/register') data = await register(request, env);
       else if (route === 'POST /api/metrics/event') data = await metricEvent(request, env);
       else if (route === 'POST /api/login') data = await login(request, env, 'volunteer');
-      else if (route === 'GET /api/me') data = await me(request, env);
+      else if (route === 'GET /api/me') data = await me(request, env, url);
       else if (route === 'POST /api/admin/bootstrap') data = await bootstrapAdmin(request, env);
       else if (route === 'POST /api/admin/login') data = await login(request, env, 'admin');
       else if (route === 'GET /api/admin/me') data = await adminMe(request, env);
@@ -214,7 +214,7 @@ async function register(request, env) {
     const row = await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(result.meta.last_row_id).first();
     await bumpMetric(env, 'register_submit_success', metricSource(b.source)).catch(() => {});
     const token = await createSession(env, 'volunteer', row.id);
-    return { token, profile: profile(row), __headers: { 'Set-Cookie': sessionCookie(token) } };
+    return { token, profile: profile(row, false), __headers: { 'Set-Cookie': sessionCookie(token) } };
   } catch (e) {
     if (String(e.message).includes('UNIQUE')) throw httpError('الرقم أو الإيميل مسجل قبل كده. جرّب تسجيل الدخول أو كلّم الإدارة.');
     throw e;
@@ -247,14 +247,15 @@ async function login(request, env, type) {
   const token = await createSession(env, type, row.id);
   return type === 'admin'
     ? { token, admin: adminProfile(row), __headers: { 'Set-Cookie': sessionCookie(token) } }
-    : { token, profile: profile(await withPenaltyInfo(env,row)), __headers: { 'Set-Cookie': sessionCookie(token) } };
+    : { token, profile: profile(await withPenaltyInfo(env,row), false), __headers: { 'Set-Cookie': sessionCookie(token) } };
 }
 
-async function me(request, env) {
+async function me(request, env, url) {
   const session = await requireSession(request, env, 'volunteer');
   const row = await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(session.subject_id).first();
   if (!row) throw httpError('الجلسة انتهت.', 401);
-  return { profile: profile(await withPenaltyInfo(env,row)) };
+  const light = url && url.searchParams.get('light') === '1';
+  return { profile: profile(await withPenaltyInfo(env,row), !light) };
 }
 
 async function bootstrapAdmin(request, env) {
@@ -661,10 +662,10 @@ async function switchSession(request, env) {
   const vol = await env.DB.prepare('SELECT * FROM volunteers WHERE lower(email)=lower(?) LIMIT 1').bind(me.email).first();
   if (!vol) throw httpError('مفيش حساب متطوع بنفس الإيميل.', 404);
   const t = await createSession(env, 'volunteer', vol.id);
-  return { token: t, profile: profile(await withPenaltyInfo(env, vol)), __headers: { 'Set-Cookie': sessionCookie(t) } };
+  return { token: t, profile: profile(await withPenaltyInfo(env, vol), false), __headers: { 'Set-Cookie': sessionCookie(t) } };
 }
 
-function profile(row) {
+function profile(row, includePhoto = true) {
   return {
     name: row.name, phone: row.phone, email: row.email, committee: canonicalCommittee(row.committee),
     birthDate: row.birth_date, nationality: row.nationality, governorate: row.governorate,
@@ -674,7 +675,7 @@ function profile(row) {
     travelIssue: row.travel_issue, travelIssueDetails: row.travel_issue_details, goals: row.goals,
     emergencyName: row.emergency_name, emergencyRelation: row.emergency_relation,
     emergencyPhone: row.emergency_phone, createdAt: row.created_at,
-    personalPhoto: row.personal_photo || null,
+    personalPhoto: includePhoto ? (row.personal_photo || null) : null,
     absenceCount: row.absence_count || 0,
     banEventsRemaining: row.ban_events_remaining || 0,
     bannedEvents: row.bannedEvents || [],
