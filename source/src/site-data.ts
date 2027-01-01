@@ -22,7 +22,6 @@ export const helpVolunteer = "https://qwafel-faisal-website.hr-quafeltebyfaisal.
 export const helpDonate = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/help-donate.webp?v=20261226";
 export const helpSponsor = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/help-sponsor.webp?v=20261226";
 export const newsCampAila = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/news-camp-aila.webp?v=20261226";
-export const newsWadiCamp = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/news-wadi-camp.webp?v=20261226";
 export const newsRemontada = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/news-remontada.webp?v=20261229";
 export const branchLogo = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/logo.png?v=20261226";
 export const sameeLogo = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/samee-alqawafel.webp?v=20261226";
@@ -202,9 +201,6 @@ export const COMMITTEE_IMAGES: Record<string, string> = {
 export const WHATSAPP_NUMBER = "201125437834";
 export const donateHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
   "أهلًا، عايز أتبرع لقوافل طبية رسالة فيصل",
-)}`;
-export const campDonateHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-  "أهلًا، عايز أتبرع لكامب الوادي",
 )}`;
 export const sponsorHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
   "أهلًا، عايز أرعى قافلة طبية مع رسالة فيصل",

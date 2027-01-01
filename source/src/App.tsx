@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { sliderDeparture, sliderOrganization, committeeHr, aboutConvoy, newsRemontada, branchLogo, sameeLogo, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, campDonateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE, imgSrcSet } from "./site-data";
+import { sliderDeparture, sliderOrganization, committeeHr, aboutConvoy, newsRemontada, branchLogo, sameeLogo, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE, imgSrcSet } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
 import { usePrefs } from "./prefs";
 import { tr, trf, isEn, dateLabel, dateRangeLabel } from "./i18n";
@@ -746,7 +746,6 @@ function PublicSite() {
   const L = (ar: string, enText: string) => (en ? enText : ar);
   const [menuOpen,setMenuOpen]=useState(false);
   const [portalOpen,setPortalOpen]=useState(()=>typeof window!=="undefined"&&window.location.hash==="#portal");
-  const [campOpen,setCampOpen]=useState(false);
   const [heroCtaVisible,setHeroCtaVisible]=useState(true);
   const [blogOpen,setBlogOpen]=useState(false);
   const touchStart=useRef<{x:number;y:number;skip:boolean}|null>(null);
@@ -1035,63 +1034,9 @@ function PublicSite() {
       </section>
 
 
-      {/* التبرع: كامب الوادي الحملة الشغالة، وأثر نرى تمت الحمد لله */}
+      {/* التبرع: حملة أثر نرى تمت الحمد لله */}
       <section id="athar" className="scroll-mt-20 bg-[var(--surface)] py-6 lg:py-8">
         <div className="mx-auto grid w-full max-w-6xl gap-4 px-3 sm:px-4">
-          <div className={`${cardCls} !p-4 sm:!p-5`}>
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <h2 className="font-[family-name:var(--font-display)] text-xl font-bold">{L("حملة كامب الوادي","Wadi Camp Campaign")}</h2>
-              <span className="rounded-full bg-[var(--teal)] px-2.5 py-0.5 text-[13px] font-bold text-white">{L("الحملة الشغالة الآن","Active now")}</span>
-            </div>
-            <p className="mt-2 text-sm font-bold text-[var(--accent-deep)] dark:text-[var(--text)]">
-              {en?`Goal ${arNum(10000)} EGP · share ${arNum(50)} EGP`:`هدف الحملة ${arNum(10000)} جنيه · قيمة السهم ${arNum(50)} جنيه`}
-            </p>
-            <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-              {L("كامب الوادي من 28 لـ30 يناير 2027. تبرعك بيدعم تجهيز الكامب وخدمة الأهالي هناك.","Wadi Camp runs 28-30 January 2027. Your donation supports preparing the camp and serving people there.")}
-            </p>
-            <div className="mt-4">
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm font-bold">
-                <span>{en?`Collected ${arNum(650)} of ${arNum(10000)} EGP`:`اتجمع ${arNum(650)} من ${arNum(10000)} جنيه`}</span>
-                <span className="text-[var(--dim)]">{en?`${arNum(9350)} EGP remaining`:`المتبقي ${arNum(9350)} جنيه`}</span>
-              </div>
-              <div className="goal-progress mt-2" role="progressbar" aria-valuenow={650} aria-valuemin={0} aria-valuemax={10000} aria-label={L("تقدم تبرعات كامب الوادي","Wadi Camp donation progress")}>
-                <div className="goal-progress__fill" style={{ "--value": 650, "--max": 10000 } as CSSProperties} />
-              </div>
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <a href={campDonateHref} target="_blank" rel="noreferrer" className={btnAmber} data-magnetic>
-                <span className="qw-liquid-heart"><Icon d={ICONS.heart} /></span>
-                {L("اتبرع لكامب الوادي واتساب","Donate to Wadi Camp on WhatsApp")}
-              </a>
-              <button type="button" aria-expanded={campOpen} onClick={()=>setCampOpen(v=>!v)} className={btnGhost}>
-                {campOpen ? L("إخفاء التفاصيل","Hide details") : L("تفاصيل الحملة","Campaign details")}
-              </button>
-            </div>
-            {campOpen && (
-              <div className="mt-5">
-                <div className="grid grid-cols-2 gap-3">
-                  {[
-                    { t: L("الهدف","Goal"), s: `${arNum(10000)} ${L("جنيه","EGP")}` },
-                    { t: L("قيمة السهم","Share value"), s: `${arNum(50)} ${L("جنيه","EGP")}` },
-                    { t: L("اتجمع","Collected"), s: `${arNum(650)} ${L("جنيه","EGP")}` },
-                    { t: L("المتبقي","Remaining"), s: `${arNum(9350)} ${L("جنيه","EGP")}` },
-                  ].map((f) => (
-                    <div key={f.t} className="rounded-[18px] border border-[var(--border)]/70 bg-[var(--brand-50)]/60 p-4 text-center">
-                      <h3 className="text-sm font-bold text-[var(--dim)]">{f.t}</h3>
-                      <p className="mt-1 font-[family-name:var(--font-display)] text-lg font-bold text-[var(--accent-deep)] dark:text-[var(--text)]">{f.s}</p>
-                    </div>
-                  ))}
-                </div>
-                <p className="mt-4 text-sm leading-relaxed text-[var(--dim)]">
-                  {L("التبرع بيتم بالتواصل مع واتساب الفرع وتحديد إن التبرع لكامب الوادي.","To donate, contact the branch on WhatsApp and mention that your donation is for Wadi Camp.")}
-                </p>
-                <a href={campDonateHref} target="_blank" rel="noreferrer" className={`${btnAmber} mt-3`}>
-                  <Icon d={ICONS.heart} />
-                  {L("اتبرع عن طريق واتساب الفرع","Donate via branch WhatsApp")}
-                </a>
-              </div>
-            )}
-          </div>
           <div className={`${cardCls} !p-4 sm:!p-5`}>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <h2 className="font-[family-name:var(--font-display)] text-xl font-bold">{L("حملة أثر نرى","Athar Nara Campaign")}</h2>
@@ -1204,7 +1149,6 @@ function PublicSite() {
             { q: L("إزاي أتطوع مع قوافل طبية رسالة فيصل؟","How do I volunteer with Resala Faisal Medical Convoys?"), a: L("سجّل بياناتك من الموقع واختار لجنتك، وبعدين احضر الانترفيو الإلزامي للمتطوعين الجدد قبل ما تقدم على القوافل والكامبات.","Register on the website and choose your committee, then attend the mandatory new-volunteer interview before applying for convoys and camps.") },
             { q: L("الانترفيو إمتى؟","When is the interview?"), a: L("الانترفيو آخر سبت من كل شهر، والجمعة 22 يناير 2027 استثناء من 1 لـ5 مساءً في فرع فيصل، ومفيش انترفيو 30 يناير 2027، واللي بعده السبت 27 فبراير 2027.","The interview is on the last Saturday of each month. Friday 22 January 2027 is an exception, from 1 to 5 pm at the Faisal branch; there is no interview on 30 January 2027, and the next one is Saturday 27 February 2027.") },
             { q: L("كام لجنة في قوافل فيصل؟","How many committees are there?"), a: L("عندنا 14 لجنة، منها التنظيم والعيادات والمعمل والصيدلية والدكاترة والأسنان والتوعية والفحص المبدئي والميديا.","We have 14 committees, including Organization, Clinics, Lab, Pharmacy, Doctors, Dentistry, Awareness & Screening, and Media.") },
-            { q: L("إزاي أتبرع لكامب الوادي؟","How do I donate to Wadi Camp?"), a: L("التبرع بيتم بالتواصل مع واتساب الفرع وتحديد إن التبرع لكامب الوادي، وقيمة السهم 50 جنيه.","Contact the branch on WhatsApp and mention that your donation is for Wadi Camp. Each share is 50 EGP.") },
           ].map((f) => (
             <details key={f.q} className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--surface)] px-4 py-3">
               <summary className="cursor-pointer font-bold">{f.q}</summary>
