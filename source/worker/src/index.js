@@ -879,14 +879,15 @@ async function eventRows(env, volunteerId=null, includeCounts=false){
   (SELECT status FROM applications a WHERE a.event_id=e.id AND a.volunteer_id=?) myStatus,
   (SELECT attendance FROM applications a WHERE a.event_id=e.id AND a.volunteer_id=?) myAttendance
   FROM events e ORDER BY e.date ASC,e.id DESC`).bind(volunteerId||0,volunteerId||0).all();
- for (const e of results) {
+ const visible = results.filter(e => !isRemovedWadiCamp(e));
+ for (const e of visible) {
    if (!includeCounts) { delete e.capacity; delete e.pendingCount; delete e.approvedCount; }
    if (e.kind === 'interview' && e.date === '2027-01-22') {
      e.time = '1:00–5:00 مساءً';
      e.description = INTERVIEW_EXCEPTION_DESCRIPTION;
    }
  }
- return results;
+ return visible;
 }
 
 const b64url=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
