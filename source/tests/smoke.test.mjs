@@ -183,3 +183,26 @@ test("regression: auth/home responses stay light, no embedded photos (login hang
     assert.ok(x.ms < 10000, `${p} took ${x.ms}ms`);
   }
 });
+
+test("security holes guard: .gitignore, push allowlist, MFA/feedback rate limits in source", async () => {
+  const worker = await readFile(new URL("../worker/src/index.js", import.meta.url), "utf8");
+  const gitignore = await readFile(new URL("../.gitignore", import.meta.url), "utf8");
+  assert.match(gitignore, /^\.env$/m);
+  assert.match(gitignore, /^\.dev\.vars$/m);
+  assert.match(worker, /function validPushEndpoint\(endpoint\)/);
+  assert.match(worker, /validPushEndpoint\(sub\.endpoint\)/);
+  assert.match(worker, /rateLimit\(env,`mfa-confirm:/);
+  assert.match(worker, /rateLimit\(env,`mfa-disable:/);
+  assert.match(worker, /rateLimit\(env,`feedback:/);
+  assert.match(worker, /rateLimit\(env,`push-unsub-public:/);
+  // لايف: اشتراك إشعارات برابط غريب مرفوض، وتأكيد MFA والاقتراحات من غير جلسة مرفوضين
+  const evilPush = await fetch(API + "/api/push/subscribe-public", {
+    method: "POST", headers: { "content-type": "application/json", Origin: SITE },
+    body: JSON.stringify({ endpoint: "https://evil.example/hook", keys: { p256dh: "x", auth: "y" }, topics: ["events"] }),
+  });
+  assert.equal(evilPush.status, 400, `evil push endpoint = ${evilPush.status}`);
+  for (const p of ["/api/admin/mfa/confirm", "/api/admin/mfa/disable", "/api/feedback", "/api/events/apply"]) {
+    const r = await fetch(API + p, { method: "POST", headers: { "content-type": "application/json", Origin: SITE }, body: "{}" });
+    assert.ok([401, 403].includes(r.status), `${p} anon = ${r.status}`);
+  }
+});

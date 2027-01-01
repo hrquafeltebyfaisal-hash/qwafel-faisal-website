@@ -183,6 +183,15 @@ async function body(request) {
   try { return JSON.parse(text); } catch { throw httpError('بيانات غير صحيحة.'); }
 }
 const clientIp = (request) => request.headers.get('CF-Connecting-IP') || 'unknown';
+// اشتراكات الإشعارات: روابط خدمات Push الرسمية للمتصفحات بس،
+// عشان السيرفر ما يبعتش طلبات لعناوين غريبة حد يزرعها في اشتراك مزيف.
+const PUSH_HOSTS = new Set(['fcm.googleapis.com','updates.push.services.mozilla.com','web.push.apple.com']);
+function validPushEndpoint(endpoint) {
+  let u; try { u = new URL(endpoint); } catch { return false; }
+  if (u.protocol !== 'https:' || u.username || u.password) return false;
+  return PUSH_HOSTS.has(u.hostname) || u.hostname.endsWith('.notify.windows.com') || u.hostname.endsWith('.push.apple.com');
+}
+const COMMON_PASSWORD = /^(123456|12345678|123456789|password|qwerty|111111|000000|abcdef|iloveyou|admin123)$/i;
 function httpError(message, status = 400) { const e = new Error(message); e.status = status; return e; }
 const clean = (v, max = 200) => String(v ?? '').trim().slice(0, max);
 function normalizePhone(v) {
@@ -642,6 +651,7 @@ async function consumeRecoveryCode(env,row,code){
 }
 async function adminMfaSetup(request,env){
  const me=await requireAdmin(request,env);
+ await rateLimit(env,`mfa-setup:${me.id}`,10);
  if(me.mfa_enabled)throw httpError('التحقق بخطوتين مفعّل أصلًا.');
  const secret=base32Encode(crypto.getRandomValues(new Uint8Array(20)));
  await env.DB.prepare('UPDATE admins SET mfa_pending_secret=? WHERE id=?').bind(secret,me.id).run();
@@ -649,7 +659,9 @@ async function adminMfaSetup(request,env){
  return {secret,otpauth:`otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent('قوافل طبية فيصل')}&digits=6&period=30`};
 }
 async function adminMfaConfirm(request,env){
- const me=await requireAdmin(request,env);const b=await body(request);
+ const me=await requireAdmin(request,env);
+ await rateLimit(env,`mfa-confirm:${me.id}`,10);
+ const b=await body(request);
  const code=clean(b.code,16).replace(/\s/g,'');
  if(!me.mfa_pending_secret)throw httpError('ابدأ التفعيل الأول.');
  if(!(await verifyTotp(me.mfa_pending_secret,code)))throw httpError('الكود مش صحيح، جرّب الكود الحالي من التطبيق.');
@@ -660,7 +672,9 @@ async function adminMfaConfirm(request,env){
  return {enabled:true,recoveryCodes:recovery};
 }
 async function adminMfaDisable(request,env){
- const me=await requireAdmin(request,env);const b=await body(request);
+ const me=await requireAdmin(request,env);
+ await rateLimit(env,`mfa-disable:${me.id}`,10);
+ const b=await body(request);
  if(!me.mfa_enabled)return {enabled:false};
  if(!(await verifyPassword(String(b.password||''),me.password_hash)))throw httpError('الباسورد مش صحيح.',401);
  const code=clean(b.code,32).replace(/[\s-]/g,'');
@@ -687,12 +701,12 @@ async function adminSaveCadre(request,env){
      const c=await env.DB.prepare("SELECT COUNT(*) c FROM admins WHERE role='board' OR role IS NULL").first();
      if(c.c<=1) throw httpError('لازم يفضل مسؤول بورد واحد على الأقل.');
    }
-   if(String(b.password||'').length>=6)
+   if(String(b.password||'').length>=10 && !COMMON_PASSWORD.test(String(b.password)))
      await env.DB.prepare('UPDATE admins SET name=?,email=?,role=?,committee=?,password_hash=? WHERE id=?').bind(name,email,role,committee,await hashPassword(String(b.password)),Number(b.id)).run();
-   else if(b.password) throw httpError('الباسورد 6 على الأقل.');
+   else if(b.password) throw httpError('باسورد الكادر لازم يكون 10 حروف أو أرقام على الأقل ومش باسورد مشهور.');
    else await env.DB.prepare('UPDATE admins SET name=?,email=?,role=?,committee=? WHERE id=?').bind(name,email,role,committee,Number(b.id)).run();
   }else{
-   if(String(b.password||'').length<6) throw httpError('اكتب باسورد 6 على الأقل للكادر الجديد.');
+   if(String(b.password||'').length<10 || COMMON_PASSWORD.test(String(b.password))) throw httpError('باسورد الكادر لازم يكون 10 حروف أو أرقام على الأقل ومش باسورد مشهور.');
    await env.DB.prepare('INSERT INTO admins(name,email,password_hash,role,committee) VALUES(?,?,?,?,?)').bind(name,email,await hashPassword(String(b.password)),role,committee).run();
   }
  }catch(e){ if(String(e.message).includes('UNIQUE')) throw httpError('الإيميل مستخدم قبل كده.'); throw e; }
@@ -737,6 +751,7 @@ async function switchSession(request, env) {
     .bind(await sha256(token), Date.now()).first();
   if (!session) throw httpError('الجلسة انتهت، سجّل دخول تاني.', 401);
   if (session.subject_type === to) throw httpError('إنت أصلًا في الصفحة دي.', 400);
+  await rateLimit(env, `switch:${session.subject_type}:${session.subject_id}`, 30);
   const fromTable = session.subject_type === 'admin' ? 'admins' : 'volunteers';
   const me = await env.DB.prepare(`SELECT * FROM ${fromTable} WHERE id=?`).bind(session.subject_id).first();
   if (!me) throw httpError('الجلسة انتهت، سجّل دخول تاني.', 401);
@@ -998,16 +1013,20 @@ async function latestEvent(env){
  return {event:e||null};
 }
 async function pushSubscribe(request,env){
- const v=await approvedVolunteer(request,env);const b=await body(request);
+ const v=await approvedVolunteer(request,env);
+ await rateLimit(env,`push-sub:${v.id}`,30);
+ const b=await body(request);
  const endpoint=clean(b.endpoint,2000),p256dh=clean(b.keys?.p256dh,500),auth=clean(b.keys?.auth,500);
- if(!/^https:\/\//.test(endpoint)||!p256dh||!auth) throw httpError('اشتراك الإشعارات مش صحيح.');
+ if(!validPushEndpoint(endpoint)||!p256dh||!auth) throw httpError('اشتراك الإشعارات مش صحيح.');
  await env.DB.prepare(`INSERT INTO push_subscriptions(volunteer_id,endpoint,p256dh,auth) VALUES(?,?,?,?)
   ON CONFLICT(endpoint) DO UPDATE SET volunteer_id=excluded.volunteer_id,p256dh=excluded.p256dh,auth=excluded.auth,updated_at=datetime('now')`)
   .bind(v.id,endpoint,p256dh,auth).run();
  return {subscribed:true};
 }
 async function pushUnsubscribe(request,env){
- const v=await approvedVolunteer(request,env);const b=await body(request);
+ const v=await approvedVolunteer(request,env);
+ await rateLimit(env,`push-unsub:${v.id}`,30);
+ const b=await body(request);
  await env.DB.prepare('DELETE FROM push_subscriptions WHERE volunteer_id=? AND endpoint=?').bind(v.id,clean(b.endpoint,2000)).run();
  return {unsubscribed:true};
 }
@@ -1019,7 +1038,7 @@ async function pushSubscribePublic(request,env){
  await rateLimit(env,`push-public:${clientIp(request)}`,20);
  const b=await body(request);
  const endpoint=clean(b.endpoint,2000),p256dh=clean(b.keys?.p256dh,500),auth=clean(b.keys?.auth,500);
- if(!/^https:\/\//.test(endpoint)||!p256dh||!auth) throw httpError('اشتراك الإشعارات مش صحيح.');
+ if(!validPushEndpoint(endpoint)||!p256dh||!auth) throw httpError('اشتراك الإشعارات مش صحيح.');
  const topics=(Array.isArray(b.topics)?b.topics:[]).filter(t=>['stories','donations','events'].includes(t));
  await ensurePublicPushTable(env);
  await env.DB.prepare(`INSERT INTO push_subscriptions_public(endpoint,p256dh,auth,topics) VALUES(?,?,?,?)
@@ -1028,6 +1047,7 @@ async function pushSubscribePublic(request,env){
  return {subscribed:true};
 }
 async function pushUnsubscribePublic(request,env){
+ await rateLimit(env,`push-unsub-public:${clientIp(request)}`,20);
  const b=await body(request);
  await ensurePublicPushTable(env);
  await env.DB.prepare('DELETE FROM push_subscriptions_public WHERE endpoint=?').bind(clean(b.endpoint,2000)).run();
@@ -1071,6 +1091,7 @@ async function encryptPushPayload(sub,payloadText){
 async function sendPushToSubs(env,subs,table,payload=null){
  let sent=0,failed=0,removed=0;
  for(const sub of subs){
+   if(!validPushEndpoint(sub.endpoint)){await env.DB.prepare(`DELETE FROM ${table} WHERE id=?`).bind(sub.id).run().catch(()=>{});removed++;continue;}
    try{
      const {jwt,publicKey}=await vapidJwt(env,sub.endpoint);
      const headers={TTL:'86400',Urgency:'high',Authorization:`vapid t=${jwt}, k=${publicKey}`};
@@ -1482,7 +1503,9 @@ async function approvedVolunteer(request,env){
  return v;
 }
 async function applyEvent(request,env){
- let v=await approvedVolunteer(request,env); const b=await body(request);
+ let v=await approvedVolunteer(request,env);
+ await rateLimit(env,`apply:${v.id}`,60);
+ const b=await body(request);
  v=await withPenaltyInfo(env,v);
  if(v.status==='suspended') throw httpError('حسابك موقوف بسبب تكرار الغياب، ومش هتقدر تقدم في فعاليات. كلّم الإدارة.');
  if(v.status==='rejected') throw httpError('حسابك مرفوض، كلّم الإدارة.');
@@ -1509,12 +1532,16 @@ async function applyEvent(request,env){
  return {status:a.status};
 }
 async function cancelEvent(request,env){
- const v=await approvedVolunteer(request,env); const b=await body(request);
+ const v=await approvedVolunteer(request,env);
+ await rateLimit(env,`cancel-apply:${v.id}`,60);
+ const b=await body(request);
  await env.DB.prepare('DELETE FROM applications WHERE event_id=? AND volunteer_id=?').bind(Number(b.eventId),v.id).run();
  return {cancelled:true};
 }
 async function votePoll(request,env){
- const v=await approvedVolunteer(request,env); const b=await body(request);
+ const v=await approvedVolunteer(request,env);
+ await rateLimit(env,`vote:${v.id}`,60);
+ const b=await body(request);
  const p=await env.DB.prepare(`SELECT * FROM polls WHERE id=? AND status='open'`).bind(Number(b.pollId)).first();
  const o=await env.DB.prepare('SELECT * FROM poll_options WHERE id=? AND poll_id=?').bind(Number(b.optionId),Number(b.pollId)).first();
  if(!p||!o) throw httpError('الاستطلاع مش متاح.');
@@ -1527,9 +1554,12 @@ async function readAnnouncement(request,env){
  return {read:true};
 }
 async function sendFeedback(request,env){
- const v=await approvedVolunteer(request,env); const b=await body(request);
+ const v=await approvedVolunteer(request,env);
+ await rateLimit(env,`feedback:${v.id}`,10);
+ const b=await body(request);
  const msg=clean(b.message,2000); if(msg.length<3) throw httpError('اكتب اقتراحك أو شكواك.');
- await env.DB.prepare('INSERT INTO feedback(volunteer_id,kind,message) VALUES(?,?,?)').bind(v.id,clean(b.kind,30)||'suggestion',msg).run();
+ const kind=['suggestion','complaint'].includes(b.kind)?b.kind:'suggestion';
+ await env.DB.prepare('INSERT INTO feedback(volunteer_id,kind,message) VALUES(?,?,?)').bind(v.id,kind,msg).run();
  return {sent:true};
 }
 async function adminContent(request,env){
@@ -1611,9 +1641,12 @@ async function adminProcessEmail(request,env){
 async function adminSaveEvent(request,env,ctx){
  requireAllScope(await requireAdmin(request,env)); const b=await body(request);
  const title=clean(b.title,160),kind=clean(b.kind,30),date=clean(b.date,10),endDate=clean(b.end_date,10)||date;
- if(title.length<2||!['convoy','camp','training','activity','meeting','interview'].includes(kind)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{4}-\d{2}-\d{2}$/.test(endDate)) throw httpError('بيانات الفعالية ناقصة.');
+ const realDate=(d)=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(new Date(`${d}T00:00:00Z`).getTime())&&new Date(`${d}T00:00:00Z`).toISOString().slice(0,10)===d;
+ if(title.length<2||!['convoy','camp','training','activity','meeting','interview'].includes(kind)||!realDate(date)||!realDate(endDate)) throw httpError('بيانات الفعالية ناقصة.');
  if(endDate<date) throw httpError('تاريخ النهاية لازم يكون بعد تاريخ البداية أو في نفس اليوم.');
- const vals=[title,kind,date,endDate,clean(b.time,40)||null,clean(b.location,200)||null,clean(b.description,2000)||null,b.capacity?Number(b.capacity):null];
+ const capacity=(b.capacity===null||b.capacity===''||b.capacity===undefined)?null:Number(b.capacity);
+ if(capacity!==null&&(!Number.isInteger(capacity)||capacity<1||capacity>100000)) throw httpError('سعة الفعالية لازم تكون رقم صحيح موجب.');
+ const vals=[title,kind,date,endDate,clean(b.time,40)||null,clean(b.location,200)||null,clean(b.description,2000)||null,capacity];
  if(b.id){await env.DB.prepare('UPDATE events SET title=?,kind=?,date=?,end_date=?,time=?,location=?,description=?,capacity=? WHERE id=?').bind(...vals,Number(b.id)).run();return {saved:true};}
  const r=await env.DB.prepare('INSERT INTO events(title,kind,date,end_date,time,location,description,capacity) VALUES(?,?,?,?,?,?,?,?)').bind(...vals).run();
  const when=endDate&&endDate!==date?`${date} لحد ${endDate}`:date;
@@ -1626,7 +1659,10 @@ async function adminSaveEvent(request,env,ctx){
 async function adminSaveAnnouncement(request,env){
  requireAllScope(await requireAdmin(request,env)); const b=await body(request);
  if(clean(b.title,160).length<2||clean(b.body,3000).length<2) throw httpError('اكتب عنوان ونص الإعلان.');
- await env.DB.prepare('INSERT INTO announcements(title,body,audience) VALUES(?,?,?)').bind(clean(b.title,160),clean(b.body,3000),clean(b.audience,80)||'all').run();
+ const audienceInput=canonicalCommittee(clean(b.audience,80))||'all';
+ const audience=audienceInput==='all'||COMMITTEES.includes(audienceInput)?audienceInput:null;
+ if(!audience) throw httpError('اختار جمهور الإعلان: الكل أو لجنة صحيحة.');
+ await env.DB.prepare('INSERT INTO announcements(title,body,audience) VALUES(?,?,?)').bind(clean(b.title,160),clean(b.body,3000),audience).run();
  return {saved:true};
 }
 async function adminCreatePoll(request,env){
@@ -1721,7 +1757,7 @@ async function adminResetPenalty(request,env){
 }
 async function adminResetPassword(request,env){
  const b=await body(request); await requireVolunteerScope(request,env,b.id);
- if(String(b.password||'').length<6) throw httpError('الباسورد المؤقت 6 على الأقل.');
+ if(String(b.password||'').length<6||String(b.password||'').length>128||COMMON_PASSWORD.test(String(b.password))) throw httpError('الباسورد المؤقت 6 على الأقل ومش باسورد مشهور.');
  await env.DB.prepare('UPDATE volunteers SET password_hash=? WHERE id=?').bind(await hashPassword(String(b.password)),Number(b.id)).run();
  await env.DB.prepare(`DELETE FROM sessions WHERE subject_type='volunteer' AND subject_id=?`).bind(Number(b.id)).run();
  return {saved:true};
