@@ -91,6 +91,8 @@ test("source: no secrets committed, interview + Samee present", async () => {
     assert.doesNotMatch(src, /gsk_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|-----BEGIN .*PRIVATE KEY/);
   }
   assert.match(app, /سميع القوافل/);
+  assert.doesNotMatch(app, /WhatsAppHelp/);
+  assert.doesNotMatch(app, /مساعدة واتساب/);
   assert.match(worker, /interview/i);
   assert.match(worker, /INTERVIEW_SKIPPED_DATES = new Set\(\['2027-01-30'\]\)/);
   assert.match(worker, /الجمعة 22 يناير 2027/);
