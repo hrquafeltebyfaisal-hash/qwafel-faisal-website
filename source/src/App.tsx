@@ -127,6 +127,26 @@ function Loading({ text = tr("بنحمّل…") }: { text?: string }) {
   );
 }
 
+
+// Keep the reader exactly where they are across data reloads: anchor to the
+// element in the middle of the viewport and restore its offset afterwards,
+// so actions/searches never restart the scroll.
+async function keepScroll<T>(fn: () => Promise<T>): Promise<T> {
+  const y = window.scrollY;
+  const anchor = document.elementFromPoint(window.innerWidth / 2, Math.min(window.innerHeight / 2, 320)) as HTMLElement | null;
+  const top = anchor?.getBoundingClientRect().top ?? 0;
+  try { return await fn(); } finally {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (anchor && anchor.isConnected) {
+        const dy = anchor.getBoundingClientRect().top - top;
+        if (Math.abs(dy) > 1) window.scrollTo({ top: window.scrollY + dy, behavior: "instant" as ScrollBehavior });
+      } else if (Math.abs(window.scrollY - y) > 1 && y > 0) {
+        window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior });
+      }
+    }));
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Static GitHub Pages root. Registration/login/admin call the Cloudflare Worker in src/config.ts,
 // backed by D1.
@@ -596,7 +616,7 @@ function HeroSlider() {
           and only the tiny dot / circle inside is painted. */}
       <div className="absolute bottom-0.5 right-1 z-10 flex items-center sm:bottom-2 sm:left-4 sm:right-auto">
         {SLIDES.map((s, i) => (
-          <button
+          <button type="button"
             key={s.caption}
             type="button"
             aria-label={`صورة ${i + 1}: ${s.caption}`}
@@ -761,7 +781,7 @@ function PublicSite() {
   },[]);
   const openPortal=()=>{setPortalOpen(true);try{history.replaceState(null,"","#portal");}catch{}};
   const closePortal=()=>{setPortalOpen(false);try{history.replaceState(null,"",window.location.pathname+window.location.search);}catch{}};
-  const openDonate=()=>{setCampOpen(true);window.setTimeout(()=>document.getElementById("athar")?.scrollIntoView({behavior:"smooth",block:"start"}),60);};
+  const openDonate=()=>{window.setTimeout(()=>document.getElementById("athar")?.scrollIntoView({behavior:"smooth",block:"start"}),60);};
   const [eventFilter, setEventFilter] = useState<string>("all");
   const [selectedEvent,setSelectedEvent]=useState<Row|null>(null);
 
@@ -990,7 +1010,7 @@ function PublicSite() {
           {eventKinds.length > 1 && (
             <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label={L("تصفية حسب النوع","Filter by type")}>
               {(["all", ...eventKinds] as string[]).map((k) => (
-                <button
+                <button type="button"
                   key={k}
                   type="button"
                   aria-pressed={eventFilter === k}
@@ -1805,7 +1825,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
  const token=currentToken("volunteer");
  const [home,setHome]=useState<VolunteerHome|null>(null);
  const [tab,setTab]=useState("events"); const [error,setError]=useState(""); const [msg,setMsg]=useState(notice||""); const [acting,setActing]=useState(false); const actingRef=useRef(false); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [applyGate,setApplyGate]=useState<{event:Row;checked:boolean[]}|null>(null);
- const load=()=>fetchHome(token).then(setHome).catch(e=>setError(e.message));
+ const load=()=>keepScroll(()=>fetchHome(token).then(setHome).catch(e=>setError(e.message)));
  useEffect(()=>{void load();},[]);
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{if(actingRef.current)return;actingRef.current=true;setActing(true);setError("");try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:tr("حصلت مشكلة."));}finally{actingRef.current=false;setActing(false);}};
  return <section className="pb-28 pt-2" aria-label={tr("بوابة المتطوع")} aria-busy={acting}>
@@ -1814,7 +1834,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
    <p className="mt-0.5 text-xs text-[var(--dim)]">{tr((home?.profile||profile).committee)}{home?.unreadCount?trf(" · {0} إشعار جديد", home.unreadCount):""}</p></div>
    <button type="button" aria-label={tr("تسجيل خروج")} title={tr("تسجيل خروج")} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--accent)] transition hover:border-red-300 hover:text-red-600" onClick={onLogout}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
   </div>}
-  {(()=>{const me=home?.profile||profile;const iv=(home?.events||[]).find(e=>e.kind==="interview"&&(e.end_date||e.date)>=todayCairo());if(me.interviewStatus==="skip_pending")return <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">{tr("طلبت تخطي الانترفيو كمتطوع قديم، والتخطي مستني اعتماد الأدمن. لحد ما يتعتمد مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت.")}</p>;if(me.interviewRequired)return <div className="mt-3 rounded-xl bg-amber-50 p-4 text-sm font-bold text-amber-900"><p>{trf("لازم تسجل في انترفيو المتطوعين الجدد وتحضره الأول. الانترفيو آخر سبت من كل شهر{0} في فرع فيصل. قبل حضور الانترفيو مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابك هيتعتمد.", me.nextInterviewDate?trf("، والجاي {0}", dateLabel(me.nextInterviewDate)):"")}</p>{iv?(iv.myStatus?<p className="mt-2">{tr("إنت مسجل في الانترفيو الجاي ✓ متنساش تحضر.")}</p>:<button className={`${btnPrimary} mt-3`} onClick={()=>void act(()=>applyEvent(token,iv.id),tr("اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل."))}>{tr("سجّل في الانترفيو الجاي")}</button>):null}</div>;return null;})()}
+  {(()=>{const me=home?.profile||profile;const iv=(home?.events||[]).find(e=>e.kind==="interview"&&(e.end_date||e.date)>=todayCairo());if(me.interviewStatus==="skip_pending")return <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">{tr("طلبت تخطي الانترفيو كمتطوع قديم، والتخطي مستني اعتماد الأدمن. لحد ما يتعتمد مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت.")}</p>;if(me.interviewRequired)return <div className="mt-3 rounded-xl bg-amber-50 p-4 text-sm font-bold text-amber-900"><p>{trf("لازم تسجل في انترفيو المتطوعين الجدد وتحضره الأول. الانترفيو آخر سبت من كل شهر{0} في فرع فيصل. قبل حضور الانترفيو مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابك هيتعتمد.", me.nextInterviewDate?trf("، والجاي {0}", dateLabel(me.nextInterviewDate)):"")}</p>{iv?(iv.myStatus?<p className="mt-2">{tr("إنت مسجل في الانترفيو الجاي ✓ متنساش تحضر.")}</p>:<button type="button" className={`${btnPrimary} mt-3`} onClick={()=>void act(()=>applyEvent(token,iv.id),tr("اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل."))}>{tr("سجّل في الانترفيو الجاي")}</button>):null}</div>;return null;})()}
   {profile.status==="pending"&&!(home?.profile||profile).interviewRequired&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{tr("طلبك قيد المراجعة عند الإدارة. أول ما يتعتمد هتقدر تقدم في القوافل والفعاليات.")}</p>}
   {(home?.profile||profile).status==="suspended"&&<p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-800">{tr("حسابك موقوف بسبب تكرار الغياب بعد القبول في فعالية. مش هتقدر تقدم في فعاليات، كلّم الإدارة.")}</p>}
   {(home?.profile||profile).status!=="suspended"&&((home?.profile||profile).banEventsRemaining||0)>0&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">{trf("إنت محظور من التقديم في {0} بسبب الغياب{1}. لو الغياب اتكرر حسابك هيتوقف تلقائيًا.", (home?.profile||profile).banEventsRemaining===1?tr("فعالية واحدة جاية"):tr("فعاليتين جايين"), ((home?.profile||profile).bannedEvents||[]).length?`: ${((home?.profile||profile).bannedEvents||[]).map((e:Row)=>`${e.title} (${dateRangeLabel(e.date,e.end_date)})`).join(tr("، "))}`:"")}</p>}
@@ -1829,8 +1849,8 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      {conds.length>0&&<RulesChecklist title={tr("شروط الإيفنت ده")} rules={conds} checked={applyGate.checked.slice(BRANCH_RULES.length)} onToggle={(i,v)=>setApplyGate(g=>g?{...g,checked:g.checked.map((c,j)=>j===BRANCH_RULES.length+i?v:c)}:g)} />}
     </div>
     <div className="mt-5 flex gap-3">
-     <button className={btnGhost} onClick={()=>setApplyGate(null)}>{tr("رجوع")}</button>
-     <button className={`${btnPrimary} flex-1 disabled:opacity-50`} disabled={!applyGate.checked.every(Boolean)} onClick={()=>{const ev=applyGate.event;setApplyGate(null);void act(()=>applyEvent(token,ev.id),tr("تم التقديم، وطلبك قيد المراجعة."));}}>{tr("أوافق وأقدّم")}</button>
+     <button type="button" className={btnGhost} onClick={()=>setApplyGate(null)}>{tr("رجوع")}</button>
+     <button type="button" className={`${btnPrimary} flex-1 disabled:opacity-50`} disabled={!applyGate.checked.every(Boolean)} onClick={()=>{const ev=applyGate.event;setApplyGate(null);void act(()=>applyEvent(token,ev.id),tr("تم التقديم، وطلبك قيد المراجعة."));}}>{tr("أوافق وأقدّم")}</button>
     </div>
    </div>
   </div>;})()}
@@ -1841,9 +1861,9 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
     <article key={a.id} className="rounded-2xl border border-[var(--border)] p-4">
      <strong>{a.title}</strong>{!a.isRead&&<span className="mr-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">{tr("جديد")}</span>}
      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{a.body}</p>
-     {!a.isRead&&<button className={`${btnGhost} mt-2`} onClick={()=>void act(()=>readAnnouncement(token,a.id),tr("اتعلم كمقروء."))}>{tr("علّم كمقروء")}</button>}
+     {!a.isRead&&<button type="button" className={`${btnGhost} mt-2`} onClick={()=>void act(()=>readAnnouncement(token,a.id),tr("اتعلم كمقروء."))}>{tr("علّم كمقروء")}</button>}
     </article>))}
-   {tab==="events"&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?tr("مقبول"):e.myStatus==="rejected"?tr("مرفوض"):tr("قدمت — قيد المراجعة")}</span><button data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),tr("اتلغى تقديمك."))}>{tr("إلغاء التقديم")}</button>{e.myAttendance==="present"&&<button className={btnPrimary} onClick={()=>downloadCertificate(e,home?.profile||profile)}>{tr("شهادة الحضور")}</button>}</>:<button className={btnPrimary} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={()=>e.kind==="interview"?void act(()=>applyEvent(token,e.id),tr("اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.")):setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)})}>{e.kind==="interview"?tr("سجّل في الانترفيو"):tr("قدّم")}</button>}/>:null;})()}
+   {tab==="events"&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?tr("مقبول"):e.myStatus==="rejected"?tr("مرفوض"):tr("قدمت — قيد المراجعة")}</span><button type="button" data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),tr("اتلغى تقديمك."))}>{tr("إلغاء التقديم")}</button>{e.myAttendance==="present"&&<button className={btnPrimary} onClick={()=>downloadCertificate(e,home?.profile||profile)}>{tr("شهادة الحضور")}</button>}</>:<button className={btnPrimary} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={()=>e.kind==="interview"?void act(()=>applyEvent(token,e.id),tr("اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.")):setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)})}>{e.kind==="interview"?tr("سجّل في الانترفيو"):tr("قدّم")}</button>}/>:null;})()}
    {tab==="events"&&selectedEventId===null&&home.events.filter(e=>e.kind!=="interview"||(home?.profile||profile).interviewRequired).map(e=>(
     <article key={e.id} role="button" tabIndex={0} onClick={()=>{setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}} onKeyDown={ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();setSelectedEventId(e.id);}}} className="cursor-pointer rounded-2xl border border-[var(--border)] p-4 transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
      <div className="flex flex-wrap items-center justify-between gap-2"><strong>{e.title}</strong><span className="rounded-full bg-[var(--brand-50)] px-2.5 py-0.5 text-xs font-bold text-[var(--brand-700)]">{kindLabel(e.kind,isEn())}</span></div>
@@ -1859,7 +1879,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
    {tab==="polls"&&home.polls.map(p=>{const total=p.options.reduce((a,o)=>a+o.votes,0);return(
     <article key={p.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{p.question}</strong>
      <div className="mt-3 grid gap-2">{p.options.map(o=>(
-      <button key={o.id} disabled={p.status!=="open"} onClick={()=>void act(()=>votePoll(token,p.id,o.id),tr("اتسجل صوتك."))}
+      <button type="button" key={o.id} disabled={p.status!=="open"} onClick={()=>void act(()=>votePoll(token,p.id,o.id),tr("اتسجل صوتك."))}
        className="rounded-xl border border-[var(--border)] p-3 text-start">
        <span className="flex justify-between"><span>{o.label}{p.myOptionId===o.id?" ✓":""}</span><span>{total?Math.round(o.votes/total*100):0}% ({o.votes})</span></span>
        <span className="mt-2 block h-2 overflow-hidden rounded-full bg-[var(--surface-alt)]"><span className="block h-full bg-[var(--accent)]" style={{width:`${total?o.votes/total*100:0}%`}}/></span>
@@ -1908,20 +1928,20 @@ function MfaCard({token,admin,onChange}:{token:string;admin:Row|null;onChange:()
   <strong>{tr("التحقق بخطوتين لحسابك")} {admin?.mfaEnabled?tr("✅ مفعّل"):""}</strong>
   <p className="text-sm text-[var(--dim)]">{tr("طبقة حماية تانية: حتى لو الباسورد اتسرق، الدخول محتاج كود من تطبيق المصادقة على موبايلك (Google Authenticator أو أي تطبيق TOTP).")}</p>
   {err&&<p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{tr(err)}</p>}
-  {!admin?.mfaEnabled&&!setup&&<button className={btnPrimary} onClick={()=>void run(async()=>setSetup(await mfaSetup(token)))}>{tr("فعّل التحقق بخطوتين")}</button>}
+  {!admin?.mfaEnabled&&!setup&&<button type="button" className={btnPrimary} onClick={()=>void run(async()=>setSetup(await mfaSetup(token)))}>{tr("فعّل التحقق بخطوتين")}</button>}
   {setup&&!recovery.length&&<>
    <p className="text-sm">{tr("افتح تطبيق المصادقة وضيف حساب يدوي بالمفتاح ده، وبعدين اكتب الكود اللي هيظهر:")}</p>
    <code dir="ltr" className="break-all rounded-xl bg-black/5 p-3 text-center font-bold">{setup.secret}</code>
    <a dir="ltr" className="break-all text-sm underline" href={setup.otpauth}>{tr("فتح في تطبيق المصادقة")}</a>
    <input value={code} onChange={e=>setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" dir="ltr" className={inputCls} placeholder="123456"/>
-   <button className={btnPrimary} onClick={()=>void run(async()=>{const r=await mfaConfirm(token,code);setRecovery(r.recoveryCodes);onChange();})}>{tr("تأكيد التفعيل")}</button>
+   <button type="button" className={btnPrimary} onClick={()=>void run(async()=>{const r=await mfaConfirm(token,code);setRecovery(r.recoveryCodes);onChange();})}>{tr("تأكيد التفعيل")}</button>
   </>}
   {recovery.length>0&&<div className="grid gap-2"><strong>{tr("أكواد الاسترداد — احفظها في مكان آمن، كل كود بيشتغل مرة واحدة:")}</strong>
    <code dir="ltr" className="grid gap-1 rounded-xl bg-black/5 p-3 text-center font-bold">{recovery.map(c=><span key={c}>{c}</span>)}</code></div>}
   {admin?.mfaEnabled&&<div className="grid gap-2">
    <input value={password} onChange={e=>setPassword(e.target.value)} type="password" dir="ltr" className={inputCls} placeholder={tr("الباسورد الحالي")}/>
    <input value={code} onChange={e=>setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" dir="ltr" className={inputCls} placeholder={tr("كود التحقق")}/>
-   <button className={btnGhost} onClick={()=>{if(confirm(tr("إيقاف التحقق بخطوتين؟")))void run(async()=>{await mfaDisable(token,password,code);onChange();});}}>{tr("إيقاف التحقق بخطوتين")}</button>
+   <button type="button" className={btnGhost} onClick={()=>{if(confirm(tr("إيقاف التحقق بخطوتين؟")))void run(async()=>{await mfaDisable(token,password,code);onChange();});}}>{tr("إيقاف التحقق بخطوتين")}</button>
   </div>}
  </div>;
 }
@@ -2074,14 +2094,14 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const [showScopeNotice,setShowScopeNotice]=useState(()=>{try{const at=Number(localStorage.getItem("qwafel-admin-scope-notice-at")||0);return !at||Date.now()-at>7*24*60*60*1000;}catch{return false;}});
  const dismissScopeNotice=()=>{setShowScopeNotice(false);try{localStorage.setItem("qwafel-admin-scope-notice-at",String(Date.now()));}catch{}};
  const [searching,setSearching]=useState(false); const firstFilterRef=useRef(true);
- const loadVolunteers=async(st=status,qq=q,com=committee,t=token)=>{setSearching(true);try{const v=await fetchAdminVolunteers(t,st,qq,com);setVolunteers(v.volunteers);setCommitteeCounts(v.committeeCounts||{});}catch(e){setError(e instanceof Error?e.message:tr("حصلت مشكلة في البحث."));}finally{setSearching(false);}};
+ const loadVolunteers=async(st=status,qq=q,com=committee,t=token)=>keepScroll(async()=>{setSearching(true);try{const v=await fetchAdminVolunteers(t,st,qq,com);setVolunteers(v.volunteers);setCommitteeCounts(v.committeeCounts||{});}catch(e){setError(e instanceof Error?e.message:tr("حصلت مشكلة في البحث."));}finally{setSearching(false);}});
  useEffect(()=>{if(firstFilterRef.current){firstFilterRef.current=false;return;}const id=setTimeout(()=>{void loadVolunteers(status,q,committee);},350);return ()=>clearTimeout(id);},[q,status,committee]);
- async function load(t=token){setBusy(true);try{
+ async function load(t=token){return keepScroll(async()=>{setBusy(true);try{
    const me=await fetchAdminMe(t); setAdmin(me.admin); localStorage.setItem('qwafel-admin-profile',JSON.stringify(me.admin));
    const v=await fetchAdminVolunteers(t,status,q,committee);const c=await fetchAdminContent(t).catch(()=>({events:[],announcements:[],polls:[]}));const f=await fetchFeedback(t).catch(()=>({feedback:[]}));
    setVolunteers(v.volunteers);setCommitteeCounts(v.committeeCounts||{});setContent(c);setFeedback(f.feedback);
    if(me.admin.role==='board'&&me.admin.scopeAll){const cd=await fetchCadre(t);setCadre(cd.cadre);}else setCadre([]);
- }catch(e){if(t==="cookie")setToken("");setError(e instanceof Error?e.message:tr("حصلت مشكلة."));}finally{setBusy(false);}}
+ }catch(e){if(t==="cookie")setToken("");setError(e instanceof Error?e.message:tr("حصلت مشكلة."));}finally{setBusy(false);}});}
  useEffect(()=>{void load(token);},[]);
  const [acting,setActing]=useState(false); const actingRef=useRef(false);
  const act=async(fn:()=>Promise<unknown>,ok:string)=>{if(actingRef.current)return;actingRef.current=true;setActing(true);setError("");try{await fn();setMsg(ok);await load();}catch(e){setError(e instanceof Error?e.message:tr("حصلت مشكلة."));}finally{actingRef.current=false;setActing(false);}};
@@ -2106,7 +2126,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
   <BottomNav primary="volunteers" tab={tab} onChange={(k)=>{setTab(k);setSelectedVolunteerId(null);setSelectedEventId(null);setSelectedPhotos(null);}} items={[["volunteers",tr("المتطوعين"),ICONS.users,volunteers.length],["events",tr("الفعاليات"),ICONS.calendar],...(admin?.scopeAll?[["announcements",tr("الإعلانات"),ICONS.bell],["polls",tr("الاستطلاعات"),ICONS.chart],["feedback",tr("الاقتراحات"),ICONS.message,feedback.length]] as [string,string,string,number?][]:[]),...(admin?.role==="board"&&admin?.scopeAll?[["cadre",tr("الكادر"),ICONS.shield,cadre.length] as [string,string,string,number]]:[]),...(admin?.scopeAll?[["export",tr("تصدير"),ICONS.download]] as [string,string,string,number?][]:[])]}/>
   <div className="mt-5 grid gap-3">
   {tab==="volunteers"&&(()=>{const selected=volunteers.find((v:Row)=>v.id===selectedVolunteerId); const decided=selected?(statusChoice[selected.id]||(selected.status==="approved"||selected.status==="rejected"?selected.status:null)):null; const rememberChoice=(st:string)=>{if(!selected)return;const next={...statusChoice,[selected.id]:st};setStatusChoice(next);try{localStorage.setItem("qwafel-admin-status-choice",JSON.stringify(next));}catch{}}; const chooseStatus=(st:string,ok:string)=>{if(!selected)return;void act(async()=>{await setVolunteerStatus(token,selected.id,st);rememberChoice(st);},ok);}; return selected?<>
-   <button className={btnGhost} onClick={()=>{setSelectedVolunteerId(null);setSelectedPhotos(null);}}>{tr("← رجوع لقائمة المتطوعين")}</button>
+   <button type="button" className={btnGhost} onClick={()=>{setSelectedVolunteerId(null);setSelectedPhotos(null);}}>{tr("← رجوع لقائمة المتطوعين")}</button>
    <article className="rounded-2xl border border-[var(--border)] p-4">
     <div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">{selected.name}</h3>
     <p className="mt-1 text-sm text-[var(--dim)]">{tr(selected.committee)} · <span dir="ltr">{selected.phone}</span></p></div>
@@ -2135,9 +2155,9 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
      {tr("الانترفيو:")} {selected.interview_status==="attended"?tr("حضر الانترفيو ✓"):selected.interview_status==="skip_approved"?tr("اتخطى باعتماد الأدمن ✓"):selected.interview_status==="skip_pending"?tr("متطوع قديم طالب تخطي — مستني اعتمادك"):selected.interview_status==="required"?tr("متطوع جديد — لازم يسجل في انترفيو آخر سبت من الشهر ويحضره قبل أي تقديم"):tr("مش مطلوب (متطوع من قبل النظام)")}
      {selected.is_returning_volunteer?tr(" · علّم في التسجيل إنه متطوع قديم وحضر قبل كده"):""}
      <div className="mt-3 flex flex-wrap gap-2">
-      {selected.interview_status==="skip_pending"&&<button className={btnPrimary} onClick={()=>void act(()=>setVolunteerInterview(token,selected.id,"skip_approve"),tr("اتعتمد تخطي الانترفيو والحساب اتعتمد."))}>{tr("اعتماد تخطي الانترفيو")}</button>}
-      {selected.interview_status!=="attended"&&<button className={btnGhost} onClick={()=>void act(()=>setVolunteerInterview(token,selected.id,"attended"),tr("اتسجل حضور الانترفيو والحساب اتعتمد."))}>{tr("حضر الانترفيو")}</button>}
-      {selected.interview_status!=="required"&&<button className={btnGhost} onClick={()=>void act(()=>setVolunteerInterview(token,selected.id,"required"),tr("بقى مطلوب منه يحضر الانترفيو."))}>{tr("طلب الانترفيو")}</button>}
+      {selected.interview_status==="skip_pending"&&<button type="button" className={btnPrimary} onClick={()=>void act(()=>setVolunteerInterview(token,selected.id,"skip_approve"),tr("اتعتمد تخطي الانترفيو والحساب اتعتمد."))}>{tr("اعتماد تخطي الانترفيو")}</button>}
+      {selected.interview_status!=="attended"&&<button type="button" className={btnGhost} onClick={()=>void act(()=>setVolunteerInterview(token,selected.id,"attended"),tr("اتسجل حضور الانترفيو والحساب اتعتمد."))}>{tr("حضر الانترفيو")}</button>}
+      {selected.interview_status!=="required"&&<button type="button" className={btnGhost} onClick={()=>void act(()=>setVolunteerInterview(token,selected.id,"required"),tr("بقى مطلوب منه يحضر الانترفيو."))}>{tr("طلب الانترفيو")}</button>}
      </div>
     </div>
     {admin?.role==="board"&&admin?.scopeAll&&<form key={`${selected.id}-${selected.admin_role||""}-${selected.admin_board_rank||""}-${selected.admin_committee||""}`} className="mt-4 grid gap-3 rounded-2xl border border-[var(--border)] p-4" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const board=fd.get("board")==="board";void act(()=>setVolunteerRole(token,selected.id,board,String(fd.get("rank")||"leader"),String(fd.get("committee")||"")),tr("اتحفظ الدور."));}}>
@@ -2152,11 +2172,11 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
      <button className={btnPrimary}>{tr("حفظ الدور")}</button>
     </form>}
     <div className="mt-4 flex flex-wrap gap-2">
-     {(!decided||decided==="approved")&&<button className={btnPrimary} disabled={decided==="approved"} onClick={()=>chooseStatus("approved",tr("اتعتمد."))}>{tr("اعتماد")}{decided==="approved"?" ✓":""}</button>}
-     {(!decided||decided==="rejected")&&<button className={btnGhost} disabled={decided==="rejected"} onClick={()=>chooseStatus("rejected",tr("اترفض."))}>{tr("رفض")}{decided==="rejected"?" ✓":""}</button>}
-     {(!decided||decided==="pending")&&<button className={btnGhost} disabled={decided==="pending"} onClick={()=>chooseStatus("pending",tr("رجع قيد المراجعة."))}>{tr("قيد المراجعة")}{decided==="pending"?" ✓":""}</button>}
-     <button className={btnGhost} onClick={()=>void act(async()=>{await setVolunteerStatus(token,selected.id,"suspended");if(decided)rememberChoice(decided);},tr("اتوقف الحساب."))}>{tr("إيقاف الحساب")}</button>
-     <button className={btnGhost} onClick={()=>{const p=prompt(tr("باسورد مؤقت جديد للمتطوع (6 على الأقل)"));if(p)void act(()=>resetVolunteerPassword(token,selected.id,p),tr("اتعمل باسورد مؤقت."));}}>{tr("باسورد مؤقت")}</button>
+     {(!decided||decided==="approved")&&<button type="button" className={btnPrimary} disabled={decided==="approved"} onClick={()=>chooseStatus("approved",tr("اتعتمد."))}>{tr("اعتماد")}{decided==="approved"?" ✓":""}</button>}
+     {(!decided||decided==="rejected")&&<button type="button" className={btnGhost} disabled={decided==="rejected"} onClick={()=>chooseStatus("rejected",tr("اترفض."))}>{tr("رفض")}{decided==="rejected"?" ✓":""}</button>}
+     {(!decided||decided==="pending")&&<button type="button" className={btnGhost} disabled={decided==="pending"} onClick={()=>chooseStatus("pending",tr("رجع قيد المراجعة."))}>{tr("قيد المراجعة")}{decided==="pending"?" ✓":""}</button>}
+     <button type="button" className={btnGhost} onClick={()=>void act(async()=>{await setVolunteerStatus(token,selected.id,"suspended");if(decided)rememberChoice(decided);},tr("اتوقف الحساب."))}>{tr("إيقاف الحساب")}</button>
+     <button type="button" className={btnGhost} onClick={()=>{const p=prompt(tr("باسورد مؤقت جديد للمتطوع (6 على الأقل)"));if(p)void act(()=>resetVolunteerPassword(token,selected.id,p),tr("اتعمل باسورد مؤقت."));}}>{tr("باسورد مؤقت")}</button>
     </div>
    </article>
   </>:<>
@@ -2178,17 +2198,17 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
    </button>)}
   </>;})()}
   {tab==="events"&&selectedEventId!==null&&(()=>{const e=content.events.find((x:Row)=>x.id===selectedEventId);return e?<EventDetails event={e} applicants={apps[e.id]||[]} onBack={()=>setSelectedEventId(null)}
-    actions={admin?.scopeAll?<><button className={btnPrimary} onClick={()=>{setEditEvent(e);setSelectedEventId(null);window.scrollTo({top:0,behavior:"smooth"});}}>{tr("✏️ تعديل الفعالية")}</button><button data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>{if(confirm(tr("حذف الفعالية وطلباتها؟")))void act(async()=>{await adminDelete(token,"events",e.id);setSelectedEventId(null);},tr("اتحذفت."));}}>{tr("حذف")}</button></>:null}
+    actions={admin?.scopeAll?<><button type="button" className={btnPrimary} onClick={()=>{setEditEvent(e);setSelectedEventId(null);window.scrollTo({top:0,behavior:"smooth"});}}>{tr("✏️ تعديل الفعالية")}</button><button data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>{if(confirm(tr("حذف الفعالية وطلباتها؟")))void act(async()=>{await adminDelete(token,"events",e.id);setSelectedEventId(null);},tr("اتحذفت."));}}>{tr("حذف")}</button></>:null}
     attendanceActions={(a:Row,started:boolean)=><>
-      <button disabled={!started} className={a.attendance==="present"?btnPrimary:btnGhost} onClick={()=>void act(async()=>{await setApplicationAttendance(token,a.id,"present");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتسجل إنه جه."))}>{tr("✓ جه")}</button>
-      <button disabled={!started} className={a.attendance==="absent"?btnPrimary:btnGhost} onClick={()=>{if(confirm(tr("تسجيل غياب؟ أول غياب بيحظر فعاليتين، وتكراره بيوقف الحساب.")))void act(async()=>{await setApplicationAttendance(token,a.id,"absent");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتسجل إنه ما جاش واتطبقت القاعدة."));}}>{tr("✕ ما جاش")}</button>
-      {a.attendance&&<button disabled={!started} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationAttendance(token,a.id,null);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتمسح تسجيل الحضور."))}>{tr("مسح")}</button>}
+      <button type="button" disabled={!started} className={a.attendance==="present"?btnPrimary:btnGhost} onClick={()=>void act(async()=>{await setApplicationAttendance(token,a.id,"present");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتسجل إنه جه."))}>{tr("✓ جه")}</button>
+      <button type="button" disabled={!started} className={a.attendance==="absent"?btnPrimary:btnGhost} onClick={()=>{if(confirm(tr("تسجيل غياب؟ أول غياب بيحظر فعاليتين، وتكراره بيوقف الحساب.")))void act(async()=>{await setApplicationAttendance(token,a.id,"absent");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتسجل إنه ما جاش واتطبقت القاعدة."));}}>{tr("✕ ما جاش")}</button>
+      {a.attendance&&<button type="button" disabled={!started} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationAttendance(token,a.id,null);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتمسح تسجيل الحضور."))}>{tr("مسح")}</button>}
     </>}
-    applicantActions={(a:Row)=><>{admin?.scopeAll&&<span className="flex flex-wrap gap-1"><FilterPicker key={`${a.id}-${a.event_role||""}-${roleReset}`} label={tr("دوره في الإيفنت")} title={tr("دوره في الإيفنت")} defaultValue={a.event_role||""} onChange={v=>{const role=v||null;const committee=role&&role!=="event_leader"?(prompt(tr("يمسك لجنة إيه في الإيفنت؟ اكتب اسم اللجنة"),a.event_committee||a.committee||"")||""):undefined;if(role&&role!=="event_leader"&&!committee){setRoleReset(r=>r+1);return;}void act(async()=>{await setApplicationEventRole(token,a.id,role,committee);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتحفظ دوره في الإيفنت."));}} options={[{value:"",label:tr("متطوع عادي في الإيفنت")},{value:"event_leader",label:tr("ليدر الإيفنت")},{value:"committee_leader",label:tr("ليدر لجنة في الإيفنت")},{value:"committee_deputy",label:tr("نائب لجنة في الإيفنت")}]}/></span>}<AdminRating value={a.rating} onRate={rating=>void act(async()=>{await setVolunteerRating(token,a.volunteer_id,rating);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتحفظ التقييم."))}/>{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتحدثت الحالة."))}>{st==="approved"?tr("اعتماد"):st==="rejected"?tr("رفض"):tr("مراجعة")}</button>)}</>}
+    applicantActions={(a:Row)=><>{admin?.scopeAll&&<span className="flex flex-wrap gap-1"><FilterPicker key={`${a.id}-${a.event_role||""}-${roleReset}`} label={tr("دوره في الإيفنت")} title={tr("دوره في الإيفنت")} defaultValue={a.event_role||""} onChange={v=>{const role=v||null;const committee=role&&role!=="event_leader"?(prompt(tr("يمسك لجنة إيه في الإيفنت؟ اكتب اسم اللجنة"),a.event_committee||a.committee||"")||""):undefined;if(role&&role!=="event_leader"&&!committee){setRoleReset(r=>r+1);return;}void act(async()=>{await setApplicationEventRole(token,a.id,role,committee);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتحفظ دوره في الإيفنت."));}} options={[{value:"",label:tr("متطوع عادي في الإيفنت")},{value:"event_leader",label:tr("ليدر الإيفنت")},{value:"committee_leader",label:tr("ليدر لجنة في الإيفنت")},{value:"committee_deputy",label:tr("نائب لجنة في الإيفنت")}]}/></span>}<AdminRating value={a.rating} onRate={rating=>void act(async()=>{await setVolunteerRating(token,a.volunteer_id,rating);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتحفظ التقييم."))}/>{["approved","rejected","pending"].map(st=><button type="button" key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتحدثت الحالة."))}>{st==="approved"?tr("اعتماد"):st==="rejected"?tr("رفض"):tr("مراجعة")}</button>)}</>}
    />:null;})()}
   {tab==="events"&&selectedEventId===null&&<>
    {admin?.scopeAll&&<><div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] p-4 text-sm"><span><strong>{tr("إيميلات الموافقة والشهادات")}</strong><span className="block text-[var(--dim)]">{tr("الإيميلات بتتجهز تلقائيًا — الإرسال لسه مش مفعّل.")}</span></span>
-   <button className={btnGhost} onClick={()=>void act(async()=>{const r=await processEmailOutbox(token) as Row;if(!r.configured)throw new Error(tr("الإرسال لسه مش مفعّل، الإيميلات بتتجهز وتستنى التفعيل."));},tr("اتعالجت قائمة الإيميلات."))}>{tr("معالجة الإيميلات دلوقتي")}</button></div>
+   <button type="button" className={btnGhost} onClick={()=>void act(async()=>{const r=await processEmailOutbox(token) as Row;if(!r.configured)throw new Error(tr("الإرسال لسه مش مفعّل، الإيميلات بتتجهز وتستنى التفعيل."));},tr("اتعالجت قائمة الإيميلات."))}>{tr("معالجة الإيميلات دلوقتي")}</button></div>
    <form key={editEvent?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;const fd=new FormData(form);const d:Row=Object.fromEntries(fd.entries());try{await adminSaveEvent(token,{...d,id:editEvent?.id,capacity:d.capacity?Number(d.capacity):null});setMsg(editEvent?tr("اتعدلت الفعالية ✓"):tr("اتحفظت الفعالية ✓"));setError("");setEditEvent(null);form.reset();await load();}catch(err){setError(err instanceof Error?err.message:tr("حصلت مشكلة في حفظ الفعالية."));}}}>
     <strong className="sm:col-span-2">{editEvent?trf("✏️ تعديل فعالية: {0}", editEvent.title):tr("فعالية أو قافلة جديدة")}</strong>
     <input name="title" required defaultValue={editEvent?.title||""} className={inputCls} placeholder={tr("العنوان")}/>
@@ -2199,17 +2219,17 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <input name="location" defaultValue={editEvent?.location||""} className={inputCls} placeholder={tr("المكان")}/>
     <input name="capacity" type="number" min="1" defaultValue={editEvent?.capacity||""} className={inputCls} placeholder={tr("العدد المطلوب")}/>
     <textarea name="description" defaultValue={editEvent?.description||""} className={`${inputCls} sm:col-span-2`} placeholder={tr("الوصف")}/>
-    <button className={btnPrimary}>{editEvent?tr("حفظ التعديل"):tr("حفظ")}</button>{editEvent&&<button type="button" className={btnGhost} onClick={()=>setEditEvent(null)}>{tr("إلغاء التعديل")}</button>}
+    <button type="button" className={btnPrimary}>{editEvent?tr("حفظ التعديل"):tr("حفظ")}</button>{editEvent&&<button type="button" className={btnGhost} onClick={()=>setEditEvent(null)}>{tr("إلغاء التعديل")}</button>}
    </form></>}
    {content.events.map((e:Row)=><article key={e.id} role="button" tabIndex={0} onClick={async()=>{const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}} onKeyDown={ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();(ev.currentTarget as HTMLElement).click();}}} className="cursor-pointer rounded-2xl border border-[var(--border)] p-4 transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
     <strong>{e.title}</strong><p className="text-sm text-[var(--dim)]">{kindLabel(e.kind,isEn())} · {dateRangeLabel(e.date,e.end_date)} · {trf("{0} مقبول · {1} قيد المراجعة", e.approvedCount, e.pendingCount)}</p>
     <div className="mt-2 flex flex-wrap gap-2">
-     {admin?.scopeAll&&<button className={btnPrimary} onClick={ev=>{ev.stopPropagation();setEditEvent(e);window.scrollTo({top:0,behavior:"smooth"});}}>{tr("✏️ تعديل الفعالية")}</button>}
-     <button className={btnGhost} onClick={async ev=>{ev.stopPropagation();const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));setSelectedEventId(e.id);}}>{tr("المتقدمين")}</button>
-     {admin?.scopeAll&&<button data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={ev=>{ev.stopPropagation();if(confirm(tr("حذف الفعالية وطلباتها؟")))void act(()=>adminDelete(token,"events",e.id),tr("اتحذفت."));}}>{tr("حذف")}</button>}</div>
+     {admin?.scopeAll&&<button type="button" className={btnPrimary} onClick={ev=>{ev.stopPropagation();setEditEvent(e);window.scrollTo({top:0,behavior:"smooth"});}}>{tr("✏️ تعديل الفعالية")}</button>}
+     <button type="button" className={btnGhost} onClick={async ev=>{ev.stopPropagation();const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));setSelectedEventId(e.id);}}>{tr("المتقدمين")}</button>
+     {admin?.scopeAll&&<button type="button" data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={ev=>{ev.stopPropagation();if(confirm(tr("حذف الفعالية وطلباتها؟")))void act(()=>adminDelete(token,"events",e.id),tr("اتحذفت."));}}>{tr("حذف")}</button>}</div>
     {(apps[e.id]||[]).map((a:Row)=><div key={a.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">
       <span>{a.name} · {tr(a.committee)} · <span dir="ltr">{a.phone}</span> · {eventStatusLabel(a.status)}</span>
-      <span className="flex gap-1">{["approved","rejected","pending"].map(st=><button key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps({...apps,[e.id]:r.applications});},tr("اتحدثت الحالة."))}>{st==="approved"?tr("اعتماد"):st==="rejected"?tr("رفض"):tr("مراجعة")}</button>)}</span></div>)}
+      <span className="flex gap-1">{["approved","rejected","pending"].map(st=><button type="button" key={st} className={btnGhost} onClick={()=>void act(async()=>{await setApplicationStatus(token,a.id,st);const r=await fetchApplications(token,e.id);setApps({...apps,[e.id]:r.applications});},tr("اتحدثت الحالة."))}>{st==="approved"?tr("اعتماد"):st==="rejected"?tr("رفض"):tr("مراجعة")}</button>)}</span></div>)}
    </article>)}
   </>}
   {tab==="announcements"&&admin?.scopeAll&&<>
@@ -2221,7 +2241,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <button className={btnPrimary}>{tr("نشر")}</button></form>
    {content.announcements.map((a:Row)=><article key={a.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{a.title}</strong>
     <p className="text-sm text-[var(--dim)]">{a.body} · {a.audience==="all"?tr("الكل"):tr(a.audience)}</p>
-    <button data-hold title={tr("دوس مطولًا للتأكيد")} className={`${btnGhost} mt-2`} onClick={()=>void act(()=>adminDelete(token,"announcements",a.id),tr("اتحذف."))}>{tr("حذف")}</button></article>)}
+    <button type="button" data-hold title={tr("دوس مطولًا للتأكيد")} className={`${btnGhost} mt-2`} onClick={()=>void act(()=>adminDelete(token,"announcements",a.id),tr("اتحذف."))}>{tr("حذف")}</button></article>)}
   </>}
   {tab==="polls"&&<>
    <form className="grid gap-3 rounded-2xl border border-[var(--border)] p-4" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void act(()=>adminCreatePoll(token,{question:fd.get("question"),options:String(fd.get("options")).split("\n")}),tr("اتعمل الاستطلاع."));e.currentTarget.reset();}}>
@@ -2230,8 +2250,8 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <button className={btnPrimary}>{tr("إنشاء")}</button></form>
    {content.polls.map((p:Row)=><article key={p.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{p.question}</strong>
     <p className="text-sm text-[var(--dim)]">{p.options.map((o:Row)=>`${o.label}: ${o.votes}`).join(" · ")}</p>
-    <div className="mt-2 flex gap-2"><button className={btnGhost} onClick={()=>void act(()=>adminPollStatus(token,p.id,p.status==="open"?"closed":"open"),tr("اتحدث."))}>{p.status==="open"?tr("قفل"):tr("فتح")}</button>
-    <button data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>void act(()=>adminDelete(token,"polls",p.id),tr("اتحذف."))}>{tr("حذف")}</button></div></article>)}
+    <div className="mt-2 flex gap-2"><button type="button" className={btnGhost} onClick={()=>void act(()=>adminPollStatus(token,p.id,p.status==="open"?"closed":"open"),tr("اتحدث."))}>{p.status==="open"?tr("قفل"):tr("فتح")}</button>
+    <button type="button" data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>void act(()=>adminDelete(token,"polls",p.id),tr("اتحذف."))}>{tr("حذف")}</button></div></article>)}
   </>}
   {tab==="feedback"&&feedback.map((f:Row)=><article key={f.id} className="rounded-2xl border border-[var(--border)] p-4">
     <strong>{f.kind==="complaint"?tr("شكوى"):tr("اقتراح")} — {f.name}</strong><p className="text-sm text-[var(--dim)]">{tr(f.committee)} · <span dir="ltr">{f.phone}</span></p><p className="mt-1">{f.message}</p></article>)}
@@ -2243,19 +2263,19 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <FilterPicker label={tr("دور الكادر")} title={tr("دور الكادر")} name="role" defaultValue={editCadre?.role||"project"} options={[{value:"project",label:tr("قائد الإيفنت"),note:tr("لجنته بس")},{value:"board",label:tr("بورد"),note:tr("لجنته بس، وHR ومن غير لجنة يشوف الكل")}]}/>
     <FilterPicker label={tr("لجنة الكادر")} title={tr("لجنة الكادر")} name="committee" searchable defaultValue={editCadre?.committee||""} options={[{value:"",label:tr("من غير لجنة"),note:tr("ليدر فرع / نائب")},...COMMITTEES.map(c=>({value:c,label:c}))]}/>
     <input name="password" type="password" className={inputCls} placeholder={editCadre?tr("باسورد جديد (اختياري)"):tr("الباسورد")} dir="ltr"/>
-    <button className={btnPrimary}>{editEvent?tr("حفظ التعديل"):tr("حفظ")}</button>{editCadre&&<button type="button" className={btnGhost} onClick={()=>setEditCadre(null)}>{tr("إلغاء التعديل")}</button>}
+    <button type="button" className={btnPrimary}>{editEvent?tr("حفظ التعديل"):tr("حفظ")}</button>{editCadre&&<button type="button" className={btnGhost} onClick={()=>setEditCadre(null)}>{tr("إلغاء التعديل")}</button>}
    </form>
    {cadre.map((c:Row)=><article key={c.id} className="rounded-2xl border border-[var(--border)] p-4">
     <div className="flex flex-wrap justify-between gap-2"><strong>{c.name}</strong><span className="text-sm font-bold">{tr(c.roleLabel)}</span></div>
     <p className="text-sm text-[var(--dim)]">{c.email}{c.committee?` · ${tr(c.committee)}`:tr(" · ليدر فرع / نائب")}</p>
-    <div className="mt-2 flex flex-wrap gap-2"><button className={btnGhost} onClick={()=>setEditCadre(c)}>{tr("تعديل")}</button>
-    <button data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>{if(confirm(tr("حذف الكادر ده؟")))void act(()=>deleteCadre(token,c.id),tr("اتحذف الكادر."));}}>{tr("حذف")}</button></div>
+    <div className="mt-2 flex flex-wrap gap-2"><button type="button" className={btnGhost} onClick={()=>setEditCadre(c)}>{tr("تعديل")}</button>
+    <button type="button" data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>{if(confirm(tr("حذف الكادر ده؟")))void act(()=>deleteCadre(token,c.id),tr("اتحذف الكادر."));}}>{tr("حذف")}</button></div>
    </article>)}
   </>}
   {tab==="export"&&<><MfaCard token={token} admin={admin} onChange={()=>void load()}/><div className="grid gap-3 rounded-2xl border border-[var(--border)] p-4">
     <p className="text-sm text-[var(--dim)]">{tr("نسخة احتياطية وقائمة متطوعين، من غير باسوردات أو هاشات أو صور مستندات.")}</p>
-    <button className={btnPrimary} onClick={async()=>download("qwafel-backup.json",JSON.stringify(await fetchExport(token),null,2),"application/json")}>{tr("تنزيل نسخة JSON")}</button>
-    <button className={btnGhost} onClick={()=>{const rows=[[tr("الاسم"),tr("الموبايل"),tr("الإيميل"),tr("اللجنة"),tr("الحالة")],...volunteers.map((v:Row)=>[v.name,v.phone,v.email,v.committee,v.status])];
+    <button type="button" className={btnPrimary} onClick={async()=>download("qwafel-backup.json",JSON.stringify(await fetchExport(token),null,2),"application/json")}>{tr("تنزيل نسخة JSON")}</button>
+    <button type="button" className={btnGhost} onClick={()=>{const rows=[[tr("الاسم"),tr("الموبايل"),tr("الإيميل"),tr("اللجنة"),tr("الحالة")],...volunteers.map((v:Row)=>[v.name,v.phone,v.email,v.committee,v.status])];
       download("volunteers.csv","\ufeff"+rows.map(r=>r.map((x:Row)=>`"${String(x??"").replaceAll('"','""')}"`).join(",")).join("\n"),"text/csv");}}>{tr("تنزيل المتطوعين Excel/CSV")}</button>
   </div></>}
   </div>

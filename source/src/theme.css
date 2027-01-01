@@ -108,6 +108,9 @@
       scroll-behavior: smooth;
     }
   }
+  body {
+    overscroll-behavior-y: contain;
+  }
 }
 
 /* هيرو أزرق متدرج بنقشة شبكية — زي نسخة زكا */

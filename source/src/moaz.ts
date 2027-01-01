@@ -1,6 +1,5 @@
 // Enhancements adapted from Moaz "Moza Flutter" reels to the web/PWA:
 // - toastification: stacked toasts with progress bar instead of alert()
-// - liquid pull-to-refresh: refresh fires immediately on release
 // - screenshot protection (web can't block capture): blur ID photos when
 //   the tab/window loses focus, so previews/recents don't leak them
 // - iOS keyboard Done: inputMode/enterKeyHint/autocomplete on every field
@@ -79,28 +78,7 @@ export function initMoaz() {
   window.addEventListener("blur", () => setBlur(true));
   window.addEventListener("focus", () => setBlur(false));
 
-  // Pull-to-refresh in the portal/admin only; refresh starts the moment
-  // the finger lifts (Moaz's settleDuration lesson), animation aside.
-  let startY = 0, pulling = false;
-  const indicator = document.createElement("div");
-  indicator.style.cssText = "position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translate(-50%,-60px);z-index:9998;background:#013a75;color:#fff;border-radius:999px;padding:8px 16px;font-weight:800;font-size:13px;transition:transform .2s;pointer-events:none";
-  indicator.textContent = en() ? "Release to refresh" : "سيب عشان تحدّث";
-  document.body.appendChild(indicator);
-  const inPortal = () => /portal|admin/.test(location.hash);
-  document.addEventListener("touchstart", (e) => {
-    pulling = inPortal() && window.scrollY <= 0 && !document.activeElement?.matches("input,textarea,select");
-    startY = e.touches[0]?.clientY ?? 0;
-  }, { passive: true });
-  document.addEventListener("touchmove", (e) => {
-    if (!pulling) return;
-    const dy = (e.touches[0]?.clientY ?? 0) - startY;
-    indicator.style.transform = `translate(-50%,${dy > 80 ? 0 : -60}px)`;
-  }, { passive: true });
-  document.addEventListener("touchend", (e) => {
-    if (!pulling) return;
-    pulling = false;
-    indicator.style.transform = "translate(-50%,-60px)";
-    const dy = (e.changedTouches[0]?.clientY ?? 0) - startY;
-    if (dy > 80) { try { navigator.vibrate?.(30); } catch {} window.location.reload(); }
-  }, { passive: true });
+  // No pull-to-refresh reload: it restarted the page (and the scroll)
+  // when Osama was just scrolling. Native overscroll reload is blocked
+  // in CSS (overscroll-behavior-y: contain on body).
 }
