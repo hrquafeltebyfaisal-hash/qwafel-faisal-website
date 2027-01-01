@@ -1,4 +1,5 @@
 // Static site data split from App.tsx (images, committees, hero, links).
+export const heroGroup = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/hero-group.webp?v=20270101";
 export const sliderDeparture = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-departure.webp?v=20261226";
 export const sliderOrganization = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-organization.webp?v=20261226";
 export const sliderLab = "https://qwafel-faisal-website.hr-quafeltebyfaisal.workers.dev/img/slider-lab.webp?v=20261228";
@@ -160,24 +161,28 @@ export const STEPS = [
 
 export const SLIDES = [
   {
-    src: sliderDeparture,
-    alt: "متطوعو قوافل طبية رسالة فيصل متجمعين قبل تحرك القافلة",
-    caption: "تحرك القافلة من الفرع",
+    src: heroGroup,
+    alt: "متطوعو قوافل طبية رسالة فيصل في صورة جماعية",
+    caption: "فريق قوافل رسالة فيصل",
+    pos: "center 28%",
   },
   {
     src: sliderOrganization,
     alt: "لجنة التنظيم بتستقبل الأهالي وتنظم التذاكر في القافلة",
     caption: "استقبال وتنظيم الحالات",
+    pos: "center",
   },
   {
     src: sliderLab,
     alt: "سحب عينة تحليل لطفل في معمل القافلة",
     caption: "تحاليل في معمل القافلة",
+    pos: "center",
   },
   {
     src: sliderPharmacyWindow,
     alt: "صرف العلاج للحالات من شباك صيدلية القافلة",
     caption: "صرف العلاج من الصيدلية",
+    pos: "center",
   },
 ];
 

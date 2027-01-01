@@ -601,6 +601,7 @@ function HeroSlider() {
           loading={i === 0 ? "eager" : "lazy"}
           fetchPriority={i === 0 ? "high" : "low"}
           decoding="async"
+          style={{ objectPosition: s.pos }}
           width="1600"
           height="900"
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
