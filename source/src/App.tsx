@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { sliderDeparture, sliderOrganization, committeeHr, aboutConvoy, newsRemontada, branchLogo, sameeLogo, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE, imgSrcSet } from "./site-data";
+import { sliderDeparture, sliderOrganization, committeeHr, aboutConvoy, newsRemontada, branchLogo, sameeLogo, ICONS, committeeLabel, COMMITTEE_DESCRIPTIONS, NAV_LINKS, SLIDES, COMMITTEE_IMAGES, WHATSAPP_NUMBER, donateHref, FACEBOOK_PAGE, INSTAGRAM_PAGE, BRANCH_MAP_URL, imgSrcSet } from "./site-data";
 import { SafeAreaTopScrim } from "./static-ui";
 import { usePrefs } from "./prefs";
 import { tr, trf, isEn, dateLabel, dateRangeLabel } from "./i18n";
@@ -1087,7 +1087,7 @@ function PublicSite() {
                     {L("جمعية رسالة — فرع فيصل، شارع فيصل، الطوابق، قدام بنزينة غازتك.","Resala Charity — Faisal Branch, Faisal Street, El Tawabek, in front of Ghaztek petrol station.")}
                   </p>
                   <a
-                    href="https://maps.app.goo.gl/kZoVsgLhMXCrdvri9?g_st=ac"
+                    href={BRANCH_MAP_URL}
                     target="_blank"
                     rel="noreferrer"
                     className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-[var(--brand-700)]"
@@ -1215,7 +1215,7 @@ function PublicSite() {
           </div>
           <p>
             {L("شارع فيصل، الطوابق — قدام بنزينة غازتك","Faisal Street, El Tawabek — in front of Ghaztek petrol station")}{" "}
-            <a href="https://maps.app.goo.gl/kZoVsgLhMXCrdvri9?g_st=ac" target="_blank" rel="noreferrer" className="font-semibold text-white/90 underline underline-offset-4">{L("الخريطة","Map")}</a>
+            <a href={BRANCH_MAP_URL} target="_blank" rel="noreferrer" className="font-semibold text-white/90 underline underline-offset-4">{L("الخريطة","Map")}</a>
           </p>
           <p className="flex flex-wrap gap-x-2">
             <a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noreferrer" className="text-white/90">{L("واتساب","WhatsApp")} <span dir="ltr">01125437834</span></a>

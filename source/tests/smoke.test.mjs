@@ -228,3 +228,12 @@ test("unslop guard: SVG icons not emoji chrome, solid brand surfaces", async () 
   assert.match(theme, /\.hero-brand \{\s*background: #013a75;/);
   assert.doesNotMatch(theme, /radial-gradient\(circle at 82%/);
 });
+
+test("branch map guard: Maps search by name, no dead short link", async () => {
+  const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+  const data = await readFile(new URL("../src/site-data.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(app + data, /maps\.app\.goo\.gl\/kZoVsgLhMXCrdvri9/);
+  assert.match(data, /google\.com\/maps\/search\/\?api=1&query=/);
+  assert.match(data, /جمعية رسالة فرع فيصل، شارع فيصل، الطوابق، قدام بنزينة غازتك/);
+  assert.equal((app.match(/href=\{BRANCH_MAP_URL\}/g) || []).length, 2);
+});

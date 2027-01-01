@@ -213,5 +213,10 @@ export const donateHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComp
 export const sponsorHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
   "أهلًا، عايز أرعى قافلة طبية مع رسالة فيصل",
 )}`;
+// Maps search by place name + address: the old maps.app.goo.gl short link
+// opened Google Maps on the visitor's own location with no branch pin.
+export const BRANCH_MAP_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+  "جمعية رسالة فرع فيصل، شارع فيصل، الطوابق، قدام بنزينة غازتك، الجيزة",
+)}`;
 export const FACEBOOK_PAGE = "https://www.facebook.com/QwafTbytRsaltFysl";
 export const INSTAGRAM_PAGE = "https://www.instagram.com/qawafel_tebyah_fa/";
