@@ -1191,7 +1191,7 @@ function PublicSite() {
           <div className="mt-4 grid gap-3 text-sm leading-relaxed text-[var(--dim)] sm:grid-cols-2">
             <p className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--brand-50)]/50 p-4"><strong className="text-[var(--text)]">{L("🗂️ إيه اللي بنجمعه؟","🗂️ What do we collect?")}</strong><br/>{L("بيانات التسجيل اللي بتكتبها، وصورة البطاقة والصورة الشخصية، وسجل تقديمك وحضورك في الفعاليات.","The registration details you enter, your ID and personal photos, and your event application and attendance record.")}</p>
             <p className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--brand-50)]/50 p-4"><strong className="text-[var(--text)]">{L("👀 مين بيشوفها؟","👀 Who can see it?")}</strong><br/>{L("إدارة الفرع والكادر المسؤول بس. صورة البطاقة والصورة الشخصية والتقييم وملاحظات الإدارة مش بتظهر للمتطوعين التانيين ولا على الصفحة العامة.","Only branch management and responsible staff. Your ID photo, personal photo, rating and admin notes are never shown to other volunteers or on the public page.")}</p>
-            <p className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--brand-50)]/50 p-4"><strong className="text-[var(--text)]">{L("🔒 الباسورد والمسودة","🔒 Password & draft")}</strong><br/>{L("الباسورد بيتحفظ مشفر ومش بيظهر للإدارة. مسودة التسجيل بتتحفظ على جهازك بس، من غير الباسورد أو الصور، وبتتمسح بعد التسجيل أو بعد 7 أيام.","Your password is stored encrypted and never shown to management. The registration draft is kept only on your device, without your password or photos, and is deleted after registration or after 7 days.")}</p>
+            <p className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--brand-50)]/50 p-4"><strong className="text-[var(--text)]">{L("🔒 الباسورد والمسودة","🔒 Password & draft")}</strong><br/>{L("الباسورد بيتحفظ مشفر ومش بيظهر للإدارة. مسودة التسجيل بتتحفظ على جهازك بس (بما فيها الصور وموافقة اللايحة، ومن غير الباسورد)، وبتتمسح بعد التسجيل أو بعد 7 أيام.","Your password is stored encrypted and never shown to management. The registration draft is kept only on your device (including photos and rules approval, without your password) and is deleted after registration or after 7 days.")}</p>
             <p className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--brand-50)]/50 p-4"><strong className="text-[var(--text)]">{L("💬 سميع القوافل والإشعارات","💬 Samee assistant & notifications")}</strong><br/>{L("ما تبعتش لسميع باسورد أو بيانات حساسة. إشعارات الموبايل اختيارية وتقدر تقفلها في أي وقت. لطلب تصحيح أو حذف بياناتك كلّم الموارد البشرية (HR) على hr.quafeltebyfaisal@gmail.com.","Never send Samee your password or sensitive data. Mobile notifications are optional and can be turned off anytime. To correct or delete your data, contact HR at hr.quafeltebyfaisal@gmail.com.")}</p>
           </div>
         </details>
@@ -1457,8 +1457,8 @@ function PublicEventCard({ event,onOpen,onApply }: { event: PublicEvent;onOpen?:
 // إعادة الرسم على canvas بتشيل EXIF (ومنها الموقع) قبل ما الصورة تسيب المتصفح.
 type PhotoKind="id"|"personal";
 const PHOTO_PRESETS:Record<PhotoKind,{maxSide:number;minSide:number;quality:number;minQuality:number;targetChars:number}>={
- id:{maxSide:1600,minSide:1200,quality:.86,minQuality:.72,targetChars:365000},
- personal:{maxSide:800,minSide:560,quality:.82,minQuality:.62,targetChars:200000},
+ id:{maxSide:1400,minSide:1000,quality:.82,minQuality:.68,targetChars:180000},
+ personal:{maxSide:640,minSide:480,quality:.8,minQuality:.6,targetChars:90000},
 };
 async function compressPhoto(file:File,kind:PhotoKind):Promise<string>{
  if(!file.type.startsWith("image/")||file.type==="image/svg+xml") throw new Error(tr("اختار صورة صحيحة."));
@@ -1519,7 +1519,7 @@ function firstSource(): string {
 }
 
 const REG_DRAFT_KEY = "qwafel-register-draft";
-type RegDraft = { fields: Record<string, string>; committee?: string; step?: number; savedAt: number };
+type RegDraft = { fields: Record<string, string>; committee?: string; step?: number; savedAt: number; idPhoto?: string; personalPhoto?: string; rulesChecked?: boolean[] };
 function loadRegDraft(): RegDraft | null {
   try {
     const raw = localStorage.getItem(REG_DRAFT_KEY);
@@ -1565,9 +1565,9 @@ function PortalAccess() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [profile, setProfile] = useState<VolunteerProfile | null>(null);
-  const [regStep, setRegStep] = useState(() => Math.min(3, Math.max(1, draft?.step || 1)));
-  const [rulesChecked, setRulesChecked] = useState<boolean[]>(() => BRANCH_RULES.map(() => false));
-  const [idPhoto,setIdPhoto]=useState(""); const [personalPhoto,setPersonalPhoto]=useState(""); const [photoBusy,setPhotoBusy]=useState("");
+  const [regStep, setRegStep] = useState(() => Math.min(4, Math.max(1, draft?.step || 1)));
+  const [rulesChecked, setRulesChecked] = useState<boolean[]>(() => BRANCH_RULES.map((_, i) => !!draft?.rulesChecked?.[i]));
+  const [idPhoto,setIdPhoto]=useState(() => draft?.idPhoto || ""); const [personalPhoto,setPersonalPhoto]=useState(() => draft?.personalPhoto || ""); const [photoBusy,setPhotoBusy]=useState("");
   const [committee, setCommittee] = useState(() => {
     const wanted = draft?.committee || localStorage.getItem("qwafel-selected-committee") || COMMITTEES[0];
     return wanted && !FULL_COMMITTEES.includes(wanted) ? wanted : (COMMITTEES.find((c) => !FULL_COMMITTEES.includes(c)) ?? "تنظيم");
@@ -1631,6 +1631,18 @@ function PortalAccess() {
       setNotice(r.profile.interviewStatus==="skip_pending" ? tr("تم التسجيل. طلبت تخطي الانترفيو كمتطوع قديم، والتخطي مستني اعتماد الأدمن، ولحد ما يتعتمد مش هتقدر تقدم على قافلة أو كامب أو إيفنت.") : trf("تم التسجيل. لازم تسجل في انترفيو المتطوعين الجدد وتحضره، وهو آخر سبت من كل شهر{0}. قبل حضور الانترفيو مش هتقدر تقدم على أي قافلة أو كامب أو إيفنت.", r.profile.nextInterviewDate?trf(" والجاي {0}", dateLabel(r.profile.nextInterviewDate)):""));
       setProfile({ ...r.profile, personalPhoto: r.profile.personalPhoto || personalPhoto });
     } catch (err) {
+      // لو الطلب علّق/انقطع بعد ما وصل السيرفر، جرّب الدخول بدل إعادة التسجيل من الأول.
+      const msg = err instanceof Error ? err.message : "";
+      if (/طول زيادة|الاتصال|مسجل قبل كده/.test(msg)) {
+        try {
+          const r = await loginVolunteer(get("phone"), get("password"));
+          localStorage.removeItem(REG_DRAFT_KEY); setDraft(null);
+          if (r.token) await persistSession(r.token, "volunteer");
+          setNotice(tr("تسجيلك وصل فعلًا ودخلناك على طول ✓"));
+          setProfile(r.profile);
+          return;
+        } catch { /* ما وصلش: اعرض الخطأ الأصلي */ }
+      }
       setError(err instanceof Error ? err.message : tr("حصلت مشكلة، جرّب تاني."));
     } finally { setBusy(false); }
   }
@@ -1639,15 +1651,15 @@ function PortalAccess() {
     return <Loading text={tr("بنفتح بوابة المتطوعين…")} />;
   }
 
-  const saveDraft = (form: HTMLFormElement, step = regStep, comm = committee) => {
-    const fields: Record<string, string> = {};
-    new FormData(form).forEach((v, k) => {
+  const saveDraft = (form: HTMLFormElement | null, step = regStep, comm = committee, over: Partial<RegDraft> = {}) => {
+    const fields: Record<string, string> = { ...(draft?.fields || {}) };
+    if (form) new FormData(form).forEach((v, k) => {
       if (k === "password" || k === "passwordConfirm") return; // never store passwords
       if (typeof v === "string" && v) fields[k] = v;
     });
     if (fields.birthYear && fields.birthMonth && fields.birthDay) fields.birthDate = `${fields.birthYear}-${fields.birthMonth}-${fields.birthDay}`;
     delete fields.birthYear; delete fields.birthMonth; delete fields.birthDay;
-    const d: RegDraft = { fields, committee: comm, step, savedAt: Date.now() };
+    const d: RegDraft = { fields, committee: comm, step, savedAt: Date.now(), idPhoto, personalPhoto, rulesChecked, ...over };
     try { localStorage.setItem(REG_DRAFT_KEY, JSON.stringify(d)); } catch {}
     setDraft(d);
   };
@@ -1665,7 +1677,7 @@ function PortalAccess() {
       <label htmlFor={`reg-${key}-photo`} className={labelCls}>{label} *</label>
       <input id={`reg-${key}-photo`} type="file" accept="image/*" aria-describedby={`reg-${key}-photo-hint`} required={regStep===3&&!value} className={inputCls}
         onChange={async e=>{const f=e.target.files?.[0]; if(!f)return; setPhotoBusy(key); setError("");
-          try{setter(await compressPhoto(f,key));}catch(err){setter("");setError(err instanceof Error?err.message:tr("الصورة مش صحيحة."));}
+          try{const v=await compressPhoto(f,key);setter(v);saveDraft(e.target.form,regStep,committee,key==="id"?{idPhoto:v}:{personalPhoto:v});}catch(err){setter("");setError(err instanceof Error?err.message:tr("الصورة مش صحيحة."));}
           finally{setPhotoBusy("");}}} />
       <p id={`reg-${key}-photo-hint`} className="mt-1 text-xs text-[var(--dim)]">{photoBusy===key?tr("بنضغط الصورة…"):value?trf("اترفعت واتضغطت ✓ ({0} كيلوبايت)",Math.max(1,Math.round(value.length*3/4096))):tr("هتتضغط في متصفحك قبل الإرسال، وتظهر للإدارة بس.")}</p>
       {value&&<img src={value} alt={tr(label)} decoding="async" className="mt-2 max-h-44 w-full rounded-xl object-contain bg-[var(--surface-alt)]"/>}
@@ -1703,13 +1715,10 @@ function PortalAccess() {
           <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold">{tr("تسجيل متطوع جديد")}</h3>
           <p className="mt-1 text-sm text-[var(--dim)]">{tr("بياناتك بتروح للإدارة للمراجعة قبل الاعتماد، ومسودتك بتتحفظ تلقائيًا على جهازك لو قفلت الصفحة.")}</p>
           <CommitteesGuide />
-          <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">{tr("المتطوع الجديد لازم يسجل في انترفيو آخر سبت من كل شهر ويحضره قبل ما يقدر يقدم على أي قافلة أو كامب أو إيفنت، وبعد الحضور حسابه بيتعتمد.")}</p>
-          <p className="mt-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-bold">{tr("الخانات اللي عليها * إجبارية والباقي اختياري.")} <a href="#privacy" className="text-[var(--accent)] underline">{tr("سياسة الخصوصية")}</a></p>
-          <p className="mt-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-semibold">{tr("في آخر خطوة هتعمل باسورد للدخول: لازم يكون 6 حروف أو أرقام على الأقل، وهتكتبه مرتين للتأكيد.")}</p>
           {draftRestored && (
             <p className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm font-semibold text-[var(--accent)]">
               {tr("رجّعنا مسودة تسجيلك اللي كنت بدأتها.")}
-              <button type="button" className="font-bold underline" onClick={() => { localStorage.removeItem(REG_DRAFT_KEY); setDraft(null); setDraftRestored(false); setRegStep(1); setFormKey((k) => k + 1); }}>{tr("امسحها وابدأ من جديد")}</button>
+              <button type="button" className="font-bold underline" onClick={() => { localStorage.removeItem(REG_DRAFT_KEY); setDraft(null); setDraftRestored(false); setRegStep(1); setIdPhoto(""); setPersonalPhoto(""); setRulesChecked(BRANCH_RULES.map(() => false)); setFormKey((k) => k + 1); }}>{tr("امسحها وابدأ من جديد")}</button>
             </p>
           )}
           <div className="mt-4 grid grid-cols-4 gap-2 text-center text-sm font-bold">
@@ -1717,7 +1726,7 @@ function PortalAccess() {
               <div key={t} className={`rounded-xl px-2 py-2 ${regStep===i+1?"bg-[var(--accent)] text-white":"bg-[var(--surface-alt)] text-[var(--dim)]"}`}>{i+1}. {t}</div>
             ))}
           </div>
-          {regStep===4&&<div className="mt-5"><RulesChecklist title={tr("لايحة الفرع")} rules={BRANCH_RULES} checked={rulesChecked} onToggle={(i,v)=>setRulesChecked(prev=>prev.map((c,j)=>j===i?v:c))} /></div>}
+          {regStep===4&&<div className="mt-5"><RulesChecklist title={tr("لايحة الفرع")} rules={BRANCH_RULES} checked={rulesChecked} onToggle={(i,v)=>{const next=rulesChecked.map((c,j)=>j===i?v:c);setRulesChecked(next);saveDraft(null,regStep,committee,{rulesChecked:next});}} /></div>}
 
           <div className={regStep===1?"mt-5 grid gap-4 sm:grid-cols-2":"hidden"}>
             {field(tr("الاسم بالكامل *"), "name", { required: regStep===1, minLength: 3, placeholder: tr("مثال: أحمد محمد علي") })}
