@@ -4,7 +4,7 @@ import { sliderDeparture, sliderOrganization, committeeHr, aboutConvoy, newsRemo
 import { SafeAreaTopScrim } from "./static-ui";
 import { usePrefs } from "./prefs";
 import { tr, trf, isEn, dateLabel, dateRangeLabel } from "./i18n";
-import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchMyPhoto, updateMyProfile, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, subscribePublicPush, unsubscribePublicPush, askAi, processEmailOutbox, fetchPushStats, sendPushBroadcast, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, switchSession, readAnnouncement, registerVolunteer, trackMetric, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
+import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchMyPhoto, updateMyProfile, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, subscribePublicPush, unsubscribePublicPush, askAi, processEmailOutbox, fetchPushStats, sendPushBroadcast, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, switchSession, readAnnouncement, registerVolunteer, trackMetric, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, deleteVolunteer, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 
 import {
   COMMITTEES,
@@ -59,11 +59,11 @@ const currentToken = (kind: "volunteer" | "admin") =>
 // Icons (inline stroke SVGs)
 // ---------------------------------------------------------------------------
 
-function Icon({ d, children }: { d?: string; children?: ReactNode }) {
+function Icon({ d, children, size = 22 }: { d?: string; children?: ReactNode; size?: number }) {
   return (
     <svg
-      width="22"
-      height="22"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -223,7 +223,7 @@ function PushPrompt({mandatory=false}:{mandatory?:boolean}){
  const close=(decision:string)=>{try{localStorage.setItem(PUSH_DECISION_KEY,decision);}catch{}setDecided(true);setShow(false);};
  return <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={tr("تفعيل الإشعارات")}>
   <div className="w-full max-w-md rounded-3xl bg-[var(--surface)] p-5 shadow-xl">
-   <p className="text-3xl" aria-hidden>🔔</p>
+   <p className="text-[var(--accent)]" aria-hidden><Icon d={ICONS.bell} size={32} /></p>
    <h3 className="mt-2 font-[family-name:var(--font-display)] text-2xl font-bold">{mandatory?tr("فعّل إشعارات الفعاليات"):tr("فعّل الإشعارات")}</h3>
    <p className="mt-2 leading-relaxed text-[var(--dim)]">{mandatory
      ?tr("تفعيل الإشعارات إجباري للمتطوعين عشان توصلك الفعاليات الجديدة ومواعيد القوافل والكامبات أول ما تنزل، وما يفوتكش تقديم. فعّلها عشان تكمل استخدام البوابة.")
@@ -259,7 +259,7 @@ function PushToggle({light=false}:{light?:boolean}){
   <button type="button" role="switch" aria-checked={state==="on"} disabled={state==="busy"} className={`inline-flex items-center gap-2 ${light?"text-white/80 hover:text-white":"text-sm font-bold text-[var(--accent)]"}`}
    onClick={()=>void (state==="on"?disable():enable())}>
    <span className="qw-switch" aria-hidden="true"><span className="qw-switch__knob" /></span>
-   {tr("🔔 الإشعارات")} {state==="on"?tr("شغالة — اقفلها"):state==="denied"?tr("محظورة من المتصفح"):tr("مقفولة — فعّلها")}
+   <Icon d={ICONS.bell} size={18} />{tr("الإشعارات")} {state==="on"?tr("شغالة — اقفلها"):state==="denied"?tr("محظورة من المتصفح"):tr("مقفولة — فعّلها")}
   </button>
   {note&&<span className="text-xs font-semibold">{tr(note)}</span>}
  </span>;
@@ -399,7 +399,7 @@ export function App() {
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
       {view === "volunteer" && profile ? (
-        <AppShell title={tr("بوابة المتطوعين")} subtitle={tr("قوافلك وإعلاماتك وملفك في مكان واحد")} onBack={backToSite} hideHero switchLabel={canSwitch ? tr("🛡️ لوحة الإدارة") : undefined} onSwitch={() => void switchView("admin")}>
+        <AppShell title={tr("بوابة المتطوعين")} subtitle={tr("قوافلك وإعلاماتك وملفك في مكان واحد")} onBack={backToSite} hideHero switchLabel={canSwitch ? tr("لوحة الإدارة") : undefined} onSwitch={() => void switchView("admin")}>
           <VolunteerPortal profile={profile} notice={notice} onLogout={() => {
             const t = currentToken("volunteer");
             void logoutApi(t).catch(() => {});
@@ -409,7 +409,7 @@ export function App() {
           }} />
         </AppShell>
       ) : view === "admin" ? (
-        <AppShell title={tr("لوحة الإدارة")} subtitle={tr("المتطوعين والفعاليات والإعلانات والاستطلاعات")} onBack={backToSite} hideHero switchLabel={canSwitch ? tr("👤 بوابة المتطوعين") : undefined} onSwitch={() => void switchView("volunteer")}>
+        <AppShell title={tr("لوحة الإدارة")} subtitle={tr("المتطوعين والفعاليات والإعلانات والاستطلاعات")} onBack={backToSite} hideHero switchLabel={canSwitch ? tr("بوابة المتطوعين") : undefined} onSwitch={() => void switchView("volunteer")}>
           <AdminPanel onLogout={backToSite} />
         </AppShell>
       ) : (
@@ -448,9 +448,9 @@ function AppShell({ title, subtitle, onBack, hideHero, switchLabel, onSwitch, ch
             <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label={tr("القائمة")} title={tr("القائمة")} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 text-lg font-extrabold text-[var(--accent)] transition hover:bg-[var(--brand-50)] sm:hidden">☰</button>
             {menuOpen && (
               <div role="menu" className="qw-origin-menu absolute end-0 top-[calc(100%+8px)] z-40 w-56 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-[0_18px_40px_-16px_rgba(1,42,85,0.45)] sm:hidden">
-                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onBack(); }} className={menuItem}><span aria-hidden="true">🏠</span>{tr("الموقع الرئيسي")}</button>
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onBack(); }} className={menuItem}><Icon d={ICONS.home} size={18} />{tr("الموقع الرئيسي")}</button>
                 {switchLabel && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onSwitch?.(); }} className={menuItem}>{switchLabel}</button>}
-                <button type="button" role="menuitem" aria-pressed={theme === "dark"} onClick={() => { toggleTheme(); setMenuOpen(false); }} className={menuItem}><span aria-hidden="true">{theme === "dark" ? "☀️" : "🌙"}</span>{theme === "dark" ? tr("الوضع النهاري") : tr("الوضع الليلي")}</button>
+                <button type="button" role="menuitem" aria-pressed={theme === "dark"} onClick={() => { toggleTheme(); setMenuOpen(false); }} className={menuItem}><span aria-hidden="true"><Icon d={theme === "dark" ? ICONS.sun : ICONS.moon} size={20} /></span>{theme === "dark" ? tr("الوضع النهاري") : tr("الوضع الليلي")}</button>
                 <button type="button" role="menuitem" onClick={() => { toggleLang(); setMenuOpen(false); }} className={menuItem}><TranslateIcon className="h-5 w-5 shrink-0" />{lang === "en" ? tr("العربية") : "English"}</button>
               </div>
             )}
@@ -489,7 +489,7 @@ function PrefToggles({className=""}:{className?:string}){
   const en=lang==="en";
   const btn="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 text-sm font-extrabold text-[var(--accent)] transition hover:bg-[var(--brand-50)]";
   return <span className={`items-center gap-1.5 ${className}`}>
-    <button type="button" onClick={toggleTheme} aria-pressed={theme==="dark"} aria-label={en?(theme==="dark"?"Switch to light mode":"Switch to dark mode"):(theme==="dark"?tr("الوضع النهاري"):tr("الوضع الليلي"))} title={en?(theme==="dark"?"Light mode":"Dark mode"):(theme==="dark"?tr("الوضع النهاري"):tr("الوضع الليلي"))} className={`${btn} qw-squash`}>{theme==="dark"?"☀️":"🌙"}</button>
+    <button type="button" onClick={toggleTheme} aria-pressed={theme==="dark"} aria-label={en?(theme==="dark"?"Switch to light mode":"Switch to dark mode"):(theme==="dark"?tr("الوضع النهاري"):tr("الوضع الليلي"))} title={en?(theme==="dark"?"Light mode":"Dark mode"):(theme==="dark"?tr("الوضع النهاري"):tr("الوضع الليلي"))} className={`${btn} qw-squash`}><Icon d={theme==="dark"?ICONS.sun:ICONS.moon} size={20} /></button>
     <button type="button" onClick={toggleLang} aria-label={en?tr("التبديل للعربية"):"Switch to English"} title={en?tr("العربية"):"English"} className={btn}><TranslateIcon/></button>
   </span>;
 }
@@ -852,7 +852,7 @@ function PublicSite() {
                 onClick={(e)=>{e.preventDefault();openDonate();}}
                 aria-label={L("تبرع","Donate")}
                 data-magnetic
-                className={`${btnAmber} !min-h-10 whitespace-nowrap !px-3 !py-1.5 text-[13px] sm:!px-4 sm:text-sm`}
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--teal)] px-3 py-1.5 text-[13px] font-semibold text-[var(--teal-dark)] transition hover:bg-[var(--teal-soft)] sm:px-4 sm:text-sm"
               >
                 <span className="qw-liquid-heart"><Icon d={ICONS.heart} /></span>
                 <span className="hidden sm:inline">{L("تبرع","Donate")}</span>
@@ -871,7 +871,7 @@ function PublicSite() {
           <button type="button" onClick={()=>{setMenuOpen(false);setBlogOpen(true);}} className="block w-full rounded-xl px-3 py-2.5 text-start font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">{L("حكايات القوافل","Convoy Stories")}</button>
           <a href="#privacy" onClick={()=>setMenuOpen(false)} className="block rounded-xl px-3 py-2.5 font-semibold text-[var(--text)] hover:bg-[var(--brand-50)]">{L("سياسة الخصوصية","Privacy Policy")}</a>
           <div className="flex gap-2 px-3 py-2.5">
-            <button type="button" onClick={toggleTheme} aria-pressed={theme==="dark"} aria-label={en?(theme==="dark"?"Switch to light mode":"Switch to dark mode"):(theme==="dark"?"الوضع النهاري":"الوضع الليلي")} title={en?(theme==="dark"?"Light mode":"Dark mode"):(theme==="dark"?"الوضع النهاري":"الوضع الليلي")} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-[var(--border)] px-3 text-xl">{theme==="dark"?"☀️":"🌙"}</button>
+            <button type="button" onClick={toggleTheme} aria-pressed={theme==="dark"} aria-label={en?(theme==="dark"?"Switch to light mode":"Switch to dark mode"):(theme==="dark"?"الوضع النهاري":"الوضع الليلي")} title={en?(theme==="dark"?"Light mode":"Dark mode"):(theme==="dark"?"الوضع النهاري":"الوضع الليلي")} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-[var(--border)] px-3 text-xl"><Icon d={theme==="dark"?ICONS.sun:ICONS.moon} size={20} /></button>
             <button type="button" onClick={toggleLang} aria-label={en?"التبديل إلى العربية":"Switch to English"} title={en?"العربية":"English"} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-[var(--border)] px-3 text-[var(--accent)]"><TranslateIcon className="h-6 w-6"/></button>
           </div>
         </nav>}
@@ -905,7 +905,7 @@ function PublicSite() {
               target="_blank"
               rel="noreferrer"
               data-magnetic
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--teal)] px-7 py-3 text-base font-bold text-white transition hover:bg-[var(--teal-dark)]"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/50 px-7 py-3 text-base font-semibold text-white backdrop-blur transition hover:bg-white/10"
             >
               <span className="qw-liquid-heart"><Icon d={ICONS.heart} /></span>
               {L("تبرع","Donate")}
@@ -1190,10 +1190,10 @@ function PublicSite() {
             </span>
           </summary>
           <div className="mt-4 grid gap-3 text-sm leading-relaxed text-[var(--dim)] sm:grid-cols-2">
-            <p className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--brand-50)]/50 p-4"><strong className="text-[var(--text)]">{L("🗂️ إيه اللي بنجمعه؟","🗂️ What do we collect?")}</strong><br/>{L("بيانات التسجيل اللي بتكتبها، وصورة البطاقة والصورة الشخصية، وسجل تقديمك وحضورك في الفعاليات.","The registration details you enter, your ID and personal photos, and your event application and attendance record.")}</p>
-            <p className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--brand-50)]/50 p-4"><strong className="text-[var(--text)]">{L("👀 مين بيشوفها؟","👀 Who can see it?")}</strong><br/>{L("إدارة الفرع والكادر المسؤول بس. صورة البطاقة والصورة الشخصية والتقييم وملاحظات الإدارة مش بتظهر للمتطوعين التانيين ولا على الصفحة العامة.","Only branch management and responsible staff. Your ID photo, personal photo, rating and admin notes are never shown to other volunteers or on the public page.")}</p>
-            <p className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--brand-50)]/50 p-4"><strong className="text-[var(--text)]">{L("🔒 الباسورد والمسودة","🔒 Password & draft")}</strong><br/>{L("الباسورد بيتحفظ مشفر ومش بيظهر للإدارة. مسودة التسجيل بتتحفظ على جهازك بس (بما فيها الصور وموافقة اللايحة، ومن غير الباسورد)، وبتتمسح بعد التسجيل أو بعد 7 أيام.","Your password is stored encrypted and never shown to management. The registration draft is kept only on your device (including photos and rules approval, without your password) and is deleted after registration or after 7 days.")}</p>
-            <p className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--brand-50)]/50 p-4"><strong className="text-[var(--text)]">{L("💬 سميع القوافل والإشعارات","💬 Samee assistant & notifications")}</strong><br/>{L("ما تبعتش لسميع باسورد أو بيانات حساسة. إشعارات الموبايل اختيارية وتقدر تقفلها في أي وقت. لطلب تصحيح أو حذف بياناتك كلّم الموارد البشرية (HR) على hr.quafeltebyfaisal@gmail.com.","Never send Samee your password or sensitive data. Mobile notifications are optional and can be turned off anytime. To correct or delete your data, contact HR at hr.quafeltebyfaisal@gmail.com.")}</p>
+            <p className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--brand-50)]/50 p-4"><strong className="text-[var(--text)]">{L("إيه اللي بنجمعه؟","What do we collect?")}</strong><br/>{L("بيانات التسجيل اللي بتكتبها، وصورة البطاقة والصورة الشخصية، وسجل تقديمك وحضورك في الفعاليات.","The registration details you enter, your ID and personal photos, and your event application and attendance record.")}</p>
+            <p className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--brand-50)]/50 p-4"><strong className="text-[var(--text)]">{L("مين بيشوفها؟","Who can see it?")}</strong><br/>{L("إدارة الفرع والكادر المسؤول بس. صورة البطاقة والصورة الشخصية والتقييم وملاحظات الإدارة مش بتظهر للمتطوعين التانيين ولا على الصفحة العامة.","Only branch management and responsible staff. Your ID photo, personal photo, rating and admin notes are never shown to other volunteers or on the public page.")}</p>
+            <p className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--brand-50)]/50 p-4"><strong className="text-[var(--text)]">{L("الباسورد والمسودة","Password & draft")}</strong><br/>{L("الباسورد بيتحفظ مشفر ومش بيظهر للإدارة. مسودة التسجيل بتتحفظ على جهازك بس (بما فيها الصور وموافقة اللايحة، ومن غير الباسورد)، وبتتمسح بعد التسجيل أو بعد 7 أيام.","Your password is stored encrypted and never shown to management. The registration draft is kept only on your device (including photos and rules approval, without your password) and is deleted after registration or after 7 days.")}</p>
+            <p className="rounded-[14px] border border-[var(--border)]/70 bg-[var(--brand-50)]/50 p-4"><strong className="text-[var(--text)]">{L("سميع القوافل والإشعارات","Samee assistant & notifications")}</strong><br/>{L("ما تبعتش لسميع باسورد أو بيانات حساسة. إشعارات الموبايل اختيارية وتقدر تقفلها في أي وقت. لطلب تصحيح أو حذف بياناتك كلّم الموارد البشرية (HR) على hr.quafeltebyfaisal@gmail.com.","Never send Samee your password or sensitive data. Mobile notifications are optional and can be turned off anytime. To correct or delete your data, contact HR at hr.quafeltebyfaisal@gmail.com.")}</p>
           </div>
         </details>
       </section>
@@ -1977,7 +1977,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <div className="flex flex-wrap items-center justify-between gap-2"><strong>{e.title}</strong><span className="rounded-full bg-[var(--brand-50)] px-2.5 py-0.5 text-xs font-bold text-[var(--brand-700)]">{kindLabel(e.kind,isEn())}</span></div>
      <p className="mt-1 text-sm text-[var(--dim)]">{dateRangeLabel(e.date,e.end_date)}{e.time?` · ${e.time}`:""}</p>
      <div className="mt-3 flex flex-wrap items-center gap-2">
-      {e.myStatus&&<span className={`shrink-0 rounded-full px-3 py-1 text-sm font-bold ${e.myStatus==="approved"?"bg-emerald-100 text-emerald-800":e.myStatus==="rejected"?"bg-red-100 text-red-700":"bg-amber-100 text-amber-800"}`}>{e.myStatus==="approved"?tr("✓ مقبول"):e.myStatus==="rejected"?tr("مرفوض"):tr("⏳ قدمت — قيد المراجعة")}</span>}
+      {e.myStatus&&<span className={`shrink-0 rounded-full px-3 py-1 text-sm font-bold ${e.myStatus==="approved"?"bg-emerald-100 text-emerald-800":e.myStatus==="rejected"?"bg-red-100 text-red-700":"bg-amber-100 text-amber-800"}`}>{e.myStatus==="approved"?tr("✓ مقبول"):e.myStatus==="rejected"?tr("مرفوض"):tr("قدمت — قيد المراجعة")}</span>}
       <span className="flex-1"/>
       {e.myStatus
        ?<button data-hold title={tr("دوس مطولًا للتأكيد")} type="button" className={`${btnGhost} !min-h-10 shrink-0 !px-4 !py-1.5 text-sm`} onClick={ev=>{ev.stopPropagation();void act(()=>cancelEvent(token,e.id),tr("اتلغى تقديمك."));}}>{tr("إلغاء التقديم")}</button>
@@ -1999,20 +1999,20 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <textarea name="message" required minLength={3} rows={5} className={inputCls} placeholder={tr("اكتب اقتراحك أو شكواك")}/>
      <button className={btnPrimary}>{tr("ابعت للإدارة")}</button></form>}
    {tab==="profile"&&(()=>{const me=home?.profile||profile;const ivLabel=me.interviewStatus==="attended"?tr("حضر الانترفيو ✓"):me.interviewStatus==="skip_approved"?tr("اتخطى باعتماد الأدمن ✓"):me.interviewStatus==="skip_pending"?tr("طلب تخطي مستني اعتماد الأدمن"):me.interviewRequired?trf("لازم يحضر انترفيو آخر سبت من الشهر{0}", me.nextInterviewDate?trf(" — الجاي {0}", dateLabel(me.nextInterviewDate)):""):tr("مش مطلوب");const initials=me.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("");const rowIcon=(k:string)=>k.includes("موبايل")||k.includes("طوارئ")&&k.includes("رقم")?ICONS.phone:k.includes("إيميل")?ICONS.mail:k.includes("لجنة")?ICONS.users:k.includes("حالة")||k.includes("انترفيو")?ICONS.check:k.includes("تاريخ")?ICONS.calendar:k.includes("محافظة")||k.includes("عنوان")?ICONS.home:k.includes("صحة")||k.includes("سفر")?ICONS.heart:k.includes("حظر")?ICONS.shield:ICONS.user;return <div className="grid gap-3">
-     <div className="overflow-hidden rounded-[28px] shadow-md" style={{background:"linear-gradient(135deg,var(--accent-deep) 0%,var(--accent) 55%,var(--teal-dark) 130%)"}}>
+     <div className="overflow-hidden rounded-[28px] shadow-md" style={{background:"var(--accent-deep)"}}>
       <div className="flex flex-col items-center px-4 py-7 text-center text-white">
         {(me.personalPhoto||me.personalPhoto)?<img src={(me.personalPhoto||me.personalPhoto) as string} alt={trf("صورة {0}", me.name)} width={800} height={800} className="h-24 w-24 shrink-0 rounded-full object-cover shadow-lg ring-4 ring-white/25 sm:h-28 sm:w-28"/>
         :<div aria-hidden className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-white/15 font-[family-name:var(--font-display)] text-4xl font-bold text-white shadow-lg ring-4 ring-white/25 sm:h-28 sm:w-28">{initials}</div>}
        <h3 className="mt-3.5 max-w-full break-words font-[family-name:var(--font-display)] text-[28px] font-bold leading-tight">{me.name}{me.status==="approved"&&<span role="img" aria-label={tr("حساب معتمد")} title={tr("حساب معتمد")} className="mr-2 align-middle text-[22px]">⭐</span>}</h3>
        <p className="mt-3 flex max-w-full flex-wrap items-center justify-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1 text-sm font-bold text-[var(--accent-deep)] shadow-sm">🛡️ {tr(me.rankLabel||tr("متطوع"))}</span>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1 text-sm font-bold text-[var(--accent-deep)] shadow-sm"><Icon d={ICONS.shield} size={16} />{tr(me.rankLabel||tr("متطوع"))}</span>
         {me.committee&&<span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1 text-sm font-bold text-white ring-1 ring-white/30">{tr(me.committee)}</span>}
        </p>
       </div>
      </div>
      {editingProfile
        ? <EditProfileForm token={token} me={me} onCancel={()=>setEditingProfile(false)} onSaved={(np,newPhoto)=>{setEditingProfile(false);setMsg(tr("اتحفظت بياناتك ✓"));setHome(h=>h?{...h,profile:{...np,personalPhoto:newPhoto||h.profile.personalPhoto||np.personalPhoto}}:h);void load();}}/>
-       : <button type="button" className={`${btnPrimary} w-full`} onClick={()=>setEditingProfile(true)}>{tr("✏️ تعديل بياناتي")}</button>}
+       : <button type="button" className={`${btnPrimary} w-full`} onClick={()=>setEditingProfile(true)}><Icon d={ICONS.pencil} size={18} />{tr("تعديل بياناتي")}</button>}
      {[
       [tr("نبذة"),[[tr("تاريخ الميلاد"),me.birthDate],[tr("الجنسية"),me.nationality],[tr("المحافظة"),me.governorate],[tr("العنوان"),me.address],[tr("الكلية والفرقة"),me.college]]],
       [tr("التواصل والحساب"),[[tr("الموبايل"),me.phone],[tr("الإيميل"),me.email],[tr("حالة الحساب"),me.statusLabel],[tr("الانترفيو"),ivLabel],[tr("عدد مرات الغياب"),me.absenceCount??0],[tr("الحظر/الإيقاف"),me.penaltyLabel||tr("لا يوجد")],[tr("تاريخ التسجيل"),me.createdAt?dateLabel(me.createdAt.slice(0,10)):""]]],
@@ -2170,7 +2170,7 @@ function PushBroadcastCard({ token }: { token: string }) {
   finally{setSending(false);}
  };
  return <div className="grid gap-3 rounded-2xl border border-[var(--border)] p-4">
-  <div><strong>{tr("🔔 إرسال إشعار")}</strong>
+  <div><strong className="inline-flex items-center gap-1.5"><Icon d={ICONS.bell} size={18} />{tr("إرسال إشعار")}</strong>
    <p className="mt-0.5 text-sm text-[var(--dim)]">{tr("إشعار يوصل موبايلات المشتركين في الموضوع ده: متطوعين فعّلوا الإشعارات وزوار اشتركوا من الموقع.")}</p></div>
   <FilterPicker label={tr("موضوع الإشعار")} title={tr("موضوع الإشعار")} value={topic} onChange={v=>{setTopic(v);setConfirming(false);}} options={[
    {value:"stories",label:tr("حكايات القوافل"),count:stats?.stories?.total},
@@ -2288,6 +2288,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
      {(!decided||decided==="pending")&&<button type="button" className={btnGhost} disabled={decided==="pending"} onClick={()=>chooseStatus("pending",tr("رجع قيد المراجعة."))}>{tr("قيد المراجعة")}{decided==="pending"?" ✓":""}</button>}
      <button type="button" className={btnGhost} onClick={()=>void act(async()=>{await setVolunteerStatus(token,selected.id,"suspended");if(decided)rememberChoice(decided);},tr("اتوقف الحساب."))}>{tr("إيقاف الحساب")}</button>
      <button type="button" className={btnGhost} onClick={()=>{const p=prompt(tr("باسورد مؤقت جديد للمتطوع (6 على الأقل)"));if(p)void act(()=>resetVolunteerPassword(token,selected.id,p),tr("اتعمل باسورد مؤقت."));}}>{tr("باسورد مؤقت")}</button>
+     {admin?.scopeAll&&!selected.admin_role&&<button type="button" data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>{if(confirm(tr("حذف الحساب ده نهائيًا بكل بياناته؟")))void act(async()=>{await deleteVolunteer(token,selected.id);setSelectedVolunteerId(null);setSelectedPhotos(null);},tr("اتحذف الحساب."));}}>{tr("حذف الحساب")}</button>}
     </div>
    </article>
   </>:<>
@@ -2305,11 +2306,11 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
    </div>
    {volunteers.map((v:Row)=><button key={v.id} type="button" onClick={async()=>{setSelectedVolunteerId(v.id);setSelectedPhotos(null);try{setSelectedPhotos(await fetchAdminVolunteerPhotos(token,v.id));}catch{setSelectedPhotos({});}}} className="w-full rounded-2xl border border-[var(--border)] p-4 text-start transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
     <strong className="block">{v.name}</strong>
-    <span className="mt-1 block text-sm text-[var(--dim)]">{tr(v.committee)} · <span dir="ltr">{v.phone}</span>{v.admin_role?tr(" · 🛡️ بورد"):""}{v.interview_status==="required"?tr(" · ⏳ مستني الانترفيو"):v.interview_status==="skip_pending"?tr(" · ⏳ طلب تخطي انترفيو"):""}</span>
+    <span className="mt-1 block text-sm text-[var(--dim)]">{tr(v.committee)} · <span dir="ltr">{v.phone}</span>{v.admin_role?tr(" · بورد"):""}{v.interview_status==="required"?tr(" · مستني الانترفيو"):v.interview_status==="skip_pending"?tr(" · طلب تخطي انترفيو"):""}</span>
    </button>)}
   </>;})()}
   {tab==="events"&&selectedEventId!==null&&(()=>{const e=content.events.find((x:Row)=>x.id===selectedEventId);return e?<EventDetails event={e} applicants={apps[e.id]||[]} onBack={()=>setSelectedEventId(null)}
-    actions={admin?.scopeAll?<><button type="button" className={btnPrimary} onClick={()=>{setEditEvent(e);setSelectedEventId(null);window.scrollTo({top:0,behavior:"smooth"});}}>{tr("✏️ تعديل الفعالية")}</button><button data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>{if(confirm(tr("حذف الفعالية وطلباتها؟")))void act(async()=>{await adminDelete(token,"events",e.id);setSelectedEventId(null);},tr("اتحذفت."));}}>{tr("حذف")}</button></>:null}
+    actions={admin?.scopeAll?<><button type="button" className={btnPrimary} onClick={()=>{setEditEvent(e);setSelectedEventId(null);window.scrollTo({top:0,behavior:"smooth"});}}><Icon d={ICONS.pencil} size={18} />{tr("تعديل الفعالية")}</button><button data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>{if(confirm(tr("حذف الفعالية وطلباتها؟")))void act(async()=>{await adminDelete(token,"events",e.id);setSelectedEventId(null);},tr("اتحذفت."));}}>{tr("حذف")}</button></>:null}
     attendanceActions={(a:Row,started:boolean)=><>
       <button type="button" disabled={!started} className={a.attendance==="present"?btnPrimary:btnGhost} onClick={()=>void act(async()=>{await setApplicationAttendance(token,a.id,"present");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتسجل إنه جه."))}>{tr("✓ جه")}</button>
       <button type="button" disabled={!started} className={a.attendance==="absent"?btnPrimary:btnGhost} onClick={()=>{if(confirm(tr("تسجيل غياب؟ أول غياب بيحظر فعاليتين، وتكراره بيوقف الحساب.")))void act(async()=>{await setApplicationAttendance(token,a.id,"absent");const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));},tr("اتسجل إنه ما جاش واتطبقت القاعدة."));}}>{tr("✕ ما جاش")}</button>
@@ -2321,7 +2322,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
    {admin?.scopeAll&&<><div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] p-4 text-sm"><span><strong>{tr("إيميلات الموافقة والشهادات")}</strong><span className="block text-[var(--dim)]">{tr("الإيميلات بتتجهز تلقائيًا — الإرسال لسه مش مفعّل.")}</span></span>
    <button type="button" className={btnGhost} onClick={()=>void act(async()=>{const r=await processEmailOutbox(token) as Row;if(!r.configured)throw new Error(tr("الإرسال لسه مش مفعّل، الإيميلات بتتجهز وتستنى التفعيل."));},tr("اتعالجت قائمة الإيميلات."))}>{tr("معالجة الإيميلات دلوقتي")}</button></div>
    <form key={editEvent?.id||"new"} className="grid gap-3 rounded-2xl border border-[var(--border)] p-4 sm:grid-cols-2" onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;const fd=new FormData(form);const d:Row=Object.fromEntries(fd.entries());try{await adminSaveEvent(token,{...d,id:editEvent?.id,capacity:d.capacity?Number(d.capacity):null});setMsg(editEvent?tr("اتعدلت الفعالية ✓"):tr("اتحفظت الفعالية ✓"));setError("");setEditEvent(null);form.reset();await load();}catch(err){setError(err instanceof Error?err.message:tr("حصلت مشكلة في حفظ الفعالية."));}}}>
-    <strong className="sm:col-span-2">{editEvent?trf("✏️ تعديل فعالية: {0}", editEvent.title):tr("فعالية أو قافلة جديدة")}</strong>
+    <strong className="sm:col-span-2">{editEvent?trf("تعديل فعالية: {0}", editEvent.title):tr("فعالية أو قافلة جديدة")}</strong>
     <input name="title" required defaultValue={editEvent?.title||""} className={inputCls} placeholder={tr("العنوان")}/>
     <FilterPicker label={tr("نوع الفعالية")} title={tr("نوع الفعالية")} name="kind" defaultValue={editEvent?.kind||"convoy"} options={Object.entries(KIND_LABELS).map(([k,t])=>({value:k,label:t}))}/>
     <label className="grid gap-1 text-sm font-semibold">{tr("تاريخ البداية")}<input name="date" type="date" required defaultValue={editEvent?.date||""} className={inputCls}/></label>
@@ -2335,7 +2336,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
    {content.events.map((e:Row)=><article key={e.id} role="button" tabIndex={0} onClick={async()=>{const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}} onKeyDown={ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();(ev.currentTarget as HTMLElement).click();}}} className="cursor-pointer rounded-2xl border border-[var(--border)] p-4 transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
     <strong>{e.title}</strong><p className="text-sm text-[var(--dim)]">{kindLabel(e.kind,isEn())} · {dateRangeLabel(e.date,e.end_date)} · {trf("{0} مقبول · {1} قيد المراجعة", e.approvedCount, e.pendingCount)}</p>
     <div className="mt-2 flex flex-wrap gap-2">
-     {admin?.scopeAll&&<button type="button" className={btnPrimary} onClick={ev=>{ev.stopPropagation();setEditEvent(e);window.scrollTo({top:0,behavior:"smooth"});}}>{tr("✏️ تعديل الفعالية")}</button>}
+     {admin?.scopeAll&&<button type="button" className={btnPrimary} onClick={ev=>{ev.stopPropagation();setEditEvent(e);window.scrollTo({top:0,behavior:"smooth"});}}><Icon d={ICONS.pencil} size={18} />{tr("تعديل الفعالية")}</button>}
      <button type="button" className={btnGhost} onClick={async ev=>{ev.stopPropagation();const r=await fetchApplications(token,e.id);setApps(prev=>({...prev,[e.id]:r.applications}));setSelectedEventId(e.id);}}>{tr("المتقدمين")}</button>
      {admin?.scopeAll&&<button type="button" data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={ev=>{ev.stopPropagation();if(confirm(tr("حذف الفعالية وطلباتها؟")))void act(()=>adminDelete(token,"events",e.id),tr("اتحذفت."));}}>{tr("حذف")}</button>}</div>
     {(apps[e.id]||[]).map((a:Row)=><div key={a.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] p-3 text-sm">

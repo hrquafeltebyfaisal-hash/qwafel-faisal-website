@@ -206,3 +206,25 @@ test("security holes guard: .gitignore, push allowlist, MFA/feedback rate limits
     assert.ok([401, 403].includes(r.status), `${p} anon = ${r.status}`);
   }
 });
+
+test("volunteer delete guard: full-scope only, board protected, anon rejected", async () => {
+  const worker = await readFile(new URL("../worker/src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /DELETE \/api\/admin\/volunteers/);
+  assert.match(worker, /async function adminDeleteVolunteer/);
+  assert.match(worker, /requireAllScope\(me\)/);
+  const anon = await fetch(API + "/api/admin/volunteers", {
+    method: "DELETE", headers: { "content-type": "application/json", Origin: SITE },
+    body: JSON.stringify({ id: 1 }),
+  });
+  assert.ok([401, 403].includes(anon.status), `DELETE volunteer anon = ${anon.status}`);
+});
+
+test("unslop guard: SVG icons not emoji chrome, solid brand surfaces", async () => {
+  const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+  const theme = await readFile(new URL("../src/theme.css", import.meta.url), "utf8");
+  assert.doesNotMatch(app, /☀️|🌙|🔔|✏️|🏠/);
+  assert.match(app, /ICONS\.sun/);
+  assert.match(app, /ICONS\.pencil/);
+  assert.match(theme, /\.hero-brand \{\s*background: #013a75;/);
+  assert.doesNotMatch(theme, /radial-gradient\(circle at 82%/);
+});
