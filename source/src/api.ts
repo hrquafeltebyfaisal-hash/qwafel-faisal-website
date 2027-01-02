@@ -15,7 +15,9 @@ export type VolunteerProfile = {
   interviewRequired?: boolean; nextInterviewDate?: string;
   absenceCount?: number; banEventsRemaining?: number; bannedEvents?: {id:number;title:string;date:string;end_date?:string|null}[]; penaltyLabel?: string;
   rankLabel?: string; isBoard?: boolean;
+  isCommitteeBoard?: boolean; boardCommittee?: string | null;
 };
+export type CommitteeVolunteer = { id:number; name:string; phone:string; committee:string; status:string; interviewStatus?:string };
 export type AdminVolunteer = Record<string, any> & { id:number; name:string; phone:string; email:string; committee:string; status:string; created_at:string };
 export type AdminProfile={id:number;name:string;email:string;role:'board'|'project';roleLabel:string;committee?:string|null;mfaEnabled?:boolean;scopeAll?:boolean;hasVolunteer?:boolean};
 
@@ -66,11 +68,13 @@ export const fetchMyPhoto = (token: string) => call("/api/me?photo=1", { headers
 export const updateMyProfile = (token: string, data: Record<string, unknown>) =>
   call("/api/me", { method: "PATCH", headers: auth(token), body: JSON.stringify(data) }, 90000) as Promise<{ profile: VolunteerProfile; editRequest: { status: string; fields: string[] } | null; message: string }>;
 export const fetchProfileEditRequests=(token:string)=>call("/api/admin/profile-edit-requests",{headers:auth(token)}) as Promise<{requests:Record<string,unknown>[]}>;
+// بورد اللجنة يشوف متطوعين لجنته من جوه بوابته، من غير صفحة إدارية تانية.
+export const fetchMyCommitteeVolunteers=(token:string,q="")=>call(`/api/my-committee/volunteers?q=${encodeURIComponent(q)}`,{headers:auth(token)}) as Promise<{committee:string;volunteers:CommitteeVolunteer[]}>;
 export const decideProfileEdit=(token:string,id:number,action:"approve"|"reject")=>call("/api/admin/profile-edit-requests",{method:"PATCH",headers:auth(token),body:JSON.stringify({id,action})});
 export const loginAdmin = (email: string, password: string, mfaCode = "") =>
   post("/api/admin/login", { email, password, mfaCode }) as Promise<{ token: string; admin: AdminProfile }>;
-export const mfaSetup=(token:string)=>postAuth(token,"/api/admin/mfa/setup",{}) as Promise<{secret:string;otpauth:string}>;
-export const mfaConfirm=(token:string,code:string)=>postAuth(token,"/api/admin/mfa/confirm",{code}) as Promise<{enabled:boolean;recoveryCodes:string[]}>;
+export const mfaSetup=(token:string,password:string)=>postAuth(token,"/api/admin/mfa/setup",{password}) as Promise<{secret:string;otpauth:string}>;
+export const mfaConfirm=(token:string,code:string,password:string)=>postAuth(token,"/api/admin/mfa/confirm",{code,password}) as Promise<{enabled:boolean;recoveryCodes:string[]}>;
 export const mfaDisable=(token:string,password:string,code:string)=>postAuth(token,"/api/admin/mfa/disable",{password,code});
 export const fetchAdminMe=(token:string)=>call('/api/admin/me',{headers:auth(token)}) as Promise<{admin:AdminProfile}>;
 export const fetchAdminVolunteers = (token: string, status = "", q = "", committee="") =>

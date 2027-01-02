@@ -4,7 +4,7 @@ import { sliderDeparture, sliderOrganization, committeeHr, aboutConvoy, newsRemo
 import { SafeAreaTopScrim } from "./static-ui";
 import { usePrefs } from "./prefs";
 import { tr, trf, isEn, dateLabel, dateRangeLabel } from "./i18n";
-import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchProfileEditRequests, decideProfileEdit, fetchHome, fetchMe, fetchMyPhoto, updateMyProfile, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, subscribePublicPush, unsubscribePublicPush, askAi, processEmailOutbox, fetchPushStats, sendPushBroadcast, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, switchSession, readAnnouncement, registerVolunteer, trackMetric, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, deleteVolunteer, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
+import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchProfileEditRequests, decideProfileEdit, fetchHome, fetchMe, fetchMyPhoto, fetchMyCommitteeVolunteers, updateMyProfile, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, subscribePublicPush, unsubscribePublicPush, askAi, processEmailOutbox, fetchPushStats, sendPushBroadcast, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, switchSession, readAnnouncement, registerVolunteer, trackMetric, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, deleteVolunteer, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 
 import {
   COMMITTEES,
@@ -1840,8 +1840,7 @@ function EditProfileForm({token,me,onCancel,onSaved}:{token:string;me:VolunteerP
   tshirt:me.tshirt||"لأ",wantsToLearn:me.wantsToLearn||"",goals:me.goals||"",heardFrom:me.heardFrom||"",
   hasHealthIssue:me.hasHealthIssue?"yes":"no",healthIssueDetails:me.healthIssueDetails||"",
   travelIssue:me.travelIssue||"none",travelIssueDetails:me.travelIssueDetails||"",
-  emergencyName:me.emergencyName||"",emergencyRelation:me.emergencyRelation||"",emergencyPhone:me.emergencyPhone||"",
-  currentPassword:"",newPassword:"",newPasswordConfirm:""});
+  emergencyName:me.emergencyName||"",emergencyRelation:me.emergencyRelation||"",emergencyPhone:me.emergencyPhone||""});
  const [newPersonal,setNewPersonal]=useState(""); const [newId,setNewId]=useState("");
  const [photoBusy,setPhotoBusy]=useState(""); const [busy,setBusy]=useState(false); const [err,setErr]=useState("");
  const set=(k:string,v:string)=>setF(prev=>({...prev,[k]:v}));
@@ -1860,13 +1859,10 @@ function EditProfileForm({token,me,onCancel,onSaved}:{token:string;me:VolunteerP
  const bd=(f.birthDate||"").split("-"); const nowY=new Date().getFullYear();
  const setBirth=(part:number,v:string)=>{const parts=[bd[0]||"",bd[1]||"",bd[2]||""];parts[part]=v;set("birthDate",parts.join("-"));};
  const submit=async(e:{preventDefault:()=>void})=>{e.preventDefault();if(busy||photoBusy)return;setErr("");
-   if(f.newPassword&&f.newPassword!==f.newPasswordConfirm){setErr(tr("الباسورد الجديد وتأكيده مش زي بعض."));return;}
-   if(f.newPassword&&!f.currentPassword){setErr(tr("اكتب الباسورد الحالي عشان تغيّره."));return;}
    setBusy(true);
    try{
      const payload:Record<string,unknown>={...f};
-     delete payload.newPasswordConfirm;
-     if(!f.newPassword){delete payload.newPassword;delete payload.currentPassword;}
+     delete payload.email; // الإيميل ما بيتعدلش نهائيًا، والباسورد تغييره من بورد HR بس
      if(newPersonal)payload.personalPhoto=newPersonal;
      if(newId)payload.idPhoto=newId;
      const r=await updateMyProfile(token,payload);
@@ -1875,7 +1871,7 @@ function EditProfileForm({token,me,onCancel,onSaved}:{token:string;me:VolunteerP
    finally{setBusy(false);}};
  return <form onSubmit={submit} className="grid gap-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label={tr("تعديل بياناتي")}>
   <h4 className="font-[family-name:var(--font-display)] text-xl font-bold">{tr("تعديل بياناتي")}</h4>
-  <p className="-mt-2 text-sm text-[var(--dim)]">{tr("عدّل أي بيان ودوس إرسال الطلب. التعديل ما بيتنفذش غير بعد موافقة الإدارة، وبياناتك الحالية هتفضل زي ما هي لحد الموافقة. الباسورد بس بيتغيّر فورًا بالباسورد الحالي.")}</p>
+  <p className="-mt-2 text-sm text-[var(--dim)]">{tr("عدّل أي بيان ودوس إرسال الطلب. التعديل ما بيتنفذش غير بعد موافقة الإدارة، وبياناتك الحالية هتفضل زي ما هي لحد الموافقة. الإيميل ما بيتعدلش، وتغيير الباسورد من بورد HR بس.")}</p>
   <div className="grid gap-4 sm:grid-cols-2">
    {text(tr("الاسم بالكامل *"),"name",{required:true,minLength:3,autoComplete:"name"})}
    <div><span className={labelCls}>{tr("تاريخ الميلاد * (يوم / شهر / سنة)")}</span>
@@ -1885,7 +1881,9 @@ function EditProfileForm({token,me,onCancel,onSaved}:{token:string;me:VolunteerP
      <FilterPicker label={tr("سنة الميلاد")} title={tr("السنة")} placeholder={tr("السنة")} value={bd[0]||""} searchable onChange={v=>setBirth(0,v)} options={Array.from({length:90},(_,i)=>String(nowY-i)).map(v=>({value:v,label:v}))}/>
     </div></div>
    {text(tr("رقم الموبايل *"),"phone",{required:true,inputMode:"tel",dir:"ltr",autoComplete:"tel"})}
-   {text(tr("الإيميل *"),"email",{required:true,type:"email",dir:"ltr",autoComplete:"email"})}
+   <div><label htmlFor="edit-email" className={labelCls}>{tr("الإيميل")}</label>
+    <input id="edit-email" name="email" type="email" dir="ltr" className={`${inputCls} opacity-60`} value={f.email} readOnly disabled aria-readonly="true"/>
+    <p className="mt-1 text-xs text-[var(--dim)]">{tr("الإيميل ما بيتعدلش.")}</p></div>
    {text(tr("الجنسية"),"nationality",{autoComplete:"country-name"})}
    <div><label htmlFor="edit-governorate" className={labelCls}>{tr("المحافظة *")}</label>
     <FilterPicker id="edit-governorate" label={tr("المحافظة")} title={tr("المحافظة")} value={f.governorate} onChange={v=>set("governorate",v)} options={[{value:"القاهرة",label:tr("القاهرة")},{value:"الجيزة",label:tr("الجيزة")}]}/></div>
@@ -1912,18 +1910,36 @@ function EditProfileForm({token,me,onCancel,onSaved}:{token:string;me:VolunteerP
    {photo(tr("الصورة الشخصية"),"personal",newPersonal,setNewPersonal)}
    {photo(tr("صورة البطاقة"),"id",newId,setNewId)}
   </div>
-  <div className="grid gap-4 rounded-2xl bg-[var(--surface-alt)] p-4 sm:grid-cols-3">
-   <p className="text-sm font-bold sm:col-span-3">{tr("تغيير الباسورد (اختياري — سيبه فاضي لو مش عايز تغيّره)")}</p>
-   {text(tr("الباسورد الحالي"),"currentPassword",{type:"password",dir:"ltr",autoComplete:"current-password"})}
-   {text(tr("الباسورد الجديد"),"newPassword",{type:"password",dir:"ltr",autoComplete:"new-password",minLength:6,maxLength:128,placeholder:tr("6 حروف أو أرقام على الأقل")})}
-   {text(tr("تأكيد الباسورد الجديد"),"newPasswordConfirm",{type:"password",dir:"ltr",autoComplete:"new-password"})}
-  </div>
+  <p className="rounded-2xl bg-[var(--surface-alt)] p-4 text-sm text-[var(--dim)]">{tr("تغيير الباسورد من بورد HR بس. لو نسيته أو عايز تغيّره كلّم واتساب الفرع.")}</p>
   {err&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {tr(err)}</p>}
   <div className="flex gap-3">
    <button type="submit" aria-busy={busy||!!photoBusy} disabled={busy||!!photoBusy} className={`${btnPrimary} flex-1 disabled:opacity-50`}>{busy?tr("بنبعت الطلب…"):photoBusy?tr("بنضغط الصورة…"):tr("إرسال طلب التعديل للإدارة")}</button>
    <button type="button" className={btnGhost} onClick={onCancel}>{tr("إلغاء")}</button>
   </div>
  </form>;
+}
+
+// بورد اللجنة (غير HR وقادة الفرع) يشوف متطوعين لجنته بس جوه بوابته،
+// من غير صفحة إدارية تانية. عرض بس: اسم ورقم وحالة.
+function MyCommitteeVolunteers({token,committee}:{token:string;committee?:string|null}){
+ const [rows,setRows]=useState<Row[]|null>(null); const [err,setErr]=useState(""); const [q,setQ]=useState("");
+ useEffect(()=>{let live=true;fetchMyCommitteeVolunteers(token).then(r=>{if(live)setRows(r.volunteers);}).catch(e=>{if(live)setErr(e instanceof Error?e.message:tr("حصلت مشكلة."));});return ()=>{live=false;};},[token]);
+ const shown=(rows||[]).filter(v=>!q||String(v.name).includes(q)||String(v.phone).includes(q));
+ const statusLabel=(s:string)=>s==="approved"?tr("مقبول"):s==="suspended"?tr("موقوف"):s==="rejected"?tr("مرفوض"):tr("قيد المراجعة");
+ return <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
+  <h4 className="mb-1 flex items-center gap-2 font-[family-name:var(--font-display)] text-lg font-bold"><span aria-hidden className="h-5 w-1.5 rounded-full bg-[var(--teal)]"/>{tr("متطوعين لجنتي")}{committee?` · ${tr(committee)}`:""}{rows?trf(" ({0})",rows.length):""}</h4>
+  <p className="mb-3 text-xs text-[var(--dim)]">{tr("دول متطوعين لجنتك بس.")}</p>
+  <input className={`${inputCls} mb-3`} type="search" aria-label={tr("بحث بالاسم أو الرقم")} placeholder={tr("دور بالاسم أو الرقم")} value={q} onChange={e=>setQ(e.target.value)}/>
+  {err?<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {tr(err)}</p>
+   :!rows?<p className="text-sm text-[var(--dim)]">{tr("بنحمّل…")}</p>
+   :shown.length===0?<p className="text-sm text-[var(--dim)]">{tr("مفيش متطوعين في لجنتك لسه.")}</p>
+   :<div className="divide-y divide-[var(--border)]/60">{shown.map(v=>(
+    <p key={v.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm first:pt-1 last:pb-0">
+     <strong className="min-w-0 flex-1 break-words">{v.name}</strong>
+     <span dir="ltr" className="text-[var(--dim)]">{v.phone}</span>
+     <span className="rounded-full bg-[var(--surface-alt)] px-2.5 py-0.5 text-xs font-bold">{statusLabel(v.status)}{v.interviewStatus==="required"?tr(" · مستني الانترفيو"):""}</span>
+    </p>))}</div>}
+ </div>;
 }
 
 function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;notice:string;onLogout:()=>void}){
@@ -1971,7 +1987,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{a.body}</p>
      {!a.isRead&&<button type="button" className={`${btnGhost} mt-2`} onClick={()=>void act(()=>readAnnouncement(token,a.id),tr("اتعلم كمقروء."))}>{tr("علّم كمقروء")}</button>}
     </article>))}
-   {tab==="events"&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?tr("مقبول"):e.myStatus==="rejected"?tr("مرفوض"):tr("قدمت — قيد المراجعة")}</span><button type="button" data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),tr("اتلغى تقديمك."))}>{tr("إلغاء التقديم")}</button>{e.myAttendance==="present"&&<button className={btnPrimary} onClick={()=>downloadCertificate(e,home?.profile||profile)}>{tr("شهادة الحضور")}</button>}</>:<button className={btnPrimary} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={()=>e.kind==="interview"?void act(()=>applyEvent(token,e.id),tr("اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.")):setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)})}>{e.kind==="interview"?tr("سجّل في الانترفيو"):tr("قدّم")}</button>}/>:null;})()}
+   {tab==="events"&&selectedEventId!==null&&(()=>{const e=home.events.find(x=>x.id===selectedEventId);return e?<EventDetails event={e} onBack={()=>setSelectedEventId(null)} actions={e.myStatus?<><span className="font-bold">{e.myStatus==="approved"?tr("مقبول"):e.myStatus==="rejected"?tr("مرفوض"):tr("قدمت — قيد المراجعة")}</span>{!e.myAttendance&&e.date>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo"}).format(new Date())&&<button type="button" data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>void act(()=>cancelEvent(token,e.id),tr("اتلغى تقديمك."))}>{tr("إلغاء التقديم")}</button>}{e.myAttendance==="present"&&<button className={btnPrimary} onClick={()=>downloadCertificate(e,home?.profile||profile)}>{tr("شهادة الحضور")}</button>}</>:<button className={btnPrimary} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={()=>e.kind==="interview"?void act(()=>applyEvent(token,e.id),tr("اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل.")):setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)})}>{e.kind==="interview"?tr("سجّل في الانترفيو"):tr("قدّم")}</button>}/>:null;})()}
    {tab==="events"&&selectedEventId===null&&home.events.filter(e=>e.kind!=="interview"||(home?.profile||profile).interviewRequired).map(e=>(
     <article key={e.id} role="button" tabIndex={0} onClick={()=>{setSelectedEventId(e.id);window.scrollTo({top:0,behavior:"smooth"});}} onKeyDown={ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();setSelectedEventId(e.id);}}} className="cursor-pointer rounded-2xl border border-[var(--border)] p-4 transition hover:border-[var(--brand-500)]/60 hover:bg-[var(--surface-alt)]">
      <div className="flex flex-wrap items-center justify-between gap-2"><strong>{e.title}</strong><span className="rounded-full bg-[var(--brand-50)] px-2.5 py-0.5 text-xs font-bold text-[var(--brand-700)]">{kindLabel(e.kind,isEn())}</span></div>
@@ -1979,7 +1995,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      <div className="mt-3 flex flex-wrap items-center gap-2">
       {e.myStatus&&<span className={`shrink-0 rounded-full px-3 py-1 text-sm font-bold ${e.myStatus==="approved"?"bg-emerald-100 text-emerald-800":e.myStatus==="rejected"?"bg-red-100 text-red-700":"bg-amber-100 text-amber-800"}`}>{e.myStatus==="approved"?tr("✓ مقبول"):e.myStatus==="rejected"?tr("مرفوض"):tr("قدمت — قيد المراجعة")}</span>}
       <span className="flex-1"/>
-      {e.myStatus
+      {e.myStatus&&!(!e.myAttendance&&e.date>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo"}).format(new Date()))?null:e.myStatus
        ?<button data-hold title={tr("دوس مطولًا للتأكيد")} type="button" className={`${btnGhost} !min-h-10 shrink-0 !px-4 !py-1.5 text-sm`} onClick={ev=>{ev.stopPropagation();void act(()=>cancelEvent(token,e.id),tr("اتلغى تقديمك."));}}>{tr("إلغاء التقديم")}</button>
        :<button type="button" className={`${btnPrimary} !min-h-10 shrink-0 !px-5 !py-1.5 text-sm`} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={ev=>{ev.stopPropagation();if(e.kind==="interview")void act(()=>applyEvent(token,e.id),tr("اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل."));else setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)});}}>{e.kind==="interview"?tr("سجّل في الانترفيو"):tr("قدّم")}</button>}
      </div>
@@ -2013,6 +2029,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      {editingProfile
        ? <EditProfileForm token={token} me={me} onCancel={()=>setEditingProfile(false)} onSaved={(np,message)=>{setEditingProfile(false);setMsg(tr(message));setHome(h=>h?{...h,profile:{...np,personalPhoto:h.profile.personalPhoto||np.personalPhoto}}:h);void load();}}/>
        : <button type="button" className={`${btnPrimary} w-full`} onClick={()=>setEditingProfile(true)}><Icon d={ICONS.pencil} size={18} />{tr("تعديل بياناتي")}</button>}
+     {me.isCommitteeBoard&&<MyCommitteeVolunteers token={token} committee={me.boardCommittee}/>}
      {[
       [tr("نبذة"),[[tr("تاريخ الميلاد"),me.birthDate],[tr("الجنسية"),me.nationality],[tr("المحافظة"),me.governorate],[tr("العنوان"),me.address],[tr("الكلية والفرقة"),me.college]]],
       [tr("التواصل والحساب"),[[tr("الموبايل"),me.phone],[tr("الإيميل"),me.email],[tr("حالة الحساب"),me.statusLabel],[tr("الانترفيو"),ivLabel],[tr("عدد مرات الغياب"),me.absenceCount??0],[tr("الحظر/الإيقاف"),me.penaltyLabel||tr("لا يوجد")],[tr("تاريخ التسجيل"),me.createdAt?dateLabel(me.createdAt.slice(0,10)):""]]],
@@ -2039,13 +2056,13 @@ function MfaCard({token,admin,onChange}:{token:string;admin:Row|null;onChange:()
   <strong>{tr("التحقق بخطوتين لحسابك")} {admin?.mfaEnabled?tr("✅ مفعّل"):""}</strong>
   <p className="text-sm text-[var(--dim)]">{tr("طبقة حماية تانية: حتى لو الباسورد اتسرق، الدخول محتاج كود من تطبيق المصادقة على موبايلك (Google Authenticator أو أي تطبيق TOTP).")}</p>
   {err&&<p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{tr(err)}</p>}
-  {!admin?.mfaEnabled&&!setup&&<button type="button" className={btnPrimary} onClick={()=>void run(async()=>setSetup(await mfaSetup(token)))}>{tr("فعّل التحقق بخطوتين")}</button>}
+  {!admin?.mfaEnabled&&!setup&&<><input value={password} onChange={e=>setPassword(e.target.value)} type="password" dir="ltr" className={inputCls} placeholder={tr("الباسورد الحالي")}/><button type="button" className={btnPrimary} onClick={()=>void run(async()=>setSetup(await mfaSetup(token,password)))}>{tr("فعّل التحقق بخطوتين")}</button></>}
   {setup&&!recovery.length&&<>
    <p className="text-sm">{tr("افتح تطبيق المصادقة وضيف حساب يدوي بالمفتاح ده، وبعدين اكتب الكود اللي هيظهر:")}</p>
    <code dir="ltr" className="break-all rounded-xl bg-black/5 p-3 text-center font-bold">{setup.secret}</code>
    <a dir="ltr" className="break-all text-sm underline" href={setup.otpauth}>{tr("فتح في تطبيق المصادقة")}</a>
    <input value={code} onChange={e=>setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" dir="ltr" className={inputCls} placeholder="123456"/>
-   <button type="button" className={btnPrimary} onClick={()=>void run(async()=>{const r=await mfaConfirm(token,code);setRecovery(r.recoveryCodes);onChange();})}>{tr("تأكيد التفعيل")}</button>
+   <button type="button" className={btnPrimary} onClick={()=>void run(async()=>{const r=await mfaConfirm(token,code,password);setRecovery(r.recoveryCodes);onChange();})}>{tr("تأكيد التفعيل")}</button>
   </>}
   {recovery.length>0&&<div className="grid gap-2"><strong>{tr("أكواد الاسترداد — احفظها في مكان آمن، كل كود بيشتغل مرة واحدة:")}</strong>
    <code dir="ltr" className="grid gap-1 rounded-xl bg-black/5 p-3 text-center font-bold">{recovery.map(c=><span key={c}>{c}</span>)}</code></div>}
@@ -2287,7 +2304,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
      {(!decided||decided==="rejected")&&<button type="button" className={btnGhost} disabled={decided==="rejected"} onClick={()=>chooseStatus("rejected",tr("اترفض."))}>{tr("رفض")}{decided==="rejected"?" ✓":""}</button>}
      {(!decided||decided==="pending")&&<button type="button" className={btnGhost} disabled={decided==="pending"} onClick={()=>chooseStatus("pending",tr("رجع قيد المراجعة."))}>{tr("قيد المراجعة")}{decided==="pending"?" ✓":""}</button>}
      <button type="button" className={btnGhost} onClick={()=>void act(async()=>{await setVolunteerStatus(token,selected.id,"suspended");if(decided)rememberChoice(decided);},tr("اتوقف الحساب."))}>{tr("إيقاف الحساب")}</button>
-     <button type="button" className={btnGhost} onClick={()=>{const p=prompt(tr("باسورد مؤقت جديد للمتطوع (6 على الأقل)"));if(p)void act(()=>resetVolunteerPassword(token,selected.id,p),tr("اتعمل باسورد مؤقت."));}}>{tr("باسورد مؤقت")}</button>
+     {admin?.role==="board"&&admin?.committee==="الموارد البشرية (HR)"&&<button type="button" className={btnGhost} onClick={()=>{const p=prompt(tr("باسورد مؤقت جديد للمتطوع (6 على الأقل)"));if(p)void act(()=>resetVolunteerPassword(token,selected.id,p),tr("اتعمل باسورد مؤقت."));}}>{tr("باسورد مؤقت")}</button>}
      {admin?.scopeAll&&!selected.admin_role&&<button type="button" data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>{if(confirm(tr("حذف الحساب ده نهائيًا بكل بياناته؟")))void act(async()=>{await deleteVolunteer(token,selected.id);setSelectedVolunteerId(null);setSelectedPhotos(null);},tr("اتحذف الحساب."));}}>{tr("حذف الحساب")}</button>}
     </div>
    </article>
@@ -2382,7 +2399,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <input name="email" type="email" required defaultValue={editCadre?.email||""} className={inputCls} placeholder={tr("الإيميل")}/>
     <FilterPicker label={tr("دور الكادر")} title={tr("دور الكادر")} name="role" defaultValue={editCadre?.role||"project"} options={[{value:"project",label:tr("قائد الإيفنت"),note:tr("لجنته بس")},{value:"board",label:tr("بورد"),note:tr("لجنته بس، وHR ومن غير لجنة يشوف الكل")}]}/>
     <FilterPicker label={tr("لجنة الكادر")} title={tr("لجنة الكادر")} name="committee" searchable defaultValue={editCadre?.committee||""} options={[{value:"",label:tr("من غير لجنة"),note:tr("ليدر فرع / نائب")},...COMMITTEES.map(c=>({value:c,label:c}))]}/>
-    <input name="password" type="password" className={inputCls} placeholder={editCadre?tr("باسورد جديد (اختياري)"):tr("الباسورد")} dir="ltr"/>
+    {admin?.committee==="الموارد البشرية (HR)"?<input name="password" type="password" className={inputCls} placeholder={editCadre?tr("باسورد جديد (اختياري)"):tr("الباسورد")} dir="ltr"/>:<p className="text-sm text-[var(--dim)]">{tr("تعيين وتغيير باسورد الكادر من بورد HR بس.")}</p>}
     <button type="button" className={btnPrimary}>{editEvent?tr("حفظ التعديل"):tr("حفظ")}</button>{editCadre&&<button type="button" className={btnGhost} onClick={()=>setEditCadre(null)}>{tr("إلغاء التعديل")}</button>}
    </form>
    {cadre.map((c:Row)=><article key={c.id} className="rounded-2xl border border-[var(--border)] p-4">

@@ -47,6 +47,8 @@ export default {
         'Access-Control-Allow-Origin': '*', ...securityHeaders() } });
     }
     try {
+      const csrf = csrfCheck(request, env, origin);
+      if (csrf) return csrf;
       const url = new URL(request.url);
       const route = `${request.method} ${url.pathname}`;
       let data;
@@ -55,6 +57,7 @@ export default {
       else if (route === 'POST /api/metrics/event') data = await metricEvent(request, env);
       else if (route === 'POST /api/login') data = await login(request, env, 'volunteer');
       else if (route === 'GET /api/me') data = await me(request, env, url);
+      else if (route === 'GET /api/my-committee/volunteers') data = await myCommitteeVolunteers(request, env, url);
       else if (route === 'PATCH /api/me') data = await updateMe(request, env);
       else if (route === 'POST /api/admin/bootstrap') data = await bootstrapAdmin(request, env);
       else if (route === 'POST /api/admin/login') data = await login(request, env, 'admin');
@@ -136,10 +139,13 @@ const ALLOWED_ORIGINS = new Set([
   'https://www.qwafeltebyfaisal.dpdns.org',
   'https://hrquafeltebyfaisal-hash.github.io',
 ]);
-function cors(env, origin) {
+function isAllowedOrigin(env, origin) {
   const extra = String(env.ALLOWED_ORIGINS || '').split(',').map((x) => x.trim()).filter(Boolean);
   const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || '');
-  const allowed = ALLOWED_ORIGINS.has(origin) || extra.includes(origin) || local;
+  return ALLOWED_ORIGINS.has(origin) || extra.includes(origin) || local;
+}
+function cors(env, origin) {
+  const allowed = isAllowedOrigin(env, origin);
   return {
     'Access-Control-Allow-Origin': allowed ? origin : 'https://qwafeltebyfaisal.dpdns.org',
     'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS',
@@ -148,6 +154,23 @@ function cors(env, origin) {
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin'
   };
+}
+// حماية CSRF (قرار أسامة 2/1/2027): الكوكي SameSite=None عشان الـAPI على
+// دومين تاني، فأي طلب بيغيّر حالة لازم يثبت إنه جاي من الموقع نفسه:
+// 1) Origin موجود ولازم يكون من قائمة الموقع، وإلا 403 قبل أي تنفيذ.
+// 2) Content-Type لازم application/json، فالطلب البسيط text/plain من موقع
+//    غريب (اللي بيعدي من غير preflight) بيترفض.
+// من غير Origin: مسموح بس لو مفيش كوكي جلسة (دخول/تسجيل/عميل API بتوكن
+// Bearer في هيدر مخصص، وده مش قابل لـCSRF). كوكي من غير Origin = رفض.
+function csrfCheck(request, env, origin) {
+  if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method)) return null;
+  if (!new URL(request.url).pathname.startsWith('/api/')) return null;
+  const deny = () => json(env, origin, { ok: false, error: 'طلب مرفوض لأسباب أمنية.' }, 403);
+  if (origin) { if (!isAllowedOrigin(env, origin)) return deny(); }
+  else if (/(?:^|;\s*)qwafel_session=/.test(request.headers.get('Cookie') || '')) return deny();
+  const ct = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+  if (ct !== 'application/json') return deny();
+  return null;
 }
 function securityHeaders() {
   return {
@@ -269,6 +292,9 @@ async function login(request, env, type) {
   const ok = row ? await verifyPassword(password, row.password_hash)
     : await verifyPassword(password, 'pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=');
   if (!row || !ok) throw httpError('بيانات الدخول مش صحيحة.', 401);
+  // الصفحة الإدارية لقادة الفرع (ليدر ونائب) وبورد HR بس (قرار أسامة 2/1/2027).
+  if (type === 'admin' && !adminScope(row).all)
+    throw httpError('الصفحة الإدارية لقادة الفرع وبورد HR بس.', 403);
   if (type === 'admin' && row.mfa_enabled) {
     const code = clean(b.mfaCode, 32).replace(/[\s-]/g,'');
     if (!code) throw httpError('اكتب كود التحقق من تطبيق المصادقة.', 401);
@@ -290,6 +316,34 @@ async function me(request, env, url) {
   return { profile: profile(await withPenaltyInfo(env,row), wantPhoto) };
 }
 
+// بورد أي لجنة غير HR وقادة الفرع يشوف متطوعين لجنته بس، من جوه بوابته
+// كمتطوع ومن غير صفحة إدارية تانية (قرار أسامة 2/1/2027). الصفحة الإدارية
+// نفسها تفضل لقادة الفرع وبورد HR بس. عرض بس: اسم ورقم وحالة، من غير
+// بيانات حساسة (بطاقة/صحة/عنوان/طوارئ) ومن غير أي إجراء إداري من هنا.
+// اللجنة بتتحدد من سجل البورد بنفس الإيميل في السيرفر، مش من طلب العميل،
+// فمفيش طريقة يطلب لجنة غير لجنته.
+async function myCommitteeVolunteers(request, env, url) {
+  const session = await requireSession(request, env, 'volunteer');
+  const meRow = await env.DB.prepare('SELECT id,email,status FROM volunteers WHERE id=?').bind(session.subject_id).first();
+  if (!meRow) throw httpError('الجلسة انتهت.', 401);
+  if (meRow.status !== 'approved') throw httpError('الحساب ده مش معتمد.', 403);
+  const admin = await env.DB.prepare('SELECT role,committee FROM admins WHERE lower(email)=lower(?) LIMIT 1').bind(meRow.email).first();
+  const committee = admin ? canonicalCommittee(admin.committee) : null;
+  if (!admin || (admin.role || 'board') !== 'board' || !committee || committee === HR_COMMITTEE || !COMMITTEES.includes(committee))
+    throw httpError('دي لبورد اللجان بس.', 403);
+  const legacy = Object.keys(LEGACY_COMMITTEES).find(k => LEGACY_COMMITTEES[k] === committee);
+  const q = `%${clean(url.searchParams.get('q'), 80)}%`;
+  const sql = `SELECT id,name,phone,committee,status,interview_status FROM volunteers
+    WHERE committee IN (${legacy ? '?,?' : '?'}) AND (name LIKE ? OR phone LIKE ?)
+    ORDER BY name ASC LIMIT 1000`;
+  const binds = legacy ? [committee, legacy, q, q] : [committee, q, q];
+  const { results } = await env.DB.prepare(sql).bind(...binds).all();
+  return { committee, volunteers: results.map(v => ({
+    id: v.id, name: v.name, phone: v.phone, committee: canonicalCommittee(v.committee),
+    status: v.status, interviewStatus: v.interview_status || 'exempt',
+  })) };
+}
+
 
 // تعديل المتطوع لبياناته من بروفايله: بياناته هو بس (من الجلسة)،
 // وحالة الحساب والانترفيو والعقوبات والتقييم مش قابلة للتعديل من هنا.
@@ -302,7 +356,11 @@ async function updateMe(request, env) {
   const has = (k) => Object.prototype.hasOwnProperty.call(b, k);
   const name = has('name') ? clean(b.name, 120) : row.name;
   const phone = has('phone') ? normalizePhone(b.phone) : row.phone;
-  const email = has('email') ? clean(b.email, 160).toLowerCase() : row.email;
+  // الإيميل ما بيتعدلش نهائيًا (قرار أسامة 2/1/2027): أي محاولة تغييره
+  // بتترفض كلها، عشان ما يبقاش باب لانتحال حساب أدمن بتبديل الجلسة.
+  const email = row.email;
+  if (has('email') && clean(b.email, 160).toLowerCase() !== String(row.email || '').toLowerCase())
+    throw httpError('الإيميل ما بيتعدلش.');
   const committee = has('committee') ? canonicalCommittee(clean(b.committee, 80)) : canonicalCommittee(row.committee);
   const governorate = has('governorate') ? clean(b.governorate, 80) : row.governorate;
   const birthDate = has('birthDate') ? clean(b.birthDate, 20) : row.birth_date;
@@ -325,22 +383,14 @@ async function updateMe(request, env) {
   if (!['none', 'camps_only', 'all'].includes(travelIssue)) throw httpError('اختيار مشكلة السفر مش صحيح.');
   const idPhoto = b.idPhoto ? validPhoto(b.idPhoto, 'صورة البطاقة') : row.id_photo;
   const personalPhoto = b.personalPhoto ? validPhoto(b.personalPhoto, 'الصورة الشخصية') : row.personal_photo;
-  let passwordHash = row.password_hash;
-  if (b.newPassword) {
-    const np = String(b.newPassword);
-    if (!(await verifyPassword(String(b.currentPassword || ''), row.password_hash)))
-      throw httpError('الباسورد الحالي مش صحيح.', 401);
-    if (np.length < 6 || np.length > 128) throw httpError('الباسورد الجديد لازم يكون 6 حروف أو أرقام على الأقل.');
-    if (/^(123456|12345678|password|qwerty|111111|000000|abcdef|iloveyou|admin123)$/i.test(np))
-      throw httpError('الباسورد ده سهل زيادة، اختار واحد أصعب.');
-    passwordHash = await hashPassword(np);
-  }
+  // تغيير الباسورد لبورد HR بس (قرار أسامة 2/1/2027): المتطوع نفسه ما يغيّرش باسورده من هنا.
+  if (b.newPassword || b.currentPassword)
+    throw httpError('تغيير الباسورد من بورد HR بس. كلّم واتساب الفرع.', 403);
   const pick = (k, col, max) => has(k) ? clean(b[k], max) : row[col];
   // التعديل ما بيتنفذش مباشرة: بيتبعت طلب للإدارة، والبيانات الحالية تفضل
-  // زي ما هي لحد ما الإدارة توافق. الباسورد بس بيتنفذ فورًا لأنه محتاج
-  // الباسورد الحالي، فهو إثبات هوية بذاته.
+  // زي ما هي لحد ما الإدارة توافق. الإيميل والباسورد ما بيتعدلوش من هنا أصلًا.
   const next = {
-    name, birth_date: birthDate, phone, email,
+    name, birth_date: birthDate, phone,
     nationality: pick('nationality','nationality',80) || 'مصرية', governorate,
     address: pick('address','address',200), college: pick('college','college',160), committee,
     experience: pick('experience','experience',500), tshirt: pick('tshirt','tshirt',20),
@@ -357,13 +407,10 @@ async function updateMe(request, env) {
     const cur = col === 'committee' ? canonicalCommittee(row.committee) : row[col];
     if (String(val ?? '') !== String(cur ?? '')) changes[col] = val;
   }
-  if (b.newPassword) {
-    await env.DB.prepare('UPDATE volunteers SET password_hash=? WHERE id=?').bind(passwordHash, row.id).run();
-  }
   if (!Object.keys(changes).length) {
     const updated = await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(row.id).first();
     return { profile: profile(await withPenaltyInfo(env, updated), false), editRequest: null,
-      message: b.newPassword ? 'اتغيّر الباسورد ✓' : 'مفيش تعديلات جديدة.' };
+      message: 'مفيش تعديلات جديدة.' };
   }
   await ensureProfileEditTable(env);
   // طلب واحد معلّق لكل متطوع: الطلب الجديد بيبدّل القديم.
@@ -379,7 +426,7 @@ async function updateMe(request, env) {
 async function ensureProfileEditTable(env){
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS profile_edit_requests(id INTEGER PRIMARY KEY AUTOINCREMENT,volunteer_id INTEGER NOT NULL,changes TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT(datetime('now')),decided_at TEXT,decided_by INTEGER)`).run();
 }
-const EDITABLE_COLUMNS = ['name','birth_date','phone','email','nationality','governorate','address','college','committee','experience','tshirt','wants_to_learn','heard_from','emergency_name','emergency_relation','emergency_phone','availability','has_health_issue','health_issue_details','travel_issue','travel_issue_details','goals','id_photo','personal_photo'];
+const EDITABLE_COLUMNS = ['name','birth_date','phone','nationality','governorate','address','college','committee','experience','tshirt','wants_to_learn','heard_from','emergency_name','emergency_relation','emergency_phone','availability','has_health_issue','health_issue_details','travel_issue','travel_issue_details','goals','id_photo','personal_photo'];
 async function adminProfileEditRequests(request, env){
   const me = await requireAdmin(request, env); const scope = adminScope(me);
   await ensureProfileEditTable(env);
@@ -392,8 +439,10 @@ async function adminProfileEditRequests(request, env){
     let changes = {}; try { changes = JSON.parse(r.changes || '{}'); } catch {}
     // الصور ما بتتبعتش في القائمة (تقيلة)؛ بيبان بس إنها اتغيّرت.
     const safe = {};
-    for (const [k, v] of Object.entries(changes))
+    for (const [k, v] of Object.entries(changes)) {
+      if (k === 'email') continue; // الإيميل ما بيتعدلش؛ أي طلب قديم فيه تغيير إيميل بيتم تجاهله
       safe[k] = (k === 'id_photo' || k === 'personal_photo') ? 'صورة جديدة' : v;
+    }
     return { id: r.id, volunteerId: r.volunteer_id, volunteerName: r.volunteer_name,
       volunteerPhone: r.volunteer_phone, volunteerEmail: r.volunteer_email,
       volunteerCommittee: canonicalCommittee(r.volunteer_committee),
@@ -406,12 +455,13 @@ async function adminDecideProfileEdit(request, env){
   const b = await body(request);
   const action = b.action === 'approve' ? 'approve' : b.action === 'reject' ? 'reject' : '';
   if (!action) throw httpError('طلب مش صحيح.');
-  const req = await env.DB.prepare(`SELECT r.*,v.committee volunteer_committee
+  const req = await env.DB.prepare(`SELECT r.*,v.committee volunteer_committee,v.email volunteer_email
     FROM profile_edit_requests r JOIN volunteers v ON v.id=r.volunteer_id WHERE r.id=?`)
     .bind(Number(b.id)).first();
   if (!req) throw httpError('طلب التعديل مش موجود.', 404);
   if (!scope.all && canonicalCommittee(req.volunteer_committee) !== scope.committee)
     throw httpError('الطلب ده مش للجنتك.', 403);
+  assertNotSelf(me, req.volunteer_email);
   if (req.status !== 'pending') throw httpError('الطلب ده اتقرر فيه قبل كده.', 409);
   if (action === 'approve') {
     let changes = {}; try { changes = JSON.parse(req.changes || '{}'); } catch {}
@@ -422,7 +472,7 @@ async function adminDecideProfileEdit(request, env){
           .bind(...cols.map(c => changes[c]), req.volunteer_id).run();
       } catch (e) {
         if (String(e.message).includes('UNIQUE'))
-          throw httpError('الرقم أو الإيميل المطلوب مسجل لحساب تاني، فالطلب ما اتنفذش.');
+          throw httpError('الرقم المطلوب مسجل لحساب تاني، فالطلب ما اتنفذش.');
         throw e;
       }
     }
@@ -494,7 +544,25 @@ async function adminVolunteerPhotos(request, env, url) {
   return {idPhoto:row.id_photo||null,personalPhoto:row.personal_photo||null};
 }
 async function adminVolunteers(request, env, url) {
-  const scope = adminScope(await requireAdmin(request, env));
+  const me = await requireAdmin(request, env);
+  const scope = adminScope(me);
+  // أدمن المشروع (قائد الإيفنت/ليدر القافلة): اسم ولجنة ورقم بس (قرار أسامة
+  // 2/1/2027). حتى لو طلع بره لجنته، مفيش إيميل ولا عنوان ولا صحة ولا طوارئ
+  // ولا تقييم ولا ملاحظات. الصفحة الإدارية نفسها لقادة الفرع وبورد HR بس،
+  // فده تقليل بيانات في السيرفر نفسه كمان، مش إخفاء من الواجهة.
+  if ((me.role || 'board') === 'project') {
+    const q = `%${clean(url.searchParams.get('q'), 80)}%`;
+    let sql = 'SELECT id,name,committee,phone FROM volunteers WHERE (name LIKE ? OR phone LIKE ? OR committee LIKE ?)';
+    const binds = [q, q, q];
+    if (scope.committee && COMMITTEES.includes(scope.committee)) {
+      const legacy = Object.keys(LEGACY_COMMITTEES).find(k => LEGACY_COMMITTEES[k] === scope.committee);
+      sql += legacy ? ' AND committee IN (?,?)' : ' AND committee=?';
+      binds.push(scope.committee); if (legacy) binds.push(legacy);
+    }
+    sql += ' ORDER BY created_at DESC LIMIT 1000';
+    const { results } = await env.DB.prepare(sql).bind(...binds).all();
+    return { volunteers: results.map(v => ({ id: v.id, name: v.name, committee: canonicalCommittee(v.committee), phone: v.phone })), committeeCounts: {} };
+  }
   const status = url.searchParams.get('status') || '';
   const committee = scope.all ? canonicalCommittee(url.searchParams.get('committee') || '') : scope.committee;
   const q = `%${clean(url.searchParams.get('q'), 80)}%`;
@@ -521,24 +589,30 @@ async function adminSetVolunteerRole(request, env) {
   const v = await env.DB.prepare('SELECT * FROM volunteers WHERE id=?').bind(Number(b.id)).first();
   if (!v) throw httpError('المتطوع مش موجود.', 404);
   const email = String(v.email || '').toLowerCase();
+  assertNotSelf(me, email);
   const existing = await env.DB.prepare('SELECT * FROM admins WHERE lower(email)=?').bind(email).first();
   const makeBoard = b.board === true || b.role === 'board' || b.role === 'project';
   if (!makeBoard) {
     if (!existing) return { adminRole: null };
     if (existing.id === me.id) throw httpError('مش هتقدر تشيل البورد من نفسك وانت داخل بيه.');
-    if ((existing.role || 'board') === 'board') {
-      const c = await env.DB.prepare("SELECT COUNT(*) c FROM admins WHERE role='board' OR role IS NULL").first();
-      if (c.c <= 1) throw httpError('لازم يفضل بورد واحد على الأقل.');
-    }
+    await assertAdminLockoutGuard(env, existing, null);
     await env.DB.prepare("DELETE FROM sessions WHERE subject_type='admin' AND subject_id=?").bind(existing.id).run();
     await env.DB.prepare('DELETE FROM admins WHERE id=?').bind(existing.id).run();
     return { adminRole: null };
   }
+  // الترقية للبورد للمتطوع المعتمد بس: الموقوف/المرفوض/اللي لسه قيد المراجعة
+  // ما يترقاش، والترقية ما تعتمدوش من ورا الانترفيو أو الإيقاف.
+  if (v.status !== 'approved')
+    throw httpError(v.status === 'suspended' ? 'المتطوع ده موقوف، ما ينفعش يترقى للبورد وهو موقوف. فك إيقافه واعتمده الأول.' : 'المتطوع ده مش معتمد، ما ينفعش يترقى للبورد قبل اعتماده.', 403);
   const rank = b.rank === 'deputy' ? 'deputy' : 'leader';
   const committeeInput = canonicalCommittee(clean(b.committee, 80));
-  const committee = COMMITTEES.includes(committeeInput) && committeeInput !== 'أخرى' ? committeeInput : null;
+  // لجنة مكتوبة وغلط ما تتحولش لليدر فرع شامل بالغلط: ارفضها.
+  if (committeeInput && (!COMMITTEES.includes(committeeInput) || committeeInput === 'أخرى'))
+    throw httpError('اللجنة دي مش صحيحة، اختار لجنة من القائمة أو سيبها فاضية لقائد فرع.');
+  const committee = committeeInput || null;
   if (existing && existing.id === me.id && committee && committee !== HR_COMMITTEE)
     throw httpError('مش هتقدر تنزّل صلاحيتك وانت داخل بيها.');
+  if (existing) await assertAdminLockoutGuard(env, existing, { role: 'board', committee });
   if (existing) {
     try { await env.DB.prepare('UPDATE admins SET name=?,role=?,committee=?,board_rank=? WHERE id=?').bind(v.name, 'board', committee, rank, existing.id).run(); }
     catch (e) { if (!String(e.message).includes('board_rank')) throw e;
@@ -548,20 +622,27 @@ async function adminSetVolunteerRole(request, env) {
     catch (e) { if (!String(e.message).includes('board_rank')) throw e;
       await env.DB.prepare('INSERT INTO admins(name,email,password_hash,role,committee) VALUES(?,?,?,?,?)').bind(v.name, email, v.password_hash, 'board', committee).run(); }
   }
-  await env.DB.prepare("UPDATE volunteers SET status='approved',updated_at=datetime('now') WHERE id=?").bind(v.id).run();
+  // تغيير دور/لجنة البورد يلغي جلسات إدارته القديمة (إلا جلستك لو بتعدّل نفسك).
+  if (existing) await revokeSessions(env, 'admin', existing.id, existing.id === me.id ? bearer(request) : '');
   return { adminRole: 'board', rank, committee };
 }
 
 async function adminSetStatus(request, env) {
   const b = await body(request);
   if (!['pending','approved','rejected','suspended'].includes(b.status)) throw httpError('حالة غير صحيحة.');
-  const { v } = await requireVolunteerScope(request, env, b.id);
+  const { me, v } = await requireVolunteerScope(request, env, b.id);
+  assertNotSelf(me, v.email);
   if (b.status==='approved' && v.interview_status==='required')
     throw httpError(`المتطوع الجديد لازم يسجل في انترفيو آخر سبت من الشهر ويحضره قبل الاعتماد. الانترفيو الجاي ${nextInterviewDate()}. لو حضر فعلًا سجّل حضوره من فعالية الانترفيو أو من زرار «حضر الانترفيو» في ملفه.`);
   // اعتماد الأدمن لمتطوع قديم طلب التخطي = اعتماد تخطي الانترفيو.
   const interviewStatus = (b.status==='approved' && v.interview_status==='skip_pending') ? 'skip_approved' : v.interview_status;
   await env.DB.prepare("UPDATE volunteers SET status=?,interview_status=?,updated_at=datetime('now') WHERE id=?")
     .bind(b.status, interviewStatus, Number(b.id)).run();
+  // إيقاف أو رفض الحساب يلغي جلساته فورًا، ولو بورد يلغي جلسات إدارته كمان.
+  if (b.status === 'suspended' || b.status === 'rejected') {
+    await revokeSessions(env, 'volunteer', Number(b.id));
+    await env.DB.prepare("DELETE FROM sessions WHERE subject_type='admin' AND subject_id IN (SELECT id FROM admins WHERE lower(email)=lower(?))").bind(v.email).run().catch(()=>{});
+  }
   return { updated: true, interviewStatus };
 }
 
@@ -586,7 +667,8 @@ async function adminDeleteVolunteer(request, env) {
 
 async function adminSetInterview(request, env) {
   const b = await body(request);
-  const { v } = await requireVolunteerScope(request, env, b.id);
+  const { me, v } = await requireVolunteerScope(request, env, b.id);
+  assertNotSelf(me, v.email);
   if (b.action==='skip_approve') {
     await env.DB.prepare("UPDATE volunteers SET interview_status='skip_approved',status='approved',updated_at=datetime('now') WHERE id=?").bind(v.id).run();
     return { updated:true, interviewStatus:'skip_approved', status:'approved' };
@@ -665,7 +747,8 @@ async function ensureInterviewEvents(env) {
 
 async function adminSetRating(request, env) {
   const b = await body(request);
-  await requireVolunteerScope(request, env, b.id);
+  const { me, v } = await requireVolunteerScope(request, env, b.id);
+  assertNotSelf(me, v.email);
   const rating = b.rating === null || b.rating === '' ? null : Number(b.rating);
   if (rating !== null && (!Number.isFinite(rating) || rating < 1 || rating > 5 || Math.round(rating * 2) !== rating * 2)) {
     throw httpError('التقييم لازم يكون من 1 لـ5.');
@@ -678,7 +761,8 @@ async function adminSetRating(request, env) {
 
 async function adminSetNote(request, env) {
   const b = await body(request);
-  await requireVolunteerScope(request, env, b.id);
+  const { me, v } = await requireVolunteerScope(request, env, b.id);
+  assertNotSelf(me, v.email);
   const note = clean(b.note, 2000) || null;
   const result = await env.DB.prepare("UPDATE volunteers SET admin_note=?,updated_at=datetime('now') WHERE id=?")
     .bind(note, Number(b.id)).run();
@@ -693,6 +777,12 @@ async function requireAdmin(request,env){
  const session=await requireSession(request,env,'admin');
  const row=await env.DB.prepare('SELECT * FROM admins WHERE id=?').bind(session.subject_id).first();
  if(!row) throw httpError('الجلسة انتهت، سجّل دخول تاني.',401);
+ // الصفحة الإدارية لقادة الفرع (ليدر ونائب) وبورد HR بس: بورد اللجان وقادة
+ // المشاريع ما ليهمش دخول إدارة أصلًا، وجلساتهم القديمة تتلغي.
+ if(!adminScope(row).all){
+   await env.DB.prepare("DELETE FROM sessions WHERE subject_type='admin' AND subject_id=?").bind(row.id).run().catch(()=>{});
+   throw httpError('الصفحة الإدارية لقادة الفرع وبورد HR بس.',403);
+ }
  return row;
 }
 async function requireBoard(request,env){
@@ -717,12 +807,40 @@ async function requireVolunteerScope(request,env,id){
 }
 async function requireApplicationScope(request,env,id){
  const me=await requireAdmin(request,env); const scope=adminScope(me);
- const app=await env.DB.prepare('SELECT a.*,v.committee volunteer_committee FROM applications a JOIN volunteers v ON v.id=a.volunteer_id WHERE a.id=?').bind(Number(id)).first();
+ const app=await env.DB.prepare('SELECT a.*,v.committee volunteer_committee,v.email volunteer_email FROM applications a JOIN volunteers v ON v.id=a.volunteer_id WHERE a.id=?').bind(Number(id)).first();
  if(!app) throw httpError('طلب التقديم مش موجود.',404);
  if(!scope.all&&canonicalCommittee(app.volunteer_committee)!==scope.committee) throw httpError('الطلب ده مش للجنتك.',403);
  return {me,scope,app};
 }
+// تعيين وإقالة الكادر والبورد لقادة الفرع (ليدر ونائب) وبورد HR بس (قرار أسامة 2/1/2027).
 function requireAllScope(me){const scope=adminScope(me);if(!scope.all)throw httpError('دي صلاحية بورد HR وليدر الفرع ونوابه بس.',403);return scope;}
+// منع الإجراءات الذاتية (قرار أسامة 2/1/2027 «حلها»): الإداري ما ينفذش إجراء
+// إداري على حسابه هو (اعتماد/فك إيقاف/تخطي انترفيو/تصفير عقوبات/تقييم/حضور/
+// اعتماد تقديمه أو طلب تعديله) — لازم إداري تاني يعمله.
+function assertNotSelf(me,email){
+ if(email&&String(email).toLowerCase()===String(me.email||'').toLowerCase())
+  throw httpError('ما تقدرش تنفذ الإجراء ده على حسابك بنفسك، لازم إداري تاني يعمله.',403);
+}
+// تغيير أي باسورد لبورد HR بس (قرار أسامة 2/1/2027) — مش ليدر الفرع ولا بورد أي لجنة تانية.
+function isHrBoard(me){return (me.role||'board')==='board'&&canonicalCommittee(me.committee)===HR_COMMITTEE;}
+function requireHrBoard(me){if(!isHrBoard(me))throw httpError('تغيير الباسورد من بورد HR بس.',403);}
+
+// حماية قفل آخر أدمن (2/1/2027): الصفحة الإدارية لقادة الفرع وبورد HR بس،
+// فالعدّ على أصحاب الصلاحية الشاملة دول، مش كل البورد (بورد اللجان مالوش
+// دخول إدارة أصلًا). ولازم يفضل بورد HR واحد على الأقل لأن تغيير الباسوردات
+// لبورد HR بس. أي حذف/شيل/تنزيل/نقل يصفّر أيٍّ منهما بيترفض قبل التنفيذ.
+async function assertAdminLockoutGuard(env, target, next) {
+  const wasFull = adminScope(target).all, wasHr = isHrBoard(target);
+  const nextCommittee = next ? (canonicalCommittee(next.committee) || null) : null;
+  const nextFull = !!next && (next.role || 'board') === 'board' && (!nextCommittee || nextCommittee === HR_COMMITTEE);
+  const nextHr = !!next && (next.role || 'board') === 'board' && nextCommittee === HR_COMMITTEE;
+  if ((!wasFull || nextFull) && (!wasHr || nextHr)) return;
+  const rows = (await env.DB.prepare('SELECT role,committee FROM admins').all()).results;
+  if (wasFull && !nextFull && rows.filter(r => adminScope(r).all).length <= 1)
+    throw httpError('ده آخر أدمن ليه دخول الصفحة الإدارية (قادة الفرع وبورد HR)، مش هينفع يتشال أو يتنزّل قبل ما تعيّن واحد غيره.');
+  if (wasHr && !nextHr && rows.filter(r => isHrBoard(r)).length <= 1)
+    throw httpError('ده آخر بورد HR، وتغيير الباسوردات من بورد HR بس، فمش هينفع يتشال أو يتنقل قبل ما تعيّن بورد HR غيره.');
+}
 
 // ---- تحقق بخطوتين للأدمن (TOTP) ----
 const B32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -752,6 +870,10 @@ async function consumeRecoveryCode(env,row,code){
 async function adminMfaSetup(request,env){
  const me=await requireAdmin(request,env);
  await rateLimit(env,`mfa-setup:${me.id}`,10);
+ // إعداد MFA بباسورد الأدمن الحالي (قرار أسامة 2/1/2027): جلسة مسروقة لوحدها
+ // ما تقدرش تفعّل MFA المهاجم وتقفل صاحب الحساب.
+ const b=await body(request);
+ if(!(await verifyPassword(String(b.password||''),me.password_hash)))throw httpError('اكتب باسوردك الحالي عشان تفعّل التحقق بخطوتين.',401);
  if(me.mfa_enabled)throw httpError('التحقق بخطوتين مفعّل أصلًا.');
  const secret=base32Encode(crypto.getRandomValues(new Uint8Array(20)));
  await env.DB.prepare('UPDATE admins SET mfa_pending_secret=? WHERE id=?').bind(secret,me.id).run();
@@ -763,12 +885,15 @@ async function adminMfaConfirm(request,env){
  await rateLimit(env,`mfa-confirm:${me.id}`,10);
  const b=await body(request);
  const code=clean(b.code,16).replace(/\s/g,'');
+ if(!(await verifyPassword(String(b.password||''),me.password_hash)))throw httpError('اكتب باسوردك الحالي عشان تأكد تفعيل التحقق بخطوتين.',401);
  if(!me.mfa_pending_secret)throw httpError('ابدأ التفعيل الأول.');
  if(!(await verifyTotp(me.mfa_pending_secret,code)))throw httpError('الكود مش صحيح، جرّب الكود الحالي من التطبيق.');
  const recovery=[];const hashes=[];
  for(let i=0;i<8;i++){const c=base32Encode(crypto.getRandomValues(new Uint8Array(5)));recovery.push(c);hashes.push(await sha256(c));}
  await env.DB.prepare('UPDATE admins SET mfa_secret=?,mfa_pending_secret=NULL,mfa_enabled=1,mfa_recovery_hashes=? WHERE id=?')
   .bind(me.mfa_pending_secret,JSON.stringify(hashes),me.id).run();
+ // تفعيل MFA يلغي جلسات الأدمن التانية، الجلسة الحالية بس اللي تكمل.
+ await revokeSessions(env,'admin',me.id,bearer(request));
  return {enabled:true,recoveryCodes:recovery};
 }
 async function adminMfaDisable(request,env){
@@ -780,6 +905,7 @@ async function adminMfaDisable(request,env){
  const code=clean(b.code,32).replace(/[\s-]/g,'');
  if(!(await verifyTotp(me.mfa_secret,code))&&!(await consumeRecoveryCode(env,me,code)))throw httpError('كود التحقق مش صحيح.',401);
  await env.DB.prepare('UPDATE admins SET mfa_secret=NULL,mfa_pending_secret=NULL,mfa_enabled=0,mfa_recovery_hashes=NULL WHERE id=?').bind(me.id).run();
+ await revokeSessions(env,'admin',me.id,bearer(request));
  return {enabled:false};
 }
 async function adminMe(request,env){const row=await requireAdmin(request,env);const v=await env.DB.prepare('SELECT id FROM volunteers WHERE lower(email)=lower(?) LIMIT 1').bind(row.email).first();return {admin:{...adminProfile(row),hasVolunteer:!!v}};}
@@ -789,22 +915,42 @@ async function adminCadre(request,env){
  return {cadre:rows.map(adminProfile)};
 }
 async function adminSaveCadre(request,env){
- requireAllScope(await requireBoard(request,env)); const b=await body(request);
+ const me=await requireBoard(request,env); requireAllScope(me); const b=await body(request);
+ if(b.password) requireHrBoard(me); // تعيين/تغيير باسورد الكادر لبورد HR بس
  const name=clean(b.name,120),email=clean(b.email,160).toLowerCase(),role=b.role==='project'?'project':'board';
- const committeeInput=canonicalCommittee(clean(b.committee,80));const committee=COMMITTEES.includes(committeeInput)?committeeInput:null;
+ const committeeInput=canonicalCommittee(clean(b.committee,80));
+ if(committeeInput&&!COMMITTEES.includes(committeeInput)) throw httpError('اللجنة دي مش صحيحة، اختار لجنة من القائمة أو سيبها فاضية لقائد فرع.');
+ const committee=committeeInput||null;
  if(name.length<3||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError('اكتب اسم وإيميل صحيح للكادر.');
+ // إنشاء كادر بإيميل متطوع موقوف/غير معتمد = ترقية من باب تاني، ممنوعة.
+ // وفي التعديل: نقل الكادر لإيميل متطوع غير معتمد ممنوع برضه.
+ const linkedVolunteer=await env.DB.prepare('SELECT status FROM volunteers WHERE lower(email)=lower(?) LIMIT 1').bind(email).first();
+ if(linkedVolunteer&&linkedVolunteer.status!=='approved'&&(!b.id||email!==String((await env.DB.prepare('SELECT email FROM admins WHERE id=?').bind(Number(b.id)).first())?.email||'').toLowerCase()))
+   throw httpError(linkedVolunteer.status==='suspended'?'الإيميل ده لمتطوع موقوف، ما ينفعش يتعمل كادر وهو موقوف.':'الإيميل ده لمتطوع مش معتمد، ما ينفعش يتعمل كادر قبل اعتماده.',403);
  try{
   if(b.id){
    const target=await env.DB.prepare('SELECT * FROM admins WHERE id=?').bind(Number(b.id)).first();
    if(!target) throw httpError('الكادر مش موجود.',404);
-   if((target.role||'board')==='board'&&role!=='board'){
-     const c=await env.DB.prepare("SELECT COUNT(*) c FROM admins WHERE role='board' OR role IS NULL").first();
-     if(c.c<=1) throw httpError('لازم يفضل مسؤول بورد واحد على الأقل.');
+   if(target.id===me.id&&adminScope(target).all&&!(role==='board'&&(!committee||committee===HR_COMMITTEE)))
+     throw httpError('مش هتقدر تنزّل صلاحيتك وانت داخل بيها.');
+   if(target.id===me.id&&(email!==String(target.email||'').toLowerCase()||role!==(target.role||'board')||committee!==(canonicalCommittee(target.committee)||null)))
+     throw httpError('ما تقدرش تغيّر دورك أو لجنتك أو إيميلك بنفسك، لازم إداري تاني يعمله.',403);
+   await assertAdminLockoutGuard(env,target,{role,committee});
+   if(String(b.password||'').length>=10 && !COMMON_PASSWORD.test(String(b.password))){
+     const hash=await hashPassword(String(b.password));
+     await env.DB.prepare('UPDATE admins SET name=?,email=?,role=?,committee=?,password_hash=? WHERE id=?').bind(name,email,role,committee,hash,Number(b.id)).run();
+     // نفس الشخص بحساب متطوع: نفس الباسورد، وجلساته القديمة تتلغي.
+     await env.DB.prepare('UPDATE volunteers SET password_hash=? WHERE lower(email)=lower(?)').bind(hash,email).run();
+     await env.DB.prepare("DELETE FROM sessions WHERE subject_type='admin' AND subject_id=?").bind(Number(b.id)).run();
+     await env.DB.prepare("DELETE FROM sessions WHERE subject_type='volunteer' AND subject_id IN (SELECT id FROM volunteers WHERE lower(email)=lower(?))").bind(email).run();
    }
-   if(String(b.password||'').length>=10 && !COMMON_PASSWORD.test(String(b.password)))
-     await env.DB.prepare('UPDATE admins SET name=?,email=?,role=?,committee=?,password_hash=? WHERE id=?').bind(name,email,role,committee,await hashPassword(String(b.password)),Number(b.id)).run();
    else if(b.password) throw httpError('باسورد الكادر لازم يكون 10 حروف أو أرقام على الأقل ومش باسورد مشهور.');
-   else await env.DB.prepare('UPDATE admins SET name=?,email=?,role=?,committee=? WHERE id=?').bind(name,email,role,committee,Number(b.id)).run();
+   else {
+     await env.DB.prepare('UPDATE admins SET name=?,email=?,role=?,committee=? WHERE id=?').bind(name,email,role,committee,Number(b.id)).run();
+     // تعديل دور/لجنة/إيميل الكادر يلغي جلسات إدارته القديمة (إلا جلستك لو نفسك).
+     if (email !== String(target.email||'').toLowerCase() || role !== (target.role||'board') || committee !== (canonicalCommittee(target.committee)||null))
+       await revokeSessions(env,'admin',Number(b.id),Number(b.id)===me.id?bearer(request):'');
+   }
   }else{
    if(String(b.password||'').length<10 || COMMON_PASSWORD.test(String(b.password))) throw httpError('باسورد الكادر لازم يكون 10 حروف أو أرقام على الأقل ومش باسورد مشهور.');
    await env.DB.prepare('INSERT INTO admins(name,email,password_hash,role,committee) VALUES(?,?,?,?,?)').bind(name,email,await hashPassword(String(b.password)),role,committee).run();
@@ -817,10 +963,7 @@ async function adminDeleteCadre(request,env){
  if(id===me.id) throw httpError('مش هتقدر تحذف حسابك وانت داخل بيه.');
  const target=await env.DB.prepare('SELECT * FROM admins WHERE id=?').bind(id).first();
  if(!target) throw httpError('الكادر مش موجود.',404);
- if((target.role||'board')==='board'){
-   const c=await env.DB.prepare("SELECT COUNT(*) c FROM admins WHERE role='board' OR role IS NULL").first();
-   if(c.c<=1) throw httpError('لازم يفضل مسؤول بورد واحد على الأقل.');
- }
+ await assertAdminLockoutGuard(env,target,null);
  await env.DB.prepare("DELETE FROM sessions WHERE subject_type='admin' AND subject_id=?").bind(id).run();
  await env.DB.prepare('DELETE FROM admins WHERE id=?').bind(id).run();
  return {deleted:true};
@@ -859,13 +1002,16 @@ async function switchSession(request, env) {
     if (me.status !== 'approved') throw httpError('الحساب ده مش بورد.', 403);
     const admin = await env.DB.prepare('SELECT * FROM admins WHERE lower(email)=lower(?) LIMIT 1').bind(me.email).first();
     if (!admin) throw httpError('الحساب ده مش بورد.', 403);
+    if (!adminScope(admin).all) throw httpError('الصفحة الإدارية لقادة الفرع وبورد HR بس.', 403);
     if (admin.mfa_enabled) throw httpError('حساب البورد مفعّل التحقق بخطوتين، سجّل دخول لوحة الإدارة بكود التحقق.', 403);
     const t = await createSession(env, 'admin', admin.id);
+    await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await sha256(token)).run().catch(()=>{});
     return { token: t, admin: { ...adminProfile(admin), hasVolunteer: true }, __headers: { 'Set-Cookie': sessionCookie(t) } };
   }
   const vol = await env.DB.prepare('SELECT * FROM volunteers WHERE lower(email)=lower(?) LIMIT 1').bind(me.email).first();
   if (!vol) throw httpError('مفيش حساب متطوع بنفس الإيميل.', 404);
   const t = await createSession(env, 'volunteer', vol.id);
+  await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await sha256(token)).run().catch(()=>{});
   return { token: t, profile: profile(await withPenaltyInfo(env, vol), false), __headers: { 'Set-Cookie': sessionCookie(t) } };
 }
 
@@ -890,6 +1036,7 @@ function profile(row, includePhoto = false) {
     interviewRequired: !interviewCleared(row),
     nextInterviewDate: nextInterviewDate(),
     rankLabel: row.rankLabel || 'متطوع', isBoard: !!row.isBoard,
+    isCommitteeBoard: !!row.isCommitteeBoard, boardCommittee: row.boardCommittee || null,
     status: row.status,
     statusLabel: row.status === 'approved' ? 'مقبول' : row.status === 'suspended' ? 'موقوف' : row.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'
   };
@@ -926,7 +1073,11 @@ async function withPenaltyInfo(env,row){
  let admin=null;
  try{admin=await env.DB.prepare('SELECT role,committee,board_rank FROM admins WHERE lower(email)=lower(?) LIMIT 1').bind(refreshed.email).first();}
  catch{try{admin=await env.DB.prepare('SELECT role,committee FROM admins WHERE lower(email)=lower(?) LIMIT 1').bind(refreshed.email).first();}catch{admin=null;}}
- refreshed.rankLabel=rankLabelFor(admin); refreshed.isBoard=!!admin;
+ refreshed.rankLabel=rankLabelFor(admin); refreshed.isBoard=!!admin&&adminScope(admin).all; // زر لوحة الإدارة لقادة الفرع وبورد HR بس
+ // بورد لجنة (غير HR وقادة الفرع): يشوف متطوعين لجنته جوه بوابته، من غير صفحة إدارية.
+ const boardCommittee=admin?canonicalCommittee(admin.committee)||null:null;
+ refreshed.isCommitteeBoard=!!admin&&(admin.role||'board')==='board'&&!!boardCommittee&&boardCommittee!==HR_COMMITTEE&&COMMITTEES.includes(boardCommittee);
+ refreshed.boardCommittee=refreshed.isCommitteeBoard?boardCommittee:null;
  return refreshed;
 }
 async function refreshBan(env,row){
@@ -982,6 +1133,12 @@ function bearer(request) {
 }
 const sessionCookie = (token) => `qwafel_session=${encodeURIComponent(token)}; HttpOnly; Secure; SameSite=None; Partitioned; Path=/; Max-Age=${SESSION_MS / 1000}`;
 const clearSessionCookie = 'qwafel_session=; HttpOnly; Secure; SameSite=None; Partitioned; Path=/; Max-Age=0';
+// إلغاء الجلسات (قرار أسامة 2/1/2027): تغيير باسورد/MFA/دور أو إيقاف حساب
+// يلغي الجلسات القديمة، فتوكن مسروق ما يعيشش 30 يوم بعد التغيير.
+async function revokeSessions(env,type,id,keepToken=''){
+  if(keepToken) await env.DB.prepare('DELETE FROM sessions WHERE subject_type=? AND subject_id=? AND token_hash<>?').bind(type,id,await sha256(keepToken)).run().catch(()=>{});
+  else await env.DB.prepare('DELETE FROM sessions WHERE subject_type=? AND subject_id=?').bind(type,id).run().catch(()=>{});
+}
 async function requireSession(request, env, type) {
   const token = bearer(request);
   if (!token) throw httpError('سجّل دخول الأول.', 401);
@@ -1360,7 +1517,7 @@ const FAQ = [
   [['بتعملوا ايه', 'بتعملوا إيه', 'القافله بتعمل', 'القافلة بتعمل', 'الخدمات', 'الكشف بكام', 'بفلوس', 'مجاني', 'مجانا', 'مجانًا'], 'القافلة مستشفى متنقلة بتروح القرية ليوم واحد: كشف في تخصصات مختلفة منها الأسنان والأطفال والباطنة، تحاليل في نفس اليوم، وعلاج بيتصرف بعد الكشف. كله مجانًا.'],
   [['الفرق بين الكامب والقافله', 'الفرق بين الكامب والقافلة', 'كامب ولا قافله', 'كامب ولا قافلة', 'يعني ايه كامب', 'يعني إيه كامب'], 'القافلة يوم واحد وبتروح المحافظات القريبة، والكامب تلات أيام للأماكن البعيدة. الاتنين بيطلعوا من فرع فيصل، والتقديم من بوابة المتطوعين بعد اعتماد حسابك.'],
   [['الغياب', 'غبت', 'الحظر', 'محظور', 'الحساب اتوقف', 'اتوقفت'], 'لو اتقبلت في فعالية وما جيتش، هتتحظر فعاليتين، ولو الغياب اتكرر حسابك هيتوقف تلقائيًا. عندك ظرف؟ كلّم الإدارة قبلها على واتساب الفرع 01125437834.'],
-  [['الغي تسجيلي', 'ألغي تسجيلي', 'الغاء التسجيل', 'إلغاء التسجيل', 'الغي التقديم', 'إلغاء التقديم', 'الغي تقديمي', 'مش هقدر اجي', 'مش هقدر أجي', 'اعتذر عن القافله', 'أعتذر عن القافلة', 'جالي ظرف'], 'أيوه، تقدر تلغي تقديمك من حسابك في بوابة المتطوعين بزر «إلغاء التقديم» جنب الفعالية، واعمل كده قبل الفعالية ما تبدأ. المهم ما تغيبش من غير إلغاء: لو اتقبلت وما جيتش من غير ما تلغي، هتتحظر فعاليتين، ولو الغياب اتكرر حسابك هيتوقف تلقائيًا.'],
+  [['الغي تسجيلي', 'ألغي تسجيلي', 'الغاء التسجيل', 'إلغاء التسجيل', 'الغي التقديم', 'إلغاء التقديم', 'الغي تقديمي', 'مش هقدر اجي', 'مش هقدر أجي', 'اعتذر عن القافله', 'أعتذر عن القافلة', 'جالي ظرف'], 'أيوه، تقدر تلغي تقديمك من حسابك في بوابة المتطوعين بزر «إلغاء التقديم» جنب الفعالية، واعمل كده قبل يوم الفعالية؛ بعد ما الفعالية تبدأ أو يتسجل حضورك أو غيابك الإلغاء ما بيبقاش متاح والسجل ما بيتمسحش. المهم ما تغيبش من غير إلغاء: لو اتقبلت وما جيتش من غير ما تلغي، هتتحظر فعاليتين، ولو الغياب اتكرر حسابك هيتوقف تلقائيًا.'],
   [['اقدم في فعاليه', 'أقدم في فعالية', 'التقديم في القافله', 'التقديم في القافلة', 'اسجل في القافله', 'أسجل في القافلة'], 'لازم حسابك يتعتمد الأول، والجديد اعتماده بعد حضور الانترفيو. بعد الاعتماد ادخل بوابة المتطوعين واختار الفعالية وسجّل نفسك.'],
   [['الخصوصيه', 'الخصوصية', 'بياناتي', 'احذف بياناتي', 'امسح بياناتي', 'مين بيشوف'], 'بياناتك بتستخدم لتشغيل بوابة المتطوعين وتنظيم القوافل بس، وبيشوفها إدارة الفرع والكادر المسؤول. صورة البطاقة والصورة الشخصية مش بتظهر لمتطوعين تانيين، والباسورد بيتحفظ مشفر. عايز تصحح أو تحذف بياناتك؟ كلّم الموارد البشرية على hr.quafeltebyfaisal@gmail.com.'],
   [['المسوده', 'المسودة', 'قفلت الصفحه', 'قفلت الصفحة'], 'مسودتك بتتحفظ على جهازك بس، من غير الباسورد والصور، وبتتمسح بعد التسجيل أو بعد 7 أيام. لو قفلت ورجعت هتلاقيها مستنياك.'],
@@ -1430,7 +1587,7 @@ const FAQ = [
   [['شغل بين القوافل', 'اجتماعات اللجنه', 'اجتماعات اللجنة', 'اجتماعات لجنتي', 'لجنتي ليها اجتماعات', 'الشغل يوم القافله بس', 'الشغل يوم القافلة بس', 'شغل اللجنه بين'], 'شغل اللجان بيختلف من لجنة للتانية: فيه لجان ليها تجهيز قبل القافلة، زي الاستكشاف للتصاريح والاستحقاقية، والدكاترة للاتصال بالدكاترة، والصيدلية للجرد، والدعاية والميديا للنشر والتغطية. لكن اجتماعات دورية ثابتة لكل لجنة بين القوافل مش معلنة بمواعيد في الموقع، فتابع إعلانات حسابك وتعليمات ليدر لجنتك، ولو عايز تعرف التزام لجنة معينة قبل ما تختارها كلّم واتساب الفرع 01125437834.'],
   [['مرضت يوم القافلة', 'مرضت يوم القافله', 'تعبت يوم القافلة', 'تعبت يوم القافله', 'مريض ومش هقدر اجي', 'عذر مرضي', 'مرضت ومش هقدر', 'تعبت ومش هقدر اجي', 'مرضت يومها', 'تعبت ومرضت', 'مرضت الصبح', 'تعبت الصبح ومش هقدر'], 'سلامتك أولًا 🌿 لو تعبت ومش هتقدر تيجي، الغي تقديمك بنفسك من حسابك بزر «إلغاء التقديم» قبل الفعالية، وبلّغ الفرع واتساب 01125437834 في نفس الوقت. قبول العذر المرضي أو إلغاء الحظر بسببه مش معلن في الموقع، فما تعتمدش إنه هيتلغي من نفسه. المعلن: اللي يتقبل ويغيب من غير إلغاء بيتحظر فعاليتين، وتكرار الغياب بيوقف الحساب.'],
   [['سافرت بره مصر', 'سافرت برا مصر', 'فترة طويلة ومشاركتش', 'مش شاركت من زمان', 'حسابي بيتلغي', 'حسابي هيتلغي', 'تسجيل من الأول لما أرجع', 'تسجيل من الاول لما ارجع', 'انقطعت عن التطوع'], 'انقطاعك عن المشاركة فترة طويلة أو سفرك، وهل حسابك بيتلغي أو بتحتاج تسجيل من الأول لما ترجع، مش معلن في الموقع، فما تعتمدش إن حسابك هيبقى شغال أو هيتلغي من عندي. المعلن إن حالة حسابك بتبان في بوابة المتطوعين، ولو عليك حظر أو إيقاف بيظهرلك. قبل ما ترجع تقدّم على فعالية، كلّم واتساب الفرع 01125437834 وقولهم مدة انقطاعك واسألهم عن موقف حسابك.'],
-  [['اغير رقم موبايلي', 'أغير رقم موبايلي', 'غيرت رقم موبايلي', 'رقم موبايلي اتغير', 'اعدله من ملفي', 'أعدله من ملفي', 'اعدل رقمي من ملفي', 'أعدل رقمي من ملفي', 'تغيير رقم الموبايل', 'اغير الايميل', 'أغير الإيميل', 'تغيير الايميل', 'تغيير الإيميل', 'رقمي اتغير', 'غيرت رقمي', 'اعدل بياناتي', 'أعدل بياناتي', 'تعديل بياناتي', 'بياناتي غلط'], 'تقدر تطلب تعديل بياناتك من حسابك: ادخل بوابة المتطوعين، تبويب «ملفي»، دوس «تعديل بياناتي» وعدّل اللي عايزه (الاسم، الموبايل، الإيميل، اللجنة، العنوان، بيانات الطوارئ، الصور) وبعدين دوس إرسال الطلب، والتعديل بيتنفذ بعد موافقة الإدارة والبيانات الحالية بتفضل زي ما هي لحد الموافقة. الباسورد بس بيتغيّر فورًا بالباسورد الحالي. ما تعملش حساب جديد، وما تبعتش الباسورد بتاعك لحد.'],
+  [['اغير رقم موبايلي', 'أغير رقم موبايلي', 'غيرت رقم موبايلي', 'رقم موبايلي اتغير', 'اعدله من ملفي', 'أعدله من ملفي', 'اعدل رقمي من ملفي', 'أعدل رقمي من ملفي', 'تغيير رقم الموبايل', 'اغير الايميل', 'أغير الإيميل', 'تغيير الايميل', 'تغيير الإيميل', 'رقمي اتغير', 'غيرت رقمي', 'اعدل بياناتي', 'أعدل بياناتي', 'تعديل بياناتي', 'بياناتي غلط'], 'تقدر تطلب تعديل بياناتك من حسابك: ادخل بوابة المتطوعين، تبويب «ملفي»، دوس «تعديل بياناتي» وعدّل اللي عايزه (الاسم، الموبايل، اللجنة، العنوان، بيانات الطوارئ، الصور) — الإيميل ما بيتعدلش نهائيًا وبعدين دوس إرسال الطلب، والتعديل بيتنفذ بعد موافقة الإدارة والبيانات الحالية بتفضل زي ما هي لحد الموافقة. تغيير الباسورد من بورد HR بس، فلو نسيته أو عايز تغيّره كلّم واتساب الفرع. ما تعملش حساب جديد، وما تبعتش الباسورد بتاعك لحد.'],
   [['الفعاليات اللي قدمت عليها', 'اللي قدمت عليها قبل كده', 'حالة كل طلب', 'طلباتي في الفعاليات', 'قدمت على ايه', 'قدمت على إيه', 'حالة طلباتي'], 'من حسابك في بوابة المتطوعين افتح تبويب «الفعاليات»، وهتلاقي كل فعالية قدمت عليها مكتوب جنبها حالتك: مقبول، أو مرفوض، أو قدمت — قيد المراجعة، وجنبها زر «إلغاء التقديم» لو عايز تلغي. مفيش قسم منفصل في البوابة اسمه الطلبات أو المشاركات.'],
   [['حسابي اتوقف اعمل ايه', 'حسابي اتوقف أعمل إيه', 'يرجع يشتغل تاني', 'فك الايقاف', 'فك الإيقاف', 'رفع الايقاف', 'رفع الإيقاف', 'الغي الايقاف', 'ألغي الإيقاف', 'اتوقف حسابي وعايز ارجع', 'حسابي موقوف وعايز'], 'المعلن إن تكرار الغياب من غير إلغاء بيوقف الحساب تلقائيًا. مدة الإيقاف أو طريقة فكّه ورجوع الحساب يشتغل مش معلنة في الموقع، فما تعملش حساب جديد. كلّم إدارة الفرع واتساب 01125437834 واشرح ظروفك، وهي اللي تقرر موقف حسابك.'],
   [['اهداء لروح والدي', 'إهداء لروح والدي', 'ينفع التبرع يبقى باسمه', 'اهداء لروح', 'إهداء لروح', 'التبرع باسمه', 'تبرع باسمه', 'باسم حد تاني', 'اهداء التبرع', 'إهداء التبرع', 'لروح والدي', 'لروح والدتي', 'صدقه عن حد متوفي', 'صدقة عن حد متوفى'], 'إهداء التبرع باسم حد تاني أو لروح متوفى مش معلن في الموقع، فما تعتمدش إنه بيتسجل كده. حملة «أثر نرى» تمت الحمد لله، ومفيش حملة تبرع معلنة على الموقع دلوقتي، ومفيش أرقام تحويل معلنة في الموقع. كلّم واتساب الفرع 01125437834 قبل ما تتبرع وحدد الحملة واسألهم عن الإهداء.'],
@@ -1485,6 +1642,7 @@ const FAQ = [
   [['مسافر بره مصر','مسافر برا مصر','اسجل وانا مسافر','أسجل وأنا مسافر','احضر الانترفيو لما ارجع','أحضر الانترفيو لما أرجع','الانترفيو لما ارجع من السفر','اسجل دلوقتي واحضر بعدين','أسجل دلوقتي وأحضر بعدين'], 'التسجيل وانت مسافر بره مصر وحضور الانترفيو بعد ما ترجع مش معلن في الموقع بميعاد مضمون، فما تعتمدش إن حسابك هيتعتمد قبل حضور الانترفيو. المعلن إن التسجيل لسكان القاهرة والجيزة، والانترفيو الجاي الجمعة 22 يناير 2027 من 1 لـ5 مساءً في فرع فيصل ومفيش انترفيو السبت 30 يناير، والانترفيو ثابت آخر سبت من كل شهر، واعتماد الجديد بعد حضوره. لو مش هتقدر تحضر 22 يناير كلّم واتساب الفرع 01125437834 قبل التسجيل واسألهم عن وضعك وميعاد رجوعك.'],
   [['بالعجله','بالعجلة','اسيبها فيه عند الفرع','أسيبها فيه عند الفرع','مكان اسيبها','مكان أسيبها','اروح الفرع بالعجله','أروح الفرع بالعجلة','اسيب العجله عند الفرع','أسيب العجلة عند الفرع','مكان للعجله عند الفرع','مكان للعجلة عند الفرع','اركن العجله في الفرع','أركن العجلة في الفرع','العجله يوم التجمع','العجلة يوم التجمع'], 'مكان تسيب فيه عجلتك عند فرع فيصل يوم التجمع لحد الرجوع بالليل مش معلن في الموقع، فما تعتمدش إن فيه مكان ركن مضمون أو إنه ممنوع من عندي. المعلن إن التجمع 7:30 الصبح في فرع فيصل والتحرك 9:00 والرجوع 9:00 بالليل. اسأل ليدر لجنتك أو واتساب الفرع 01125437834 قبل القافلة عشان ما تسيبهاش في مكان مش مؤمّن.'],
   [['اصور نفسي سيلفي','أصور نفسي سيلفي','سيلفي بالتيشيرت','سيلفي وانا لابس التيشيرت','سيلفي وأنا لابس التيشيرت','انزل الصوره على حسابي','أنزل الصورة على حسابي','انشر صورتي بالتيشيرت','أنشر صورتي بالتيشيرت'], 'تصوير نفسك سيلفي بالتيشيرت قبل التحرك ونشر الصورة على حسابك الشخصي مش معلن في الموقع، فما تعتمدش إنه مسموح من عندي. المعلن إن اللايحة بتطلب الالتزام باللبس والتيشيرت والفيست واللبس المناسب، وبتمنع تصوير المستفيدين بوشهم. اسأل ليدر لجنتك أو واتساب الفرع 01125437834 قبل التصوير والنشر، وخلي بالك ما يظهرش مستفيد في الصورة.'],
+  [['كرسي قابل للطي','كرسى قابل للطى','اجيب كرسي معايا','أجيب كرسي معايا','كرسي اقعد عليه وقت البريك','كرسي أقعد عليه وقت البريك','اقعد على كرسي في البريك','أقعد على كرسي في البريك'], 'إحضار كرسي قابل للطي شخصي تقعد عليه وقت البريك في القافلة مش معلن في الموقع، فما تعتمدش إنه مسموح أو ممنوع من عندي. المعلن إن التجمع 7:30 الصبح في فرع فيصل والتحرك 9:00 والرجوع 9:00 بالليل، ولجنة الاستكشاف والتغذية بترتب وجبات نهاية القافلة والبريك. اسأل ليدر لجنتك أو واتساب الفرع 01125437834 قبل القافلة، خصوصًا عشان مكان الكرسي في الأتوبيس ومكان القافلة.'],
 ];
 function faqAnswer(question, events, history) {
   const q = normalizeAr(question);
@@ -1560,7 +1718,7 @@ async function aiChat(request,env){
 - الفرع: شارع فيصل، الطوابق، قدام بنزينة غازتك، الجيزة.
 - اللجان 14 لجنة: ${COMMITTEES.filter(c=>c!=='أخرى').join('، ')}.
 - التسجيل كمتطوع من الموقع لسكان القاهرة والجيزة، وبعد الاعتماد يقدر يقدم في الفعاليات من بوابة المتطوعين.
-- قاعدة الغياب: اللي يتقبل في فعالية وما يجيش يتحظر فعاليتين، ولو اتكرر الغياب حسابه يتوقف تلقائيًا. والمتطوع يقدر يلغي تقديمه بنفسه من حسابه في بوابة المتطوعين بزر «إلغاء التقديم» قبل الفعالية، فما تقولش مفيش إلغاء.
+- قاعدة الغياب: اللي يتقبل في فعالية وما يجيش يتحظر فعاليتين، ولو اتكرر الغياب حسابه يتوقف تلقائيًا. والمتطوع يقدر يلغي تقديمه بنفسه من حسابه في بوابة المتطوعين بزر «إلغاء التقديم» قبل يوم الفعالية بس؛ بعد ما تبدأ أو يتسجل حضوره أو غيابه الإلغاء مقفول والسجل ما بيتمسحش، فما تقولش مفيش إلغاء ولا إنه يقدر يلغي بعد الغياب.
 - لايحة الفرع 13 بند بتظهر في آخر خطوة من التسجيل وقبل التقديم على أي إيفنت، بمربع تأكيد جنب كل بند. أهم بنودها: الالتزام باللبس والتيشيرت والفيست، اللي يسجل في قافلة وما يطلعهاش بدون عذر يتحظر قافلتين، التدخين ممنوع بأي شكل، المحافظة على الماتيريال والأجهزة، التعاون مع كل اللجان والرفق بالمستفيدين وعدم تصويرهم بوشهم، التسلسل الإداري ليدر اللجنة ثم إتش آر ثم نائب الفرع، الصيدلية والمعمل والعيادات الالتزام بجرد اللجنة، الالتزام بالآداب العامة في الفعاليات، روح الاحترام والتعاون وروح الفريق، منع التعامل الفردي خارج إطار المسؤولين، الاختلاط ممنوع، واللبس يكون مناسب.
 - الشهادة معتمدة عربي وإنجليزي بعد 6 شهور متواصل بحد أدنى مشاركتين شهريًا. خطاب التوصية أو احتساب التطوع خبرة في السيرة الذاتية مش معلن، فما تقولش إن الشهادة تنفع خطاب توصية ووجّهه لواتساب الفرع.
 - أسلوبك: رد قصير ومباشر بالمصري، من غير عناوين ولا قوائم طويلة ولا إيموجي كتير، وجاوب على السؤال نفسه الأول. ولو السؤال عام زي «كلمني عن القوافل» لخّص في فقرة واحدة قصيرة من غير سرد دور كل لجنة، عشان الرد ما يتقطعش في النص. ما تعرّفش بنفسك إلا لو اتسألت إنت مين. لو المعلومة مش عندك قول مش معلنة ووجّه لواتساب الفرع، وما تخترعش مواعيد ولا أرقام ولا أسماء.
@@ -1570,7 +1728,7 @@ async function aiChat(request,env){
 - يوم القافلة: التجمع 7:30 صباحًا في الفرع، التحرك 9:00، العودة 9:00 بالليل. قافلة اليوم الواحد للمحافظات القريبة والكامب تلات أيام للأماكن البعيدة. الكشف والتحاليل والعلاج مجانًا.
 - الحملات: «أثر نرى» للعيون اتقفلت وتمت الحمد لله، فمفيش تبرع ليها دلوقتي وما تقولش أرقام قديمة ليها. مفيش حملة تبرع معلنة على الموقع دلوقتي، وكامب الوادي مش معلن على الموقع فما تذكروش كفعالية جاية ولا كحملة شغالة ولا تقول أرقامه. لو اتسألت اتقبلت ولا لأ قول المعلومة مش متاحة عندك وسجلها لفريق الفرع، وما تخترعش حالة قبول أو تسجيل.
 - التواصل والتبرع: واتساب الفرع 01125437834 (التبرع ورعاية قافلة من زر تبرع في الموقع أو واتساب الفرع، ومفيش أرقام تحويل معلنة في الموقع)، الخط الساخن لجمعية رسالة 19450، إيميل HR hr.quafeltebyfaisal@gmail.com، فيسبوك facebook.com/QwafTbytRsaltFysl، إنستجرام instagram.com/qawafel_tebyah_fa.
-- قبول زكاة المال أو الصدقة الجارية في الحملات مش معلن، فما تقولش إنها تنفع أو ما تنفعش، ووجّه لواتساب الفرع قبل التبرع. تقييم المتطوع للإدارة بس ومش بيظهر للمتطوع، ومفيش نقاط معلنة. عدم التقديم على قافلة أصلًا عشان شغل أو ظرف مش زي الغياب بعد القبول: مفيش التزام شهري ثابت معلن، والغياب بعد القبول من غير إلغاء تقديمه هو اللي بيحظر فعاليتين، فما تجاوبش على سؤال عدم الطلوع بمعلومات التقييم بس. اختيار قرية القافلة: الفعالية بتنزل بميعادها ومكانها والمتطوع بيقدّم على اللي يناسبه والقبول من الإدارة، وما تجاوبش عليه بقاعدة سكن القاهرة والجيزة بتاعة التسجيل. نقل التطوع من فرع تاني لفيصل مش معلن، فما تقولش إنه هيتنقل تلقائيًا ولا تجزم بتخطي الانترفيو، ووجّهه للتسجيل وواتساب الفرع. اجتماعات دورية ثابتة لكل لجنة بين القوافل مش معلنة، فما تقولش كل لجنة ليها اجتماعات، وقول التجهيز بيختلف حسب اللجنة. الغياب بعذر مرضي: قبول العذر أو إلغاء الحظر بسببه مش معلن، فما تجزمش إنه مش هيتحسب غياب، وقوله يلغي تقديمه بزر «إلغاء التقديم» ويبلّغ واتساب الفرع، وعقوبة الغياب من غير إلغاء حظر فعاليتين وتكرار الغياب إيقاف الحساب، مش الحظر بعد غيابين. بدء التطوع مع ضيق وقت الدراسة: ما تنصحش بلجنة على إنها مرنة أو قليلة الساعات من عندك، وقول التسجيل لسكان القاهرة والجيزة ثم حضور الانترفيو ثم اعتماد الإدارة، وبعدها التقديم على ما يناسب وقته فقط مع إلغاء التقديم عند التعارض. وقف التطوع فترة للامتحانات: مفيش التزام شهري ثابت معلن غير شرط الشهادة (6 شهور متواصل بمشاركتين شهريًا)، فما تقولش للمتطوع الحالي يسجّل من الأول، وقوله ما يقدّمش وقت الامتحانات ويلغي أي قبول بزر «إلغاء التقديم». انقطاع المتطوع أو سفره فترة طويلة وهل حسابه بيتلغي أو بيحتاج تسجيل من الأول مش معلن، فما تجزمش إن الحساب مش بيتلغي ووجّهه لواتساب الفرع قبل ما يرجع يقدّم. المتطوع يقدر يطلب تعديل بياناته من بوابة المتطوعين تبويب «ملفي» ثم «تعديل بياناتي» (الاسم، الموبايل، الإيميل، اللجنة، العنوان، بيانات الطوارئ، الصور)، والطلب بيروح للإدارة والتعديل ما بيتنفذش غير بعد موافقتها، والبيانات الحالية بتفضل زي ما هي لحد الموافقة؛ الباسورد بس بيتغيّر فورًا بالباسورد الحالي. فما تقولش التعديل بيتنفذ على طول ولا يعمل حساب جديد، وما يبعتش الباسورد لحد. اللي متاح يوم الجمعة بس أو بيشتغل شيفتات يقدر بعد التسجيل والانترفيو والاعتماد يقدّم على الفعاليات اللي تناسب وقته بس، ومفيش التزام شهري ثابت معلن، فما تمنعوش من التقديم على قوافل الجمعة فقط. حالة طلبات الفعاليات بتبان في تبويب «الفعاليات» جنب كل فعالية قدم عليها، ومفيش قسم منفصل اسمه الطلبات أو المشاركات، فما تخترعش أسماء أقسام في البوابة. مدة إيقاف الحساب أو فك الإيقاف مش معلنة، فما تقولش مدة أو خطوات فك، ووجّهه لإدارة الفرع وما يعملش حساب جديد. إهداء التبرع باسم حد تاني أو لروح متوفى مش معلن، فما تجزمش إنه بيتسجل ووجّهه لواتساب الفرع قبل التبرع. دريس كود الانترفيو مش معلن، فما تجزمش إن اللبس الرسمي مطلوب أو لا ووجّهه لواتساب الفرع. شكل الشهادة ورقية ولا PDF وطريقة استلامها مش معلنة، فما تخترعش طريقة استلام ووجّهه لواتساب الفرع. جهة اعتماد الشهادة (وزارة التضامن أو الفرع) مش معلنة، فما تجزمش بجهة اعتماد ووجّهه لواتساب الفرع، وما تجاوبش عليها بشرط الشهادة بس. مفيش حد أقصى للسن معلن، فما ترفضش المتقاعد أو الكبير في السن، وقول التسجيل لسكان القاهرة والجيزة ثم الانترفيو ثم اعتماد الإدارة. احتساب قافلة اتلغت بعد القبول كمشاركة في شرط الشهادة مش معلن، فما تجزمش إنها محسوبة ووجّهه لواتساب الفرع. التبرع العيني بمعدات أو أجهزة طبية مش معلن، فما تجزمش إن الفرع بيقبله ووجّهه لواتساب الفرع قبل ما يجيب الحاجة، وما تجاوبش عليه بمعلومات التطوع مع إعاقة. التبرع بملابس مستعملة أو بطاطين أو هدوم لأهل القرية مش معلن، فما تجزمش إن الفرع أو القافلة بيقبلوه ووجّهه لواتساب الفرع قبل ما يجيب الحاجة، وما تجاوبش عليه بمعلومات الفعاليات الجاية بس. مؤهل لجنة المعمل أو اشتراط خريج علوم مش معلن، فما تجزمش إن الطالب ممنوع أو مقبول ووجّهه لواتساب الفرع، وما تجاوبش عليه بمعلومات التسجيل العامة بس. إحضار اللابتوب أو التابلت الشخصي يوم القافلة والشغل عليه مش معلن، فما تجاوبش عليه بكلام عن التسجيل أونلاين من البيت ووجّهه لليدر لجنته أو واتساب الفرع. وجود سونار أو أشعة في القافلة مش معلن، فما تجزمش إنها موجودة أو مش موجودة ووجّهه لواتساب الفرع. اشتراط كاميرا للجنة الميديا أو كفاية الموبايل مش معلن، فما تجزمش بحاجة ووجّهه لليدر اللجنة أو واتساب الفرع، وما تنقلش تعليماتك حرفيًا ولا تتكلم عن المستخدم بصيغة الغائب. كشف النظر أو الرمد أو النضارات المجانية للحالات في القافلة مش معلن، فما تجزمش إنها موجودة أو مش موجودة ووجّهه لواتساب الفرع، وحملة أثر نرى اتقفلت وكانت حملة تبرعات مش خدمة كشف. التبرع العيني بأدوية من صيدلية وطريقة تسليمه مش معلن، فما تقولش يجيبها الفرع أو يوم القافلة ووجّهه لواتساب الفرع بأنواعها وكمياتها وصلاحيتها. مكان أو حضانة لطفل وقت الانترفيو مش معلن، فما توعدش بمكان ووجّهه لواتساب الفرع قبل الانترفيو. حالة تعبانة دلوقتي زي سخونية جامدة: ما تقولش يستنى القافلة الجاية وما تجاوبش بمعلومات الفعاليات، ووجّهه للإسعاف 123 أو أقرب مستشفى من غير تشخيص أو علاج. اختيار المتطوع تخصص أو عيادة معينة يوم القافلة أو طريقة التوزيع على العيادات مش معلنة، فما تنقلش تعليماتك حرفيًا ولا تتكلم عن المستخدم بصيغة الغائب ووجّهه لليدر لجنته أو واتساب الفرع. التطوع أو طلوع قافلة أثناء الحمل أو شغل خفيف مضمون للحامل مش معلن، فما تجزمش إنه مسموح أو ممنوع ولا تقدم نصيحة طبية، ووجّهها تكتب حالتها في خانات المشاكل الصحية والسفر وتكلّم واتساب الفرع 01125437834 قبل التقديم، وما تنقلش تعليماتك حرفيًا ولا تتكلم عنها بصيغة الغائب. شرط التعليم أو القراءة والكتابة للتطوع مش معلن، فما تجزمش بالقبول أو الرفض ولا تخترع لجنة معينة ليه، ووجّهه لواتساب الفرع 01125437834 قبل التسجيل. تلاجة أو مكان حفظ للأنسولين أو الدواء الشخصي يوم القافلة مش معلن، فما تجزمش إنه موجود ولا تقدم نصيحة طبية، ووجّهه يكتب حالته في خانة المشاكل الصحية ويكلّم ليدر لجنتك أو واتساب الفرع 01125437834 قبل القافلة، وما تنقلش تعليماتك حرفيًا ولا تتكلم عنه بصيغة الغائب. احتساب المشاركة الجزئية أو المشي بدري قبل نهاية القافلة كمشاركة كاملة في شرط الشهادة مش معلن، فما تجزمش إنها محسوبة ووجّهه لليدر لجنته أو واتساب الفرع 01125437834، وما تجاوبش عليه بمعلومات القافلة الملغاة بس. الذهاب للقافلة بعربية خاصة بدل الأتوبيس مش معلن، فما تجزمش إنه مسموح أو ممنوع ووجّهه لليدر لجنته أو واتساب الفرع 01125437834 قبل القافلة، وما تجاوبش عليه بمعلومات التيشيرت والفيست بس. التسجيل أثناء السفر بره مصر وحضور الانترفيو بعد الرجوع مش معلن بميعاد مضمون، فما توعدش باعتماد قبل حضور الانترفيو ووجّهه لواتساب الفرع 01125437834 قبل التسجيل، واذكر انترفيو الجمعة 22 يناير 2027 وآخر سبت من كل شهر. فوبيا الدم أو ضمان لجنة بعيدة عن العيادات وعدم رؤية دم مش معلن، فما تجزمش بلجنة مضمونة ووجّهه يكتب حالته في خانة المشاكل الصحية ويكلّم واتساب الفرع 01125437834 قبل التسجيل، وما تنقلش تعليماتك حرفيًا ولا تتكلم عنه بصيغة الغائب. توصيل الأهل للمتطوع لفرع فيصل الصبح يوم القافلة ومشيهم مش معلن، فما تجزمش إنه ممنوع أو مسموح ووجّهه لليدر لجنته أو واتساب الفرع 01125437834 قبل القافلة، والتجمع المعلن 7:30 والتحرك 9:00. مكان ركن العجلة عند الفرع يوم التجمع مش معلن، فما تجزمش إنه موجود أو ممنوع ووجّهه لليدر لجنته أو واتساب الفرع 01125437834 قبل القافلة، وما تجاوبش عليه بمعلومات أمانات الشنطة بس. تصوير المتطوع نفسه سيلفي بالتيشيرت ونشرها على حسابه مش معلن، فما تسمحش بالنشر ووجّهه لليدر لجنته أو واتساب الفرع 01125437834 قبل التصوير والنشر، واللايحة بتمنع تصوير المستفيدين بوشهم.
+- قبول زكاة المال أو الصدقة الجارية في الحملات مش معلن، فما تقولش إنها تنفع أو ما تنفعش، ووجّه لواتساب الفرع قبل التبرع. تقييم المتطوع للإدارة بس ومش بيظهر للمتطوع، ومفيش نقاط معلنة. عدم التقديم على قافلة أصلًا عشان شغل أو ظرف مش زي الغياب بعد القبول: مفيش التزام شهري ثابت معلن، والغياب بعد القبول من غير إلغاء تقديمه هو اللي بيحظر فعاليتين، فما تجاوبش على سؤال عدم الطلوع بمعلومات التقييم بس. اختيار قرية القافلة: الفعالية بتنزل بميعادها ومكانها والمتطوع بيقدّم على اللي يناسبه والقبول من الإدارة، وما تجاوبش عليه بقاعدة سكن القاهرة والجيزة بتاعة التسجيل. نقل التطوع من فرع تاني لفيصل مش معلن، فما تقولش إنه هيتنقل تلقائيًا ولا تجزم بتخطي الانترفيو، ووجّهه للتسجيل وواتساب الفرع. اجتماعات دورية ثابتة لكل لجنة بين القوافل مش معلنة، فما تقولش كل لجنة ليها اجتماعات، وقول التجهيز بيختلف حسب اللجنة. الغياب بعذر مرضي: قبول العذر أو إلغاء الحظر بسببه مش معلن، فما تجزمش إنه مش هيتحسب غياب، وقوله يلغي تقديمه بزر «إلغاء التقديم» ويبلّغ واتساب الفرع، وعقوبة الغياب من غير إلغاء حظر فعاليتين وتكرار الغياب إيقاف الحساب، مش الحظر بعد غيابين. بدء التطوع مع ضيق وقت الدراسة: ما تنصحش بلجنة على إنها مرنة أو قليلة الساعات من عندك، وقول التسجيل لسكان القاهرة والجيزة ثم حضور الانترفيو ثم اعتماد الإدارة، وبعدها التقديم على ما يناسب وقته فقط مع إلغاء التقديم عند التعارض. وقف التطوع فترة للامتحانات: مفيش التزام شهري ثابت معلن غير شرط الشهادة (6 شهور متواصل بمشاركتين شهريًا)، فما تقولش للمتطوع الحالي يسجّل من الأول، وقوله ما يقدّمش وقت الامتحانات ويلغي أي قبول بزر «إلغاء التقديم». انقطاع المتطوع أو سفره فترة طويلة وهل حسابه بيتلغي أو بيحتاج تسجيل من الأول مش معلن، فما تجزمش إن الحساب مش بيتلغي ووجّهه لواتساب الفرع قبل ما يرجع يقدّم. المتطوع يقدر يطلب تعديل بياناته من بوابة المتطوعين تبويب «ملفي» ثم «تعديل بياناتي» (الاسم، الموبايل، اللجنة، العنوان، بيانات الطوارئ، الصور)، والإيميل ما بيتعدلش نهائيًا فما تقولش إنه يقدر يغيّره، والطلب بيروح للإدارة والتعديل ما بيتنفذش غير بعد موافقتها، والبيانات الحالية بتفضل زي ما هي لحد الموافقة؛ تغيير الباسورد من بورد HR بس فما تقولش إنه يغيّره بنفسه من حسابه، ووجّهه لواتساب الفرع. فما تقولش التعديل بيتنفذ على طول ولا يعمل حساب جديد، وما يبعتش الباسورد لحد. اللي متاح يوم الجمعة بس أو بيشتغل شيفتات يقدر بعد التسجيل والانترفيو والاعتماد يقدّم على الفعاليات اللي تناسب وقته بس، ومفيش التزام شهري ثابت معلن، فما تمنعوش من التقديم على قوافل الجمعة فقط. حالة طلبات الفعاليات بتبان في تبويب «الفعاليات» جنب كل فعالية قدم عليها، ومفيش قسم منفصل اسمه الطلبات أو المشاركات، فما تخترعش أسماء أقسام في البوابة. مدة إيقاف الحساب أو فك الإيقاف مش معلنة، فما تقولش مدة أو خطوات فك، ووجّهه لإدارة الفرع وما يعملش حساب جديد. إهداء التبرع باسم حد تاني أو لروح متوفى مش معلن، فما تجزمش إنه بيتسجل ووجّهه لواتساب الفرع قبل التبرع. دريس كود الانترفيو مش معلن، فما تجزمش إن اللبس الرسمي مطلوب أو لا ووجّهه لواتساب الفرع. شكل الشهادة ورقية ولا PDF وطريقة استلامها مش معلنة، فما تخترعش طريقة استلام ووجّهه لواتساب الفرع. جهة اعتماد الشهادة (وزارة التضامن أو الفرع) مش معلنة، فما تجزمش بجهة اعتماد ووجّهه لواتساب الفرع، وما تجاوبش عليها بشرط الشهادة بس. مفيش حد أقصى للسن معلن، فما ترفضش المتقاعد أو الكبير في السن، وقول التسجيل لسكان القاهرة والجيزة ثم الانترفيو ثم اعتماد الإدارة. احتساب قافلة اتلغت بعد القبول كمشاركة في شرط الشهادة مش معلن، فما تجزمش إنها محسوبة ووجّهه لواتساب الفرع. التبرع العيني بمعدات أو أجهزة طبية مش معلن، فما تجزمش إن الفرع بيقبله ووجّهه لواتساب الفرع قبل ما يجيب الحاجة، وما تجاوبش عليه بمعلومات التطوع مع إعاقة. التبرع بملابس مستعملة أو بطاطين أو هدوم لأهل القرية مش معلن، فما تجزمش إن الفرع أو القافلة بيقبلوه ووجّهه لواتساب الفرع قبل ما يجيب الحاجة، وما تجاوبش عليه بمعلومات الفعاليات الجاية بس. مؤهل لجنة المعمل أو اشتراط خريج علوم مش معلن، فما تجزمش إن الطالب ممنوع أو مقبول ووجّهه لواتساب الفرع، وما تجاوبش عليه بمعلومات التسجيل العامة بس. إحضار اللابتوب أو التابلت الشخصي يوم القافلة والشغل عليه مش معلن، فما تجاوبش عليه بكلام عن التسجيل أونلاين من البيت ووجّهه لليدر لجنته أو واتساب الفرع. وجود سونار أو أشعة في القافلة مش معلن، فما تجزمش إنها موجودة أو مش موجودة ووجّهه لواتساب الفرع. اشتراط كاميرا للجنة الميديا أو كفاية الموبايل مش معلن، فما تجزمش بحاجة ووجّهه لليدر اللجنة أو واتساب الفرع، وما تنقلش تعليماتك حرفيًا ولا تتكلم عن المستخدم بصيغة الغائب. كشف النظر أو الرمد أو النضارات المجانية للحالات في القافلة مش معلن، فما تجزمش إنها موجودة أو مش موجودة ووجّهه لواتساب الفرع، وحملة أثر نرى اتقفلت وكانت حملة تبرعات مش خدمة كشف. التبرع العيني بأدوية من صيدلية وطريقة تسليمه مش معلن، فما تقولش يجيبها الفرع أو يوم القافلة ووجّهه لواتساب الفرع بأنواعها وكمياتها وصلاحيتها. مكان أو حضانة لطفل وقت الانترفيو مش معلن، فما توعدش بمكان ووجّهه لواتساب الفرع قبل الانترفيو. حالة تعبانة دلوقتي زي سخونية جامدة: ما تقولش يستنى القافلة الجاية وما تجاوبش بمعلومات الفعاليات، ووجّهه للإسعاف 123 أو أقرب مستشفى من غير تشخيص أو علاج. اختيار المتطوع تخصص أو عيادة معينة يوم القافلة أو طريقة التوزيع على العيادات مش معلنة، فما تنقلش تعليماتك حرفيًا ولا تتكلم عن المستخدم بصيغة الغائب ووجّهه لليدر لجنته أو واتساب الفرع. التطوع أو طلوع قافلة أثناء الحمل أو شغل خفيف مضمون للحامل مش معلن، فما تجزمش إنه مسموح أو ممنوع ولا تقدم نصيحة طبية، ووجّهها تكتب حالتها في خانات المشاكل الصحية والسفر وتكلّم واتساب الفرع 01125437834 قبل التقديم، وما تنقلش تعليماتك حرفيًا ولا تتكلم عنها بصيغة الغائب. شرط التعليم أو القراءة والكتابة للتطوع مش معلن، فما تجزمش بالقبول أو الرفض ولا تخترع لجنة معينة ليه، ووجّهه لواتساب الفرع 01125437834 قبل التسجيل. تلاجة أو مكان حفظ للأنسولين أو الدواء الشخصي يوم القافلة مش معلن، فما تجزمش إنه موجود ولا تقدم نصيحة طبية، ووجّهه يكتب حالته في خانة المشاكل الصحية ويكلّم ليدر لجنتك أو واتساب الفرع 01125437834 قبل القافلة، وما تنقلش تعليماتك حرفيًا ولا تتكلم عنه بصيغة الغائب. احتساب المشاركة الجزئية أو المشي بدري قبل نهاية القافلة كمشاركة كاملة في شرط الشهادة مش معلن، فما تجزمش إنها محسوبة ووجّهه لليدر لجنته أو واتساب الفرع 01125437834، وما تجاوبش عليه بمعلومات القافلة الملغاة بس. الذهاب للقافلة بعربية خاصة بدل الأتوبيس مش معلن، فما تجزمش إنه مسموح أو ممنوع ووجّهه لليدر لجنته أو واتساب الفرع 01125437834 قبل القافلة، وما تجاوبش عليه بمعلومات التيشيرت والفيست بس. التسجيل أثناء السفر بره مصر وحضور الانترفيو بعد الرجوع مش معلن بميعاد مضمون، فما توعدش باعتماد قبل حضور الانترفيو ووجّهه لواتساب الفرع 01125437834 قبل التسجيل، واذكر انترفيو الجمعة 22 يناير 2027 وآخر سبت من كل شهر. فوبيا الدم أو ضمان لجنة بعيدة عن العيادات وعدم رؤية دم مش معلن، فما تجزمش بلجنة مضمونة ووجّهه يكتب حالته في خانة المشاكل الصحية ويكلّم واتساب الفرع 01125437834 قبل التسجيل، وما تنقلش تعليماتك حرفيًا ولا تتكلم عنه بصيغة الغائب. توصيل الأهل للمتطوع لفرع فيصل الصبح يوم القافلة ومشيهم مش معلن، فما تجزمش إنه ممنوع أو مسموح ووجّهه لليدر لجنته أو واتساب الفرع 01125437834 قبل القافلة، والتجمع المعلن 7:30 والتحرك 9:00. مكان ركن العجلة عند الفرع يوم التجمع مش معلن، فما تجزمش إنه موجود أو ممنوع ووجّهه لليدر لجنته أو واتساب الفرع 01125437834 قبل القافلة، وما تجاوبش عليه بمعلومات أمانات الشنطة بس. تصوير المتطوع نفسه سيلفي بالتيشيرت ونشرها على حسابه مش معلن، فما تسمحش بالنشر ووجّهه لليدر لجنته أو واتساب الفرع 01125437834 قبل التصوير والنشر، واللايحة بتمنع تصوير المستفيدين بوشهم. إحضار كرسي قابل للطي شخصي للبريك مش معلن، فما تقولش إنه ممنوع أو مسموح ووجّهه لليدر لجنته أو واتساب الفرع 01125437834 قبل القافلة.
 - الفعاليات الجاية المعلنة:
 ${events}
 لو السؤال بره النطاق ده، اعتذر باختصار وقول إنك بتساعد في أسئلة القوافل والتطوع واللجان والفرع بس، وما تجاوبش على السؤال نفسه. ممنوع تمامًا الإجابة عن الأسئلة الطبية أو تشخيص أو علاج أو جرعات؛ في الطوارئ وجّهه للإسعاف 123 فورًا. ما تطلبش بيانات شخصية أو باسوردات، ولو المستخدم بعت بيانات حساسة نبهه ما يبعتهاش. لو المعلومة مش موجودة قول إنها مش معلنة ووجّهه للإدارة أو صفحة الفعاليات.`;
@@ -1681,7 +1839,15 @@ async function cancelEvent(request,env){
  const v=await approvedVolunteer(request,env);
  await rateLimit(env,`cancel-apply:${v.id}`,60);
  const b=await body(request);
- await env.DB.prepare('DELETE FROM applications WHERE event_id=? AND volunteer_id=?').bind(Number(b.eventId),v.id).run();
+ const eventId=Number(b.eventId);
+ const app=await env.DB.prepare(`SELECT a.attendance,a.penalty_applied,e.date FROM applications a JOIN events e ON e.id=a.event_id WHERE a.event_id=? AND a.volunteer_id=?`).bind(eventId,v.id).first();
+ if(!app) return {cancelled:true};
+ // إلغاء التقديم قبل الفعالية بس: بعد ما تبدأ أو يتسجل حضور/غياب، السجل ما يتمسحش
+ // عشان الغياب وعقوبته ما يختفوش بإلغاء التقديم.
+ if(app.attendance||app.penalty_applied) throw httpError('اتسجل حضورك أو غيابك في الفعالية دي خلاص، فالتقديم ما ينفعش يتلغي. لو فيه خطأ كلّم الإدارة.');
+ if(!(app.date>cairoToday())) throw httpError('الفعالية بدأت أو عدّت، فإلغاء التقديم ما عادش متاح. لو فيه ظرف كلّم الإدارة.');
+ const res=await env.DB.prepare(`DELETE FROM applications WHERE event_id=? AND volunteer_id=? AND attendance IS NULL AND COALESCE(penalty_applied,0)=0 AND event_id IN (SELECT id FROM events WHERE date>?)`).bind(eventId,v.id,cairoToday()).run();
+ if(!res.meta?.changes) throw httpError('التقديم ما ينفعش يتلغي دلوقتي. لو فيه خطأ كلّم الإدارة.');
  return {cancelled:true};
 }
 async function votePoll(request,env){
@@ -1834,7 +2000,13 @@ async function adminDelete(request,env,table){
  return {deleted:true};
 }
 async function adminApplications(request,env,url){
- const scope=adminScope(await requireAdmin(request,env));
+ const me=await requireAdmin(request,env); const scope=adminScope(me);
+ // أدمن المشروع: المتقدمون باسم ولجنة ورقم بس، مع حالة التقديم والحضور
+ // ودوره في الإيفنت (دي بيانات الفعالية مش بيانات المتطوع الشخصية).
+ if((me.role||'board')==='project'){
+  const rows=(await env.DB.prepare(`SELECT a.id,a.status,a.attendance,a.volunteer_id,a.event_role,a.event_committee,v.name,v.phone,v.committee FROM applications a JOIN volunteers v ON v.id=a.volunteer_id WHERE a.event_id=? ORDER BY a.id DESC`).bind(Number(url.searchParams.get('eventId'))).all()).results.filter(r=>!scope.committee||canonicalCommittee(r.committee)===scope.committee);
+  return {applications:rows.map(r=>({id:r.id,status:r.status,attendance:r.attendance,volunteer_id:r.volunteer_id,event_role:r.event_role,event_committee:r.event_committee,name:r.name,phone:r.phone,committee:canonicalCommittee(r.committee)}))};
+ }
  const rows=(await env.DB.prepare(`SELECT a.id,a.status,a.attendance,a.attendance_at,a.created_at,a.volunteer_id,a.event_role,a.event_committee,v.name,v.phone,v.email,v.committee,v.address,v.governorate,v.birth_date,v.college,v.rating,v.status volunteer_status,v.absence_count,v.ban_events_remaining,v.ban_after_date,v.ban_after_event_id,v.suspended_reason,(SELECT COUNT(*) FROM applications pa WHERE pa.volunteer_id=v.id AND pa.status='approved' AND COALESCE(pa.attendance,'')<>'absent') participation_count FROM applications a JOIN volunteers v ON v.id=a.volunteer_id WHERE a.event_id=? ORDER BY a.id DESC`).bind(Number(url.searchParams.get('eventId'))).all()).results.filter(r=>scope.all||canonicalCommittee(r.committee)===scope.committee);
  for(const r of rows){const info=await withPenaltyInfo(env,{id:r.volunteer_id,status:r.volunteer_status,absence_count:r.absence_count,ban_events_remaining:r.ban_events_remaining,ban_after_date:r.ban_after_date,ban_after_event_id:r.ban_after_event_id});r.ban_events_remaining=info.ban_events_remaining;r.penalty_label=penaltyLabel(info);r.banned_events=info.bannedEvents;const mails=(await env.DB.prepare('SELECT kind,status,last_error,sent_at FROM email_outbox WHERE application_id=?').bind(r.id).all()).results;r.approval_email=mails.find(m=>m.kind==='approval')||null;r.certificate_email=mails.find(m=>m.kind==='certificate')||null;}
  return {applications:rows};
@@ -1842,7 +2014,8 @@ async function adminApplications(request,env,url){
 async function adminApplicationStatus(request,env,ctx){
  const b=await body(request);
  if(!['pending','approved','rejected'].includes(b.status)) throw httpError('حالة غير صحيحة.');
- const {app}=await requireApplicationScope(request,env,b.id);
+ const {me,app}=await requireApplicationScope(request,env,b.id);
+ assertNotSelf(me,app.volunteer_email);
  if(b.status!=='approved' && app.attendance){
    await env.DB.prepare('UPDATE applications SET status=?,attendance=NULL,attendance_at=NULL,penalty_applied=0 WHERE id=?').bind(b.status,app.id).run();
    await recomputePenalty(env,app.volunteer_id);
@@ -1858,7 +2031,8 @@ async function adminApplicationStatus(request,env,ctx){
  return {saved:true,emailQueued,emailConfigured:!!env.BREVO_API_KEY};
 }
 async function adminApplicationAttendance(request,env,ctx){
- const b=await body(request); await requireApplicationScope(request,env,b.id);
+ const b=await body(request); const {me,app:scopedApp}=await requireApplicationScope(request,env,b.id);
+ assertNotSelf(me,scopedApp.volunteer_email);
  const attendance=b.attendance===null||b.attendance==='' ? null : b.attendance;
  if(![null,'present','absent'].includes(attendance)) throw httpError('حالة الحضور غير صحيحة.');
  const app=await env.DB.prepare(`SELECT a.*,e.title event_title,e.kind event_kind,e.date event_date,e.end_date event_end_date FROM applications a JOIN events e ON e.id=a.event_id WHERE a.id=?`).bind(Number(b.id)).first();
@@ -1884,8 +2058,9 @@ async function adminApplicationAttendance(request,env,ctx){
 }
 async function adminApplicationEventRole(request,env){
  const me=await requireBoard(request,env); requireAllScope(me); const b=await body(request);
- const app=await env.DB.prepare('SELECT * FROM applications WHERE id=?').bind(Number(b.id)).first();
+ const app=await env.DB.prepare('SELECT a.*,v.email volunteer_email FROM applications a JOIN volunteers v ON v.id=a.volunteer_id WHERE a.id=?').bind(Number(b.id)).first();
  if(!app) throw httpError('طلب التقديم مش موجود.',404);
+ assertNotSelf(me,app.volunteer_email);
  const role=['event_leader','committee_leader','committee_deputy'].includes(b.eventRole)?b.eventRole:null;
  const committeeInput=canonicalCommittee(clean(b.committee,80));
  const committee=role&&role!=='event_leader'&&COMMITTEES.includes(committeeInput)&&committeeInput!=='أخرى'?committeeInput:null;
@@ -1896,16 +2071,23 @@ async function adminApplicationEventRole(request,env){
 }
 async function adminResetPenalty(request,env){
  const b=await body(request); const id=Number(b.id);
- const {v}=await requireVolunteerScope(request,env,id);
+ const {me,v}=await requireVolunteerScope(request,env,id);
+ assertNotSelf(me,v.email);
  await env.DB.prepare('UPDATE applications SET penalty_applied=0 WHERE volunteer_id=?').bind(id).run();
  await env.DB.prepare(`UPDATE volunteers SET absence_count=0,ban_events_remaining=0,ban_after_date=NULL,ban_after_event_id=NULL,suspended_reason=NULL,status=CASE WHEN status='suspended' THEN 'approved' ELSE status END,updated_at=datetime('now') WHERE id=?`).bind(id).run();
  return {saved:true};
 }
 async function adminResetPassword(request,env){
- const b=await body(request); await requireVolunteerScope(request,env,b.id);
+ const b=await body(request); const {me,v}=await requireVolunteerScope(request,env,b.id);
+ requireHrBoard(me); // تغيير باسورد أي متطوع لبورد HR بس
  if(String(b.password||'').length<6||String(b.password||'').length>128||COMMON_PASSWORD.test(String(b.password))) throw httpError('الباسورد المؤقت 6 على الأقل ومش باسورد مشهور.');
- await env.DB.prepare('UPDATE volunteers SET password_hash=? WHERE id=?').bind(await hashPassword(String(b.password)),Number(b.id)).run();
+ const hash=await hashPassword(String(b.password));
+ await env.DB.prepare('UPDATE volunteers SET password_hash=? WHERE id=?').bind(hash,Number(b.id)).run();
  await env.DB.prepare(`DELETE FROM sessions WHERE subject_type='volunteer' AND subject_id=?`).bind(Number(b.id)).run();
+ // لو المتطوع بورد: باسورد الإدارة يتزامن وجلسات الإدارة القديمة تتلغي،
+ // عشان الريسيت يقفل البابين مش باب واحد.
+ await env.DB.prepare('UPDATE admins SET password_hash=? WHERE lower(email)=lower(?)').bind(hash,v.email).run();
+ await env.DB.prepare("DELETE FROM sessions WHERE subject_type='admin' AND subject_id IN (SELECT id FROM admins WHERE lower(email)=lower(?))").bind(v.email).run();
  return {saved:true};
 }
 async function adminFeedback(request,env){
