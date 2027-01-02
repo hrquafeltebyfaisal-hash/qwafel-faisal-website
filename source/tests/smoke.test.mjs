@@ -103,6 +103,7 @@ test("source: no secrets committed, interview + Samee present", async () => {
   assert.match(worker, /adminDecideProfileEdit/);
   assert.match(app, /طلبات التعديل/);
   assert.match(app, /إرسال طلب التعديل للإدارة/);
+  assert.match(worker, /إيميل الأدمن ممنوع يتسجل بيه حساب متطوع جديد/);
 });
 
 test("security headers on API + CORS allowlist rejects foreign origin", async () => {

@@ -214,6 +214,9 @@ async function register(request, env) {
   if (name.length < 3) throw httpError('اكتب الاسم بالكامل.');
   if (!/^01\d{9}$/.test(phone)) throw httpError('رقم الموبايل مش صحيح.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError('الإيميل مش صحيح.');
+  // إيميل الأدمن ممنوع يتسجل بيه حساب متطوع جديد (قفل ثغرة تبديل الجلسة بالإيميل).
+  const adminEmail = await env.DB.prepare('SELECT id FROM admins WHERE lower(email)=? LIMIT 1').bind(email).first().catch(() => null);
+  if (adminEmail) throw httpError('الإيميل ده مش متاح للتسجيل. لو إنت من البورد ومحتاج حساب متطوع، كلّم الإدارة.');
   if (password.length < 6 || password.length > 128) throw httpError('الباسورد لازم يكون 6 حروف أو أرقام على الأقل.');
   if (/^(123456|12345678|password|qwerty|111111|000000|abcdef|iloveyou|admin123)$/i.test(password)) throw httpError('الباسورد ده سهل زيادة، اختار واحد أصعب.');
   if (!COMMITTEES.includes(committee)) throw httpError('اختار لجنة صحيحة.');
