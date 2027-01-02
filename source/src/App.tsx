@@ -1920,9 +1920,11 @@ function EditProfileForm({token,me,onCancel,onSaved}:{token:string;me:VolunteerP
 }
 
 // بورد اللجنة (غير HR وقادة الفرع) يشوف متطوعين لجنته بس في تبويب «لجنتي»
-// جوه بوابته، بعيد عن البروفايل ومن غير صفحة إدارية تانية. عرض بس: اسم ورقم وحالة.
+// جوه بوابته، بعيد عن البروفايل ومن غير صفحة إدارية تانية. عرض بس بالمعلومات
+// اللي ممكن يحتاجها (سن/محافظة/كلية/إتاحة/خبرة/تيشيرت/مشاركات/غياب)،
+// من غير بطاقة ولا صحة ولا عنوان ولا طوارئ ولا تقييم.
 function MyCommitteeVolunteers({token,committee}:{token:string;committee?:string|null}){
- const [rows,setRows]=useState<Row[]|null>(null); const [err,setErr]=useState(""); const [q,setQ]=useState("");
+ const [rows,setRows]=useState<Row[]|null>(null); const [err,setErr]=useState(""); const [q,setQ]=useState(""); const [openId,setOpenId]=useState<number|null>(null);
  useEffect(()=>{let live=true;fetchMyCommitteeVolunteers(token).then(r=>{if(live)setRows(r.volunteers);}).catch(e=>{if(live)setErr(e instanceof Error?e.message:tr("حصلت مشكلة."));});return ()=>{live=false;};},[token]);
  const shown=(rows||[]).filter(v=>!q||String(v.name).includes(q)||String(v.phone).includes(q));
  const statusLabel=(s:string)=>s==="approved"?tr("مقبول"):s==="suspended"?tr("موقوف"):s==="rejected"?tr("مرفوض"):tr("قيد المراجعة");
@@ -1933,12 +1935,31 @@ function MyCommitteeVolunteers({token,committee}:{token:string;committee?:string
   {err?<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {tr(err)}</p>
    :!rows?<p className="text-sm text-[var(--dim)]">{tr("بنحمّل…")}</p>
    :shown.length===0?<p className="text-sm text-[var(--dim)]">{tr("مفيش متطوعين في لجنتك لسه.")}</p>
-   :<div className="divide-y divide-[var(--border)]/60">{shown.map(v=>(
-    <p key={v.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm first:pt-1 last:pb-0">
-     <strong className="min-w-0 flex-1 break-words">{v.name}</strong>
-     <span dir="ltr" className="text-[var(--dim)]">{v.phone}</span>
-     <span className="rounded-full bg-[var(--surface-alt)] px-2.5 py-0.5 text-xs font-bold">{statusLabel(v.status)}{v.interviewStatus==="required"?tr(" · مستني الانترفيو"):""}</span>
-    </p>))}</div>}
+   :<div className="divide-y divide-[var(--border)]/60">{shown.map(v=>{
+    const details:[string,string][]=[];
+    if(v.boardRank)details.push([tr("الدور"),v.boardRank==="deputy"?tr("نائب لجنة"):tr("ليدر لجنة")]);
+    if(v.age!=null)details.push([tr("السن"),trf("{0} سنة",v.age)]);
+    if(v.governorate)details.push([tr("المحافظة"),tr(v.governorate)]);
+    if(v.college)details.push([tr("الكلية والفرقة"),v.college]);
+    if(v.availability)details.push([tr("الإتاحة"),tr(v.availability)]);
+    if(v.experience)details.push([tr("الخبرة"),v.experience]);
+    if(v.tshirt)details.push([tr("مقاس التيشيرت"),v.tshirt]);
+    details.push([tr("المشاركات"),String(v.participationCount||0)]);
+    if(v.absenceCount)details.push([tr("الغياب"),String(v.absenceCount)]);
+    if(v.banEventsRemaining)details.push([tr("الحظر"),trf("محظور {0} فعالية جاية",v.banEventsRemaining)]);
+    if(v.createdAt)details.push([tr("سجل في"),dateLabel(v.createdAt)]);
+    const open=openId===v.id;
+    return <div key={v.id} className="py-2.5 first:pt-1 last:pb-0">
+     <button type="button" aria-expanded={open} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-start text-sm" onClick={()=>setOpenId(open?null:v.id)}>
+      <strong className="min-w-0 flex-1 break-words">{v.name}</strong>
+      <span dir="ltr" className="text-[var(--dim)]">{v.phone}</span>
+      <span className="rounded-full bg-[var(--surface-alt)] px-2.5 py-0.5 text-xs font-bold">{statusLabel(v.status)}{v.interviewStatus==="required"?tr(" · مستني الانترفيو"):""}</span>
+      <span aria-hidden className="text-[var(--dim)]">{open?"▴":"▾"}</span>
+     </button>
+     {open&&<dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-2xl bg-[var(--surface-alt)] p-3 text-xs sm:grid-cols-3">
+      {details.map(([k,val])=><div key={k} className="min-w-0"><dt className="font-bold text-[var(--dim)]">{k}</dt><dd className="break-words font-semibold">{val}</dd></div>)}
+     </dl>}
+    </div>;})}</div>}
  </div>;
 }
 

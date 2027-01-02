@@ -318,8 +318,11 @@ async function me(request, env, url) {
 
 // بورد أي لجنة غير HR وقادة الفرع يشوف متطوعين لجنته بس، من جوه بوابته
 // كمتطوع ومن غير صفحة إدارية تانية (قرار أسامة 2/1/2027). الصفحة الإدارية
-// نفسها تفضل لقادة الفرع وبورد HR بس. عرض بس: اسم ورقم وحالة، من غير
-// بيانات حساسة (بطاقة/صحة/عنوان/طوارئ) ومن غير أي إجراء إداري من هنا.
+// نفسها تفضل لقادة الفرع وبورد HR بس. عرض بس بالمعلومات اللي قائد اللجنة
+// ممكن يحتاجها عن متطوعينه (قرار أسامة 2/1/2027): اسم ورقم وحالة وانترفيو
+// وسن ومحافظة وكلية وإتاحة وخبرة ومقاس تيشيرت ومشاركات وغياب وحظر وتاريخ
+// تسجيل ورتبة بورد لو بورد. من غير بيانات حساسة: بطاقة/صحة/عنوان/طوارئ/
+// إيميل/تاريخ ميلاد كامل/تقييم/ملاحظة إدارية، ومن غير أي إجراء إداري من هنا.
 // اللجنة بتتحدد من سجل البورد بنفس الإيميل في السيرفر، مش من طلب العميل،
 // فمفيش طريقة يطلب لجنة غير لجنته.
 async function myCommitteeVolunteers(request, env, url) {
@@ -333,14 +336,32 @@ async function myCommitteeVolunteers(request, env, url) {
     throw httpError('دي لبورد اللجان بس.', 403);
   const legacy = Object.keys(LEGACY_COMMITTEES).find(k => LEGACY_COMMITTEES[k] === committee);
   const q = `%${clean(url.searchParams.get('q'), 80)}%`;
-  const sql = `SELECT id,name,phone,committee,status,interview_status FROM volunteers
+  const sql = `SELECT id,name,phone,committee,status,interview_status,birth_date,governorate,college,availability,experience,tshirt,absence_count,ban_events_remaining,created_at,
+    (SELECT COUNT(*) FROM applications a WHERE a.volunteer_id=volunteers.id AND a.status='approved' AND COALESCE(a.attendance,'')<>'absent') participation_count,
+    (SELECT board_rank FROM admins WHERE lower(admins.email)=lower(volunteers.email) AND admins.role='board' LIMIT 1) board_rank
+    FROM volunteers
     WHERE committee IN (${legacy ? '?,?' : '?'}) AND (name LIKE ? OR phone LIKE ?)
     ORDER BY name ASC LIMIT 1000`;
   const binds = legacy ? [committee, legacy, q, q] : [committee, q, q];
   const { results } = await env.DB.prepare(sql).bind(...binds).all();
+  const today = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date()) + 'T00:00:00Z');
+  const ageOf = (bd) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(bd || '')) return null;
+    const b = new Date(`${bd}T00:00:00Z`);
+    if (isNaN(b.getTime()) || b > today) return null;
+    let age = today.getUTCFullYear() - b.getUTCFullYear();
+    if (today.getUTCMonth() < b.getUTCMonth() || (today.getUTCMonth() === b.getUTCMonth() && today.getUTCDate() < b.getUTCDate())) age--;
+    return age >= 0 && age < 100 ? age : null;
+  };
   return { committee, volunteers: results.map(v => ({
     id: v.id, name: v.name, phone: v.phone, committee: canonicalCommittee(v.committee),
     status: v.status, interviewStatus: v.interview_status || 'exempt',
+    age: ageOf(v.birth_date), governorate: v.governorate || null, college: v.college || null,
+    availability: v.availability || null, experience: v.experience || null, tshirt: v.tshirt || null,
+    participationCount: v.participation_count || 0, absenceCount: v.absence_count || 0,
+    banEventsRemaining: v.ban_events_remaining || 0,
+    createdAt: v.created_at ? String(v.created_at).slice(0, 10) : null,
+    boardRank: v.board_rank || null,
   })) };
 }
 

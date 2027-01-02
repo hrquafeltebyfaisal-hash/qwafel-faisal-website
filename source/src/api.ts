@@ -17,7 +17,7 @@ export type VolunteerProfile = {
   rankLabel?: string; isBoard?: boolean;
   isCommitteeBoard?: boolean; boardCommittee?: string | null;
 };
-export type CommitteeVolunteer = { id:number; name:string; phone:string; committee:string; status:string; interviewStatus?:string };
+export type CommitteeVolunteer = { id:number; name:string; phone:string; committee:string; status:string; interviewStatus?:string; age?:number|null; governorate?:string|null; college?:string|null; availability?:string|null; experience?:string|null; tshirt?:string|null; participationCount?:number; absenceCount?:number; banEventsRemaining?:number; createdAt?:string|null; boardRank?:string|null };
 export type AdminVolunteer = Record<string, any> & { id:number; name:string; phone:string; email:string; committee:string; status:string; created_at:string };
 export type AdminProfile={id:number;name:string;email:string;role:'board'|'project';roleLabel:string;committee?:string|null;mfaEnabled?:boolean;scopeAll?:boolean;hasVolunteer?:boolean};
 
