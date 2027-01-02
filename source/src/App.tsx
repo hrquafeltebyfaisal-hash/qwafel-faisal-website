@@ -1919,8 +1919,8 @@ function EditProfileForm({token,me,onCancel,onSaved}:{token:string;me:VolunteerP
  </form>;
 }
 
-// بورد اللجنة (غير HR وقادة الفرع) يشوف متطوعين لجنته بس جوه بوابته،
-// من غير صفحة إدارية تانية. عرض بس: اسم ورقم وحالة.
+// بورد اللجنة (غير HR وقادة الفرع) يشوف متطوعين لجنته بس في تبويب «لجنتي»
+// جوه بوابته، بعيد عن البروفايل ومن غير صفحة إدارية تانية. عرض بس: اسم ورقم وحالة.
 function MyCommitteeVolunteers({token,committee}:{token:string;committee?:string|null}){
  const [rows,setRows]=useState<Row[]|null>(null); const [err,setErr]=useState(""); const [q,setQ]=useState("");
  useEffect(()=>{let live=true;fetchMyCommitteeVolunteers(token).then(r=>{if(live)setRows(r.volunteers);}).catch(e=>{if(live)setErr(e instanceof Error?e.message:tr("حصلت مشكلة."));});return ()=>{live=false;};},[token]);
@@ -1978,7 +1978,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
     </div>
    </div>
   </div>;})()}
-  <BottomNav primary="events" tab={tab} onChange={k=>{setTab(k);setSelectedEventId(null);}} items={[["announcements",tr("إعلامات"),ICONS.bell,home?.unreadCount||0],["polls",tr("الاستطلاعات"),ICONS.chart],["events",tr("الفعاليات"),ICONS.calendar],["feedback",tr("اقتراح"),ICONS.message],["profile",tr("ملفي"),ICONS.user]]}/>
+  <BottomNav primary="events" tab={tab} onChange={k=>{setTab(k);setSelectedEventId(null);}} items={[["announcements",tr("إعلامات"),ICONS.bell,home?.unreadCount||0],["voice",tr("استطلاع واقتراح"),ICONS.message],["events",tr("الفعاليات"),ICONS.calendar],...((home?.profile||profile).isCommitteeBoard?[["committee",tr("لجنتي"),ICONS.users]] as [string,string,string,number?][]:[]),["profile",tr("ملفي"),ICONS.user]]}/>
   {!home?<Loading/>:<>
   <div className="mt-5 grid gap-3">
    {tab==="announcements"&&home.announcements.map(a=>(
@@ -2000,7 +2000,9 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
        :<button type="button" className={`${btnPrimary} !min-h-10 shrink-0 !px-5 !py-1.5 text-sm`} disabled={e.kind==="interview"?profile.status==="rejected"||profile.status==="suspended":profile.status!=="approved"||!!(home?.profile||profile).interviewRequired} onClick={ev=>{ev.stopPropagation();if(e.kind==="interview")void act(()=>applyEvent(token,e.id),tr("اتسجلت في الانترفيو. مستنيينك آخر سبت من الشهر في فرع فيصل."));else setApplyGate({event:e,checked:[...BRANCH_RULES,...eventConditions(e.kind)].map(()=>false)});}}>{e.kind==="interview"?tr("سجّل في الانترفيو"):tr("قدّم")}</button>}
      </div>
     </article>))}
-   {tab==="polls"&&home.polls.map(p=>{const total=p.options.reduce((a,o)=>a+o.votes,0);return(
+   {tab==="voice"&&<><h3 className="flex items-center gap-2 font-[family-name:var(--font-display)] text-xl font-bold"><span aria-hidden className="h-5 w-1.5 rounded-full bg-[var(--teal)]"/>{tr("الاستطلاعات")}</h3>
+   {home.polls.length===0&&<p className="text-sm text-[var(--dim)]">{tr("مفيش استطلاعات معلنة دلوقتي.")}</p>}
+   {home.polls.map(p=>{const total=p.options.reduce((a,o)=>a+o.votes,0);return(
     <article key={p.id} className="rounded-2xl border border-[var(--border)] p-4"><strong>{p.question}</strong>
      <div className="mt-3 grid gap-2">{p.options.map(o=>(
       <button type="button" key={o.id} disabled={p.status!=="open"} onClick={()=>void act(()=>votePoll(token,p.id,o.id),tr("اتسجل صوتك."))}
@@ -2010,10 +2012,12 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
       </button>))}</div>
      {p.status!=="open"&&<p className="mt-2 text-sm text-[var(--dim)]">{tr("الاستطلاع مقفول.")}</p>}
     </article>);})}
-   {tab==="feedback"&&<form className="grid gap-3" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void act(()=>sendFeedback(token,String(fd.get("kind")),String(fd.get("message"))),tr("وصلت للإدارة، شكرًا."));e.currentTarget.reset();}}>
+   <h3 className="mt-2 flex items-center gap-2 font-[family-name:var(--font-display)] text-xl font-bold"><span aria-hidden className="h-5 w-1.5 rounded-full bg-[var(--teal)]"/>{tr("اقتراح أو شكوى")}</h3>
+   <form className="grid gap-3" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void act(()=>sendFeedback(token,String(fd.get("kind")),String(fd.get("message"))),tr("وصلت للإدارة، شكرًا."));e.currentTarget.reset();}}>
      <FilterPicker label={tr("نوع الرسالة")} title={tr("نوع الرسالة")} name="kind" defaultValue="suggestion" options={[{value:"suggestion",label:tr("اقتراح")},{value:"complaint",label:tr("شكوى")}]}/>
      <textarea name="message" required minLength={3} rows={5} className={inputCls} placeholder={tr("اكتب اقتراحك أو شكواك")}/>
-     <button className={btnPrimary}>{tr("ابعت للإدارة")}</button></form>}
+     <button className={btnPrimary}>{tr("ابعت للإدارة")}</button></form></>}
+   {tab==="committee"&&(home?.profile||profile).isCommitteeBoard&&<MyCommitteeVolunteers token={token} committee={(home?.profile||profile).boardCommittee}/>}
    {tab==="profile"&&(()=>{const me=home?.profile||profile;const ivLabel=me.interviewStatus==="attended"?tr("حضر الانترفيو ✓"):me.interviewStatus==="skip_approved"?tr("اتخطى باعتماد الأدمن ✓"):me.interviewStatus==="skip_pending"?tr("طلب تخطي مستني اعتماد الأدمن"):me.interviewRequired?trf("لازم يحضر انترفيو آخر سبت من الشهر{0}", me.nextInterviewDate?trf(" — الجاي {0}", dateLabel(me.nextInterviewDate)):""):tr("مش مطلوب");const initials=me.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("");const rowIcon=(k:string)=>k.includes("موبايل")||k.includes("طوارئ")&&k.includes("رقم")?ICONS.phone:k.includes("إيميل")?ICONS.mail:k.includes("لجنة")?ICONS.users:k.includes("حالة")||k.includes("انترفيو")?ICONS.check:k.includes("تاريخ")?ICONS.calendar:k.includes("محافظة")||k.includes("عنوان")?ICONS.home:k.includes("صحة")||k.includes("سفر")?ICONS.heart:k.includes("حظر")?ICONS.shield:ICONS.user;return <div className="grid gap-3">
      <div className="overflow-hidden rounded-[28px] shadow-md" style={{background:"var(--accent-deep)"}}>
       <div className="flex flex-col items-center px-4 py-7 text-center text-white">
@@ -2029,7 +2033,6 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
      {editingProfile
        ? <EditProfileForm token={token} me={me} onCancel={()=>setEditingProfile(false)} onSaved={(np,message)=>{setEditingProfile(false);setMsg(tr(message));setHome(h=>h?{...h,profile:{...np,personalPhoto:h.profile.personalPhoto||np.personalPhoto}}:h);void load();}}/>
        : <button type="button" className={`${btnPrimary} w-full`} onClick={()=>setEditingProfile(true)}><Icon d={ICONS.pencil} size={18} />{tr("تعديل بياناتي")}</button>}
-     {me.isCommitteeBoard&&<MyCommitteeVolunteers token={token} committee={me.boardCommittee}/>}
      {[
       [tr("نبذة"),[[tr("تاريخ الميلاد"),me.birthDate],[tr("الجنسية"),me.nationality],[tr("المحافظة"),me.governorate],[tr("العنوان"),me.address],[tr("الكلية والفرقة"),me.college]]],
       [tr("التواصل والحساب"),[[tr("الموبايل"),me.phone],[tr("الإيميل"),me.email],[tr("حالة الحساب"),me.statusLabel],[tr("الانترفيو"),ivLabel],[tr("عدد مرات الغياب"),me.absenceCount??0],[tr("الحظر/الإيقاف"),me.penaltyLabel||tr("لا يوجد")],[tr("تاريخ التسجيل"),me.createdAt?dateLabel(me.createdAt.slice(0,10)):""]]],
