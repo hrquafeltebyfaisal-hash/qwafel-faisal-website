@@ -62,9 +62,11 @@ export const loginVolunteer = (identifier: string, password: string) =>
 // افتراضيًا خفيف من غير صورة؛ الصورة بطلب صريح لوحدها عشان الدخول ما يعلّقش.
 export const fetchMe = (token: string, light = true) => call(light ? "/api/me?light=1" : "/api/me?photo=1", { headers: auth(token) }) as Promise<{ profile: VolunteerProfile }>;
 export const fetchMyPhoto = (token: string) => call("/api/me?photo=1", { headers: auth(token) }) as Promise<{ profile: VolunteerProfile }>;
-// تعديل المتطوع لبياناته من بروفايله (مهلة أطول عشان رفع الصور)
+// طلب تعديل بيانات المتطوع: بيروح للإدارة وما بيتنفذش غير بموافقتها (مهلة أطول عشان رفع الصور)
 export const updateMyProfile = (token: string, data: Record<string, unknown>) =>
-  call("/api/me", { method: "PATCH", headers: auth(token), body: JSON.stringify(data) }, 90000) as Promise<{ profile: VolunteerProfile }>;
+  call("/api/me", { method: "PATCH", headers: auth(token), body: JSON.stringify(data) }, 90000) as Promise<{ profile: VolunteerProfile; editRequest: { status: string; fields: string[] } | null; message: string }>;
+export const fetchProfileEditRequests=(token:string)=>call("/api/admin/profile-edit-requests",{headers:auth(token)}) as Promise<{requests:Record<string,unknown>[]}>;
+export const decideProfileEdit=(token:string,id:number,action:"approve"|"reject")=>call("/api/admin/profile-edit-requests",{method:"PATCH",headers:auth(token),body:JSON.stringify({id,action})});
 export const loginAdmin = (email: string, password: string, mfaCode = "") =>
   post("/api/admin/login", { email, password, mfaCode }) as Promise<{ token: string; admin: AdminProfile }>;
 export const mfaSetup=(token:string)=>postAuth(token,"/api/admin/mfa/setup",{}) as Promise<{secret:string;otpauth:string}>;
@@ -79,6 +81,8 @@ export const saveCadre=(token:string,data:Record<string,unknown>)=>call('/api/ad
 export const deleteCadre=(token:string,id:number)=>call('/api/admin/cadre',{method:'DELETE',headers:auth(token),body:JSON.stringify({id})});
 export const setVolunteerStatus = (token: string, id: number, status: string) =>
   call("/api/admin/volunteers/status", { method: "PATCH", headers: auth(token), body: JSON.stringify({ id, status }) });
+export const deleteVolunteer = (token: string, id: number) =>
+  call("/api/admin/volunteers", { method: "DELETE", headers: auth(token), body: JSON.stringify({ id }) });
 export const setVolunteerRole = (token: string, id: number, board: boolean, rank?: string, committee?: string) =>
   call("/api/admin/volunteers/role", { method: "PATCH", headers: auth(token), body: JSON.stringify({ id, board, rank, committee }) });
 export const setVolunteerInterview = (token: string, id: number, action: "skip_approve" | "attended" | "required") =>

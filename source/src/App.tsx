@@ -4,7 +4,7 @@ import { sliderDeparture, sliderOrganization, committeeHr, aboutConvoy, newsRemo
 import { SafeAreaTopScrim } from "./static-ui";
 import { usePrefs } from "./prefs";
 import { tr, trf, isEn, dateLabel, dateRangeLabel } from "./i18n";
-import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchHome, fetchMe, fetchMyPhoto, updateMyProfile, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, subscribePublicPush, unsubscribePublicPush, askAi, processEmailOutbox, fetchPushStats, sendPushBroadcast, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, switchSession, readAnnouncement, registerVolunteer, trackMetric, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, deleteVolunteer, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
+import { adminCreateAnnouncement, adminCreatePoll, adminDelete, adminPollStatus, adminSaveEvent, applyEvent, cancelEvent, deleteCadre, fetchAdminContent, fetchAdminMe, fetchAdminVolunteers, fetchAdminVolunteerPhotos, fetchCadre, saveCadre, fetchApplications, fetchExport, fetchFeedback, fetchProfileEditRequests, decideProfileEdit, fetchHome, fetchMe, fetchMyPhoto, updateMyProfile, fetchPublicHome, fetchPushPublicKey, subscribePush, unsubscribePush, subscribePublicPush, unsubscribePublicPush, askAi, processEmailOutbox, fetchPushStats, sendPushBroadcast, loginAdmin, mfaSetup, mfaConfirm, mfaDisable, loginVolunteer, logoutApi, exchangeSessionCookie, switchSession, readAnnouncement, registerVolunteer, trackMetric, resetVolunteerPassword, sendFeedback, setApplicationAttendance, setApplicationStatus, setApplicationEventRole, resetVolunteerPenalty, setVolunteerNote, setVolunteerRating, setVolunteerStatus, deleteVolunteer, setVolunteerInterview, setVolunteerRole, votePoll, type AdminVolunteer, type VolunteerHome, type VolunteerProfile } from "./api";
 
 import {
   COMMITTEES,
@@ -1832,7 +1832,7 @@ function BottomNav({items,tab,onChange,primary}:{items:[string,string,string,(nu
 
 
 // فورم تعديل المتطوع لبياناته من بروفايله: نفس حقول التسجيل، والحالة والانترفيو مش بيتعدلوا من هنا.
-function EditProfileForm({token,me,onCancel,onSaved}:{token:string;me:VolunteerProfile;onCancel:()=>void;onSaved:(p:VolunteerProfile,newPhoto:string)=>void}){
+function EditProfileForm({token,me,onCancel,onSaved}:{token:string;me:VolunteerProfile;onCancel:()=>void;onSaved:(p:VolunteerProfile,message:string)=>void}){
  const [f,setF]=useState<Record<string,string>>({
   name:me.name||"",phone:me.phone||"",email:me.email||"",birthDate:me.birthDate||"",
   nationality:me.nationality||"",governorate:me.governorate||"",address:me.address||"",college:me.college||"",
@@ -1854,7 +1854,7 @@ function EditProfileForm({token,me,onCancel,onSaved}:{token:string;me:VolunteerP
      onChange={async e=>{const file=e.target.files?.[0];if(!file)return;setPhotoBusy(key);setErr("");
        try{setter(await compressPhoto(file,key));}catch(ex){setter("");setErr(ex instanceof Error?ex.message:tr("الصورة مش صحيحة."));}
        finally{setPhotoBusy("");}}}/>
-   <p className="mt-1 text-xs text-[var(--dim)]">{photoBusy===key?tr("بنضغط الصورة…"):value?trf("صورة جديدة جاهزة ✓ ({0} كيلوبايت) — هتتحفظ لما تدوس حفظ.",Math.max(1,Math.round(value.length*3/4096))):tr("سيبها فاضية لو مش عايز تغيّر الصورة الحالية.")}</p>
+   <p className="mt-1 text-xs text-[var(--dim)]">{photoBusy===key?tr("بنضغط الصورة…"):value?trf("صورة جديدة جاهزة ✓ ({0} كيلوبايت) — هتتبعت مع طلب التعديل للإدارة.",Math.max(1,Math.round(value.length*3/4096))):tr("سيبها فاضية لو مش عايز تغيّر الصورة الحالية.")}</p>
    {value&&<img src={value} alt={tr(label)} decoding="async" className="mt-2 max-h-44 w-full rounded-xl bg-[var(--surface-alt)] object-contain"/>}
  </div>);
  const bd=(f.birthDate||"").split("-"); const nowY=new Date().getFullYear();
@@ -1870,12 +1870,12 @@ function EditProfileForm({token,me,onCancel,onSaved}:{token:string;me:VolunteerP
      if(newPersonal)payload.personalPhoto=newPersonal;
      if(newId)payload.idPhoto=newId;
      const r=await updateMyProfile(token,payload);
-     onSaved(r.profile,newPersonal);
+     onSaved(r.profile,r.message);
    }catch(ex){setErr(ex instanceof Error?ex.message:tr("حصلت مشكلة."));}
    finally{setBusy(false);}};
  return <form onSubmit={submit} className="grid gap-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label={tr("تعديل بياناتي")}>
   <h4 className="font-[family-name:var(--font-display)] text-xl font-bold">{tr("تعديل بياناتي")}</h4>
-  <p className="-mt-2 text-sm text-[var(--dim)]">{tr("عدّل أي بيان ودوس حفظ. حالة الحساب والانترفيو بيتعدلوا من الإدارة بس.")}</p>
+  <p className="-mt-2 text-sm text-[var(--dim)]">{tr("عدّل أي بيان ودوس إرسال الطلب. التعديل ما بيتنفذش غير بعد موافقة الإدارة، وبياناتك الحالية هتفضل زي ما هي لحد الموافقة. الباسورد بس بيتغيّر فورًا بالباسورد الحالي.")}</p>
   <div className="grid gap-4 sm:grid-cols-2">
    {text(tr("الاسم بالكامل *"),"name",{required:true,minLength:3,autoComplete:"name"})}
    <div><span className={labelCls}>{tr("تاريخ الميلاد * (يوم / شهر / سنة)")}</span>
@@ -1920,7 +1920,7 @@ function EditProfileForm({token,me,onCancel,onSaved}:{token:string;me:VolunteerP
   </div>
   {err&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {tr(err)}</p>}
   <div className="flex gap-3">
-   <button type="submit" aria-busy={busy||!!photoBusy} disabled={busy||!!photoBusy} className={`${btnPrimary} flex-1 disabled:opacity-50`}>{busy?tr("بنحفظ…"):photoBusy?tr("بنضغط الصورة…"):tr("حفظ التعديلات")}</button>
+   <button type="submit" aria-busy={busy||!!photoBusy} disabled={busy||!!photoBusy} className={`${btnPrimary} flex-1 disabled:opacity-50`}>{busy?tr("بنبعت الطلب…"):photoBusy?tr("بنضغط الصورة…"):tr("إرسال طلب التعديل للإدارة")}</button>
    <button type="button" className={btnGhost} onClick={onCancel}>{tr("إلغاء")}</button>
   </div>
  </form>;
@@ -2011,7 +2011,7 @@ function VolunteerPortal({profile,notice,onLogout}:{profile:VolunteerProfile;not
       </div>
      </div>
      {editingProfile
-       ? <EditProfileForm token={token} me={me} onCancel={()=>setEditingProfile(false)} onSaved={(np,newPhoto)=>{setEditingProfile(false);setMsg(tr("اتحفظت بياناتك ✓"));setHome(h=>h?{...h,profile:{...np,personalPhoto:newPhoto||h.profile.personalPhoto||np.personalPhoto}}:h);void load();}}/>
+       ? <EditProfileForm token={token} me={me} onCancel={()=>setEditingProfile(false)} onSaved={(np,message)=>{setEditingProfile(false);setMsg(tr(message));setHome(h=>h?{...h,profile:{...np,personalPhoto:h.profile.personalPhoto||np.personalPhoto}}:h);void load();}}/>
        : <button type="button" className={`${btnPrimary} w-full`} onClick={()=>setEditingProfile(true)}><Icon d={ICONS.pencil} size={18} />{tr("تعديل بياناتي")}</button>}
      {[
       [tr("نبذة"),[[tr("تاريخ الميلاد"),me.birthDate],[tr("الجنسية"),me.nationality],[tr("المحافظة"),me.governorate],[tr("العنوان"),me.address],[tr("الكلية والفرقة"),me.college]]],
@@ -2199,7 +2199,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const [token,setToken]=useState(()=>currentToken("admin")||"cookie");
  const [tab,setTab]=useState("volunteers"); const [error,setError]=useState(""); const [msg,setMsg]=useState(""); const [busy,setBusy]=useState(false);
  const [volunteers,setVolunteers]=useState<AdminVolunteer[]>([]); const [status,setStatus]=useState(""); const [q,setQ]=useState(""); const [committee,setCommittee]=useState(""); const [committeeCounts,setCommitteeCounts]=useState<Record<string,number>>({}); const [admin,setAdmin]=useState<Row|null>(()=>{const v=safeStoredJson<Row|null>("qwafel-admin-profile",null);return isPlainObject(v)?v:null;}); const [cadre,setCadre]=useState<Row[]>([]); const [editCadre,setEditCadre]=useState<Row|null>(null);
- const [content,setContent]=useState<{events:Row[];announcements:Row[];polls:Row[]}>({events:[],announcements:[],polls:[]}); const [feedback,setFeedback]=useState<Row[]>([]);
+ const [content,setContent]=useState<{events:Row[];announcements:Row[];polls:Row[]}>({events:[],announcements:[],polls:[]}); const [feedback,setFeedback]=useState<Row[]>([]); const [editRequests,setEditRequests]=useState<Row[]>([]);
  const [apps,setApps]=useState<Record<number,Row[]>>({}); const [roleReset,setRoleReset]=useState(0); const [editEvent,setEditEvent]=useState<Row|null>(null); const [selectedVolunteerId,setSelectedVolunteerId]=useState<number|null>(null); const [selectedEventId,setSelectedEventId]=useState<number|null>(null); const [selectedPhotos,setSelectedPhotos]=useState<Row|null>(null);
  const [statusChoice,setStatusChoice]=useState<Record<number,string>>(()=>{const v=safeStoredJson<Record<number,string>>("qwafel-admin-status-choice",{});return isPlainObject(v)?v:{};});
  const [showScopeNotice,setShowScopeNotice]=useState(()=>{try{const at=Number(localStorage.getItem("qwafel-admin-scope-notice-at")||0);return !at||Date.now()-at>7*24*60*60*1000;}catch{return false;}});
@@ -2208,9 +2208,9 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
  const loadVolunteers=async(st=status,qq=q,com=committee,t=token)=>keepScroll(async()=>{setSearching(true);try{const v=await fetchAdminVolunteers(t,st,qq,com);setVolunteers(v.volunteers);setCommitteeCounts(v.committeeCounts||{});}catch(e){setError(e instanceof Error?e.message:tr("حصلت مشكلة في البحث."));}finally{setSearching(false);}});
  useEffect(()=>{if(firstFilterRef.current){firstFilterRef.current=false;return;}const id=setTimeout(()=>{void loadVolunteers(status,q,committee);},350);return ()=>clearTimeout(id);},[q,status,committee]);
  async function load(t=token){return keepScroll(async()=>{setBusy(true);try{
-   const [me,v,c,f]=await Promise.all([fetchAdminMe(t),fetchAdminVolunteers(t,status,q,committee),fetchAdminContent(t).catch(()=>({events:[],announcements:[],polls:[]})),fetchFeedback(t).catch(()=>({feedback:[]}))]);
+   const [me,v,c,f,er]=await Promise.all([fetchAdminMe(t),fetchAdminVolunteers(t,status,q,committee),fetchAdminContent(t).catch(()=>({events:[],announcements:[],polls:[]})),fetchFeedback(t).catch(()=>({feedback:[]})),fetchProfileEditRequests(t).catch(()=>({requests:[]}))]);
    setAdmin(me.admin); localStorage.setItem('qwafel-admin-profile',JSON.stringify(me.admin));
-   setVolunteers(v.volunteers);setCommitteeCounts(v.committeeCounts||{});setContent(c);setFeedback(f.feedback);
+   setVolunteers(v.volunteers);setCommitteeCounts(v.committeeCounts||{});setContent(c);setFeedback(f.feedback);setEditRequests(er.requests);
    if(me.admin.role==='board'&&me.admin.scopeAll){const cd=await fetchCadre(t);setCadre(cd.cadre);}else setCadre([]);
  }catch(e){if(t==="cookie")setToken("");setError(e instanceof Error?e.message:tr("حصلت مشكلة."));}finally{setBusy(false);}});}
  useEffect(()=>{void load(token);},[]);
@@ -2234,7 +2234,7 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
   {msg&&<p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {tr(msg)}</p>}
   {error&&<p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">⚠ {tr(error)}</p>}
   {showScopeNotice&&<div role="note" className="mt-3 flex items-start justify-between gap-3 rounded-xl bg-[var(--surface-alt)] p-3 text-sm text-[var(--dim)]"><p>{tr("بورد HR وليدر الفرع ونوابه يشوفوا كل حاجة. بورد أي لجنة تانية مسؤول عن لجنته بس: متطوعينها وتسجيلاتها في القوافل ويقبلها.")}</p><button type="button" aria-label={tr("إغلاق التنبيه")} title={tr("إغلاق")} className="shrink-0 rounded-full px-2 text-lg font-bold leading-none text-[var(--accent)]" onClick={dismissScopeNotice}>×</button></div>}
-  <BottomNav primary="volunteers" tab={tab} onChange={(k)=>{setTab(k);setSelectedVolunteerId(null);setSelectedEventId(null);setSelectedPhotos(null);}} items={[["volunteers",tr("المتطوعين"),ICONS.users,volunteers.length],["events",tr("الفعاليات"),ICONS.calendar],...(admin?.scopeAll?[["announcements",tr("الإعلانات"),ICONS.bell],["polls",tr("الاستطلاعات"),ICONS.chart],["feedback",tr("الاقتراحات"),ICONS.message,feedback.length]] as [string,string,string,number?][]:[]),...(admin?.role==="board"&&admin?.scopeAll?[["cadre",tr("الكادر"),ICONS.shield,cadre.length] as [string,string,string,number]]:[]),...(admin?.scopeAll?[["export",tr("تصدير"),ICONS.download]] as [string,string,string,number?][]:[])]}/>
+  <BottomNav primary="volunteers" tab={tab} onChange={(k)=>{setTab(k);setSelectedVolunteerId(null);setSelectedEventId(null);setSelectedPhotos(null);}} items={[["volunteers",tr("المتطوعين"),ICONS.users,volunteers.length],["editRequests",tr("طلبات التعديل"),ICONS.pencil,editRequests.length],["events",tr("الفعاليات"),ICONS.calendar],...(admin?.scopeAll?[["announcements",tr("الإعلانات"),ICONS.bell],["polls",tr("الاستطلاعات"),ICONS.chart],["feedback",tr("الاقتراحات"),ICONS.message,feedback.length]] as [string,string,string,number?][]:[]),...(admin?.role==="board"&&admin?.scopeAll?[["cadre",tr("الكادر"),ICONS.shield,cadre.length] as [string,string,string,number]]:[]),...(admin?.scopeAll?[["export",tr("تصدير"),ICONS.download]] as [string,string,string,number?][]:[])]}/>
   <div className="mt-5 grid gap-3">
   {tab==="volunteers"&&(()=>{const selected=volunteers.find((v:Row)=>v.id===selectedVolunteerId); const decided=selected?(statusChoice[selected.id]||(selected.status==="approved"||selected.status==="rejected"?selected.status:null)):null; const rememberChoice=(st:string)=>{if(!selected)return;const next={...statusChoice,[selected.id]:st};setStatusChoice(next);try{localStorage.setItem("qwafel-admin-status-choice",JSON.stringify(next));}catch{}}; const chooseStatus=(st:string,ok:string)=>{if(!selected)return;void act(async()=>{await setVolunteerStatus(token,selected.id,st);rememberChoice(st);},ok);}; return selected?<>
    <button type="button" className={btnGhost} onClick={()=>{setSelectedVolunteerId(null);setSelectedPhotos(null);}}>{tr("← رجوع لقائمة المتطوعين")}</button>
@@ -2365,6 +2365,14 @@ function AdminPanel({ onLogout }: { onLogout?: () => void } = {}){
     <div className="mt-2 flex gap-2"><button type="button" className={btnGhost} onClick={()=>void act(()=>adminPollStatus(token,p.id,p.status==="open"?"closed":"open"),tr("اتحدث."))}>{p.status==="open"?tr("قفل"):tr("فتح")}</button>
     <button type="button" data-hold title={tr("دوس مطولًا للتأكيد")} className={btnGhost} onClick={()=>void act(()=>adminDelete(token,"polls",p.id),tr("اتحذف."))}>{tr("حذف")}</button></div></article>)}
   </>}
+  {tab==="editRequests"&&(editRequests.length?editRequests.map((r:Row)=>{const FIELD_LABELS:Record<string,string>={name:tr("الاسم"),birth_date:tr("تاريخ الميلاد"),phone:tr("رقم الموبايل"),email:tr("الإيميل"),nationality:tr("الجنسية"),governorate:tr("المحافظة"),address:tr("العنوان"),college:tr("الكلية والفرقة"),committee:tr("اللجنة"),experience:tr("الخبرة"),tshirt:tr("التيشيرت"),wants_to_learn:tr("عايز يتعلم"),heard_from:tr("عرف عننا منين"),emergency_name:tr("قريب الطوارئ"),emergency_relation:tr("صلة القرابة"),emergency_phone:tr("رقم الطوارئ"),availability:tr("الإتاحة"),has_health_issue:tr("مشكلة صحية"),health_issue_details:tr("تفاصيل الصحة"),travel_issue:tr("مشكلة سفر"),travel_issue_details:tr("تفاصيل السفر"),goals:tr("الأهداف"),id_photo:tr("صورة البطاقة"),personal_photo:tr("الصورة الشخصية")};return <article key={r.id} className="rounded-2xl border border-[var(--border)] p-4">
+    <strong>{r.volunteerName}</strong><p className="text-sm text-[var(--dim)]">{tr(r.volunteerCommittee)} · <span dir="ltr">{r.volunteerPhone}</span> · {r.volunteerEmail}</p>
+    <div className="mt-3 grid gap-2 text-sm">{Object.entries(r.changes||{}).map(([k,x]:[string,unknown])=><p key={k} className="rounded-xl bg-[var(--surface-alt)] p-3"><strong>{FIELD_LABELS[k]||k}:</strong> {k==="has_health_issue"?(x?tr("أيوه"):tr("لا")):tr(String(x??""))}</p>)}</div>
+    <div className="mt-3 flex flex-wrap gap-2">
+     <button type="button" className={btnPrimary} onClick={()=>void act(()=>decideProfileEdit(token,r.id,"approve"),tr("اتنفذ التعديل ✓"))}>{tr("موافقة وتنفيذ")}</button>
+     <button type="button" className={btnGhost} onClick={()=>void act(()=>decideProfileEdit(token,r.id,"reject"),tr("اترفض طلب التعديل."))}>{tr("رفض")}</button>
+    </div></article>;})
+   :<p className="rounded-2xl border border-[var(--border)] p-4 text-sm text-[var(--dim)]">{tr("مفيش طلبات تعديل بيانات مستنية موافقة.")}</p>)}
   {tab==="feedback"&&feedback.map((f:Row)=><article key={f.id} className="rounded-2xl border border-[var(--border)] p-4">
     <strong>{f.kind==="complaint"?tr("شكوى"):tr("اقتراح")} — {f.name}</strong><p className="text-sm text-[var(--dim)]">{tr(f.committee)} · <span dir="ltr">{f.phone}</span></p><p className="mt-1">{f.message}</p></article>)}
   {tab==="cadre"&&admin?.role==="board"&&admin?.scopeAll&&<>

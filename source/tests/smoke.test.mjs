@@ -98,6 +98,11 @@ test("source: no secrets committed, interview + Samee present", async () => {
   assert.match(worker, /الجمعة 22 يناير 2027/);
   assert.doesNotMatch(app, /كامب الوادي/);
   assert.match(worker, /const FULL_COMMITTEES = \[\];/);
+  // تعديل بيانات المتطوع طلب للإدارة، مش تنفيذ مباشر
+  assert.match(worker, /profile_edit_requests/);
+  assert.match(worker, /adminDecideProfileEdit/);
+  assert.match(app, /طلبات التعديل/);
+  assert.match(app, /إرسال طلب التعديل للإدارة/);
 });
 
 test("security headers on API + CORS allowlist rejects foreign origin", async () => {
@@ -137,7 +142,7 @@ test("permissions matrix: every admin/personal endpoint rejects anonymous (IDOR 
     "/api/me", "/api/home", "/api/admin/me", "/api/admin/cadre",
     "/api/admin/volunteers", "/api/admin/volunteers/photos?id=1",
     "/api/admin/content", "/api/admin/applications?eventId=1",
-    "/api/admin/feedback", "/api/admin/ai-chats", "/api/admin/export",
+    "/api/admin/feedback", "/api/admin/ai-chats", "/api/admin/export", "/api/admin/profile-edit-requests",
     "/api/admin/push/stats",
   ];
   for (const p of guarded) {

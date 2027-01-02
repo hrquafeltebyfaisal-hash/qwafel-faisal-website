@@ -661,6 +661,14 @@ const EN: Record<string, string> = {
     "إرسال إشعار": "Send a notification",
   "الإشعارات": "Notifications",
   "تعديل بياناتي": "Edit my details",
+  "طلبات التعديل": "Edit requests",
+  "إرسال طلب التعديل للإدارة": "Send edit request to admin",
+  "موافقة وتنفيذ": "Approve & apply",
+  "مفيش طلبات تعديل بيانات مستنية موافقة.": "No profile edit requests waiting for approval.",
+  "عدّل أي بيان ودوس إرسال الطلب. التعديل ما بيتنفذش غير بعد موافقة الإدارة، وبياناتك الحالية هتفضل زي ما هي لحد الموافقة. الباسورد بس بيتغيّر فورًا بالباسورد الحالي.": "Edit any detail and send the request. Changes only apply after admin approval; your current details stay unchanged until then. Only your password changes immediately, with your current password.",
+  "طلب تعديل بياناتك اتبعت للإدارة، والبيانات الحالية هتفضل زي ما هي لحد ما الإدارة توافق.": "Your edit request was sent to admin; your current details stay unchanged until they approve.",
+  "اتنفذ التعديل ✓": "Edit applied ✓",
+  "اترفض طلب التعديل.": "Edit request rejected.",
   };
 
 /** Translate a UI string for display. Unknown strings (names, event titles,
